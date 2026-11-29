@@ -6,6 +6,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.8.4] - 2026-11-29
+
+### Fixed
+- Creating a paper through the API is one transaction (#52). Bulk upsert and the DOI, BibTeX and URL imports wrote the paper's canonical record and the vault's copy separately, so a failure between the two left a record without a copy. They now call refhub.io's `create_vault_publication_as()`, which makes both or neither.
+- An edit through bulk upsert follows the sync rule, as single-item updates do (#52). It reaches the paper's canonical record and its other copies, forks excepted, where it used to change only the vault's own copy.
+- **Needs refhub.io's migration `20261129150000_create_paper_as_user.sql` in production before this deploys.** Without it, every paper the API creates fails.
+
 ## [2.8.3] - 2026-11-29
 
 ### Security

@@ -208,3 +208,21 @@ export function makeCapturingSupabaseMulti(tableResultQueues = {}, captureTarget
     captured,
   };
 }
+
+/**
+ * Gives a mock an rpc() that records each call as { fn, args } and answers from rpcResults (the
+ * rate-limit default otherwise). For mocks without rpc(), such as makeCapturingSupabaseMulti's.
+ */
+export function withRecordedRpc(supabase, rpcResults = {}) {
+  const rpcCalls = [];
+  return {
+    supabase: {
+      ...supabase,
+      rpc: (fn, args) => {
+        rpcCalls.push({ fn, args });
+        return Promise.resolve(rpcResults[fn] ?? DEFAULT_RATE_LIMIT_RPC_RESULT);
+      },
+    },
+    rpcCalls,
+  };
+}

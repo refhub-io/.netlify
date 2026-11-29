@@ -13,6 +13,7 @@ import { json, errorResponse, parseJsonBody } from "../http.js";
 import { getConfig } from "../config.js";
 import {
   VAULT_PUBLICATION_SELECT,
+  createVaultPublicationAs,
   pickPublicationFields,
   pickPublicationFieldsForUpdate,
   touchVaultUpdatedAt,
@@ -168,48 +169,27 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
 
     try {
       if (existing) {
-        const updateRow = {
-          ...pickPublicationFieldsForUpdate(item),
-          version: (existing.version || 1) + 1,
-          updated_at: new Date().toISOString(),
-        };
+        // Through the sync rule, as single-item updates are: the edit reaches the canonical record
+        // and the paper's other copies, forks excepted. The rollup bumps version and updated_at.
+        const { error: rollupError } = await supabase.rpc("update_vault_publication_with_rollup", {
+          p_vault_publication_id: existing.id,
+          p_vault_id: vaultId,
+          p_patch: pickPublicationFieldsForUpdate(item),
+          p_actor_user_id: principal.userId,
+        });
+        if (rollupError) throw rollupError;
 
-        const { data: updatedItem, error: updateError } = await supabase
+        const { data: updatedItem, error: readError } = await supabase
           .from("vault_publications")
-          .update(updateRow)
-          .eq("id", existing.id)
           .select(VAULT_PUBLICATION_SELECT)
+          .eq("id", existing.id)
           .single();
 
-        if (updateError) throw updateError;
+        if (readError) throw readError;
         updated.push(updatedItem);
       } else {
-        const pubRow = { ...pickPublicationFields(item), user_id: principal.userId };
-
-        const { data: pub, error: pubError } = await supabase
-          .from("publications")
-          .insert(pubRow)
-          .select("id")
-          .single();
-
-        if (pubError) throw pubError;
-
-        const vaultPubRow = {
-          vault_id: vaultId,
-          original_publication_id: pub.id,
-          created_by: principal.userId,
-          version: 1,
-          ...pickPublicationFields(item),
-        };
-
-        const { data: vaultPub, error: vaultPubError } = await supabase
-          .from("vault_publications")
-          .insert(vaultPubRow)
-          .select(VAULT_PUBLICATION_SELECT)
-          .single();
-
-        if (vaultPubError) throw vaultPubError;
-        created.push(vaultPub);
+        // One transaction: the canonical record and the vault's copy, or neither.
+        created.push(await createVaultPublicationAs(supabase, vaultId, pickPublicationFields(item), principal.userId));
       }
     } catch (err) {
       errors.push({ title: item.title, error: err.message });

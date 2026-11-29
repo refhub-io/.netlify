@@ -234,11 +234,14 @@ export async function handleListVaultShares(supabase, principal, context, vaultI
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
   }
 
-  const { data, error } = await supabase
-    .from("vault_shares")
-    .select(SHARE_SELECT)
-    .eq("vault_id", vaultId)
-    .order("created_at", { ascending: true });
+  // The same rule as the database's share policies: the vault's owner sees every share, and
+  // anyone else only the shares they created or that are for them. This route reads with the
+  // service role, so it has to apply the rule itself; a share carries its recipient's email.
+  let query = supabase.from("vault_shares").select(SHARE_SELECT).eq("vault_id", vaultId);
+  if (access.permission !== "owner") {
+    query = query.or(`shared_with_user_id.eq.${principal.userId},shared_by.eq.${principal.userId}`);
+  }
+  const { data, error } = await query.order("created_at", { ascending: true });
 
   if (error) throw error;
 

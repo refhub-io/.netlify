@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.8.3] - 2026-11-29
+
+### Security
+- `GET /vaults/:id/shares` follows the same rule as the database: the vault's owner sees every share, and anyone else only the shares they created or that are for them.
+
 ## [2.8.2] - 2026-11-27
 
 ### Changed

@@ -357,6 +357,60 @@ describe("handleListVaultShares", () => {
     expect(res.statusCode).toBe(200);
     expect(parseBody(res).data).toHaveLength(1);
   });
+
+  it("lists every share for the vault's owner", async () => {
+    const vault = makeMockVault();
+    const { supabase, captured } = makeCapturingSupabaseMulti(
+      {
+        vaults: [{ data: vault, error: null }],
+        vault_shares: [{ data: [{ id: "s1" }, { id: "s2" }], error: null }],
+      },
+      ["vault_shares"],
+    );
+
+    const res = await handleListVaultShares(supabase, makeApiKeyPrincipal(), CTX, vault.id);
+
+    expect(res.statusCode).toBe(200);
+    expect(parseBody(res).data).toHaveLength(2);
+    expect(captured.vault_shares.orFilters).toEqual([]);
+  });
+
+  it("lists only their own shares for anyone else who can view the vault", async () => {
+    const vault = makeMockVault({ user_id: "owner-1", visibility: "public" });
+    const { supabase, captured } = makeCapturingSupabaseMulti(
+      {
+        vaults: [{ data: vault, error: null }],
+        // resolveVaultAccess looks up the caller's share first: none, so a public vault makes
+        // them a viewer. Then the list.
+        vault_shares: [{ data: null, error: null }, { data: [], error: null }],
+      },
+      ["vault_shares"],
+    );
+    const principal = makeApiKeyPrincipal({ userId: "stranger-1" });
+
+    const res = await handleListVaultShares(supabase, principal, CTX, vault.id);
+
+    expect(res.statusCode).toBe(200);
+    expect(captured.vault_shares.orFilters).toEqual(["shared_with_user_id.eq.stranger-1,shared_by.eq.stranger-1"]);
+  });
+
+  it("lists only their own shares for an editor too", async () => {
+    const vault = makeMockVault({ user_id: "owner-1" });
+    const { supabase, captured } = makeCapturingSupabaseMulti(
+      {
+        vaults: [{ data: vault, error: null }],
+        vault_shares: [{ data: { role: "editor" }, error: null }, { data: [{ id: "mine" }], error: null }],
+      },
+      ["vault_shares"],
+    );
+    const principal = makeApiKeyPrincipal({ userId: "editor-1" });
+
+    const res = await handleListVaultShares(supabase, principal, CTX, vault.id);
+
+    expect(res.statusCode).toBe(200);
+    expect(parseBody(res).data).toEqual([{ id: "mine" }]);
+    expect(captured.vault_shares.orFilters).toEqual(["shared_with_user_id.eq.editor-1,shared_by.eq.editor-1"]);
+  });
 });
 
 // ─── handleCreateVaultShare ──────────────────────────────────────────────────

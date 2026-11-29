@@ -44,7 +44,7 @@ export const PUBLICATION_FIELDS = [
   "important",
 ];
 
-export const VAULT_PUBLICATION_SELECT = [
+export const VAULT_PUBLICATION_FIELDS = [
   "id",
   "vault_id",
   "original_publication_id",
@@ -57,7 +57,9 @@ export const VAULT_PUBLICATION_SELECT = [
   "featured",
   "featured_note",
   ...PUBLICATION_FIELDS,
-].join(", ");
+];
+
+export const VAULT_PUBLICATION_SELECT = VAULT_PUBLICATION_FIELDS.join(", ");
 
 /**
  * Pick only the allowed publication fields from an arbitrary input object.
@@ -213,4 +215,22 @@ export async function touchVaultUpdatedAt(supabase, vaultId) {
   if (error) {
     console.error("touchVaultUpdatedAt failed", { vaultId, code: error.code, message: error.message });
   }
+}
+
+/**
+ * Creates a paper in a vault for `actorUserId`, in one transaction: its canonical record and the
+ * vault's copy, or neither (refhub.io's create_vault_publication_as(), which also checks that the
+ * user can edit the vault). Returns the copy with VAULT_PUBLICATION_SELECT's fields.
+ */
+export async function createVaultPublicationAs(supabase, vaultId, data, actorUserId) {
+  const { data: created, error } = await supabase.rpc("create_vault_publication_as", {
+    p_vault_id: vaultId,
+    p_data: data,
+    p_tag_ids: [],
+    p_actor_user_id: actorUserId,
+  });
+  if (error) throw error;
+  const row = created?.publication;
+  if (!row) throw new Error("create_vault_publication_as returned no paper");
+  return Object.fromEntries(VAULT_PUBLICATION_FIELDS.map((field) => [field, row[field] ?? null]));
 }

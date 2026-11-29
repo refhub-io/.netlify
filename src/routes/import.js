@@ -14,7 +14,7 @@ import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage }
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { getConfig } from "../config.js";
 import { parseBibtex } from "../bibtex.js";
-import { VAULT_PUBLICATION_SELECT, touchVaultUpdatedAt } from "./utils.js";
+import { createVaultPublicationAs, touchVaultUpdatedAt } from "./utils.js";
 import { reconstructAbstractFromInvertedIndex } from "../openalex.js";
 
 // ---------------------------------------------------------------------------
@@ -111,8 +111,7 @@ export async function resolveDoiMetadata(doi) {
 // ---------------------------------------------------------------------------
 
 async function insertVaultPublication(supabase, principal, vaultId, pubData) {
-  const pubRow = {
-    user_id: principal.userId,
+  const data = {
     title: pubData.title,
     authors: pubData.authors || [],
     year: pubData.year || null,
@@ -143,32 +142,8 @@ async function insertVaultPublication(supabase, principal, vaultId, pubData) {
     issn: pubData.issn || null,
   };
 
-  const { data: pub, error: pubError } = await supabase
-    .from("publications")
-    .insert(pubRow)
-    .select("id")
-    .single();
-
-  if (pubError) throw pubError;
-
-  // Build the vault_publications row without user_id (that column belongs to
-  // the publications table only; vault_publications uses created_by instead).
-  const { user_id: _omit, ...pubFields } = pubRow;
-  const { data: vaultPub, error: vaultPubError } = await supabase
-    .from("vault_publications")
-    .insert({
-      vault_id: vaultId,
-      original_publication_id: pub.id,
-      created_by: principal.userId,
-      version: 1,
-      ...pubFields,
-    })
-    .select(VAULT_PUBLICATION_SELECT)
-    .single();
-
-  if (vaultPubError) throw vaultPubError;
-
-  return vaultPub;
+  // One transaction: the canonical record and the vault's copy, or neither.
+  return createVaultPublicationAs(supabase, vaultId, data, principal.userId);
 }
 
 // ---------------------------------------------------------------------------

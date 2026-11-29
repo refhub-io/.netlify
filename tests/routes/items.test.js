@@ -9,6 +9,7 @@ import {
   makeEvent,
   makeMockVault,
   parseBody,
+  withRecordedRpc,
 } from "../helpers.js";
 
 
@@ -142,27 +143,51 @@ describe("handleBulkUpsertItems", () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it("inserts new item and returns created array", async () => {
+  it("creates a new item in one database call and returns it", async () => {
     const vault = makeMockVault();
-    const newVaultPub = { id: "vp1", title: "New Paper", vault_id: vault.id };
-    const supabase = makeMockSupabaseMulti({
-      vaults: [{ data: vault, error: null }],
-      vault_shares: [{ data: null, error: null }],
-      // No matching DOI/bibtex_key → no dedup lookups
-      vault_publications: [
-        { data: [], error: null },       // DOI lookup (empty)
-        { data: newVaultPub, error: null }, // insert result
-      ],
-      publications: [{ data: { id: "pub1" }, error: null }],
-    });
+    const row = { id: "vp1", title: "New Paper", vault_id: vault.id, version: 1, not_an_api_field: "x" };
+    const { supabase: base, captured } = makeCapturingSupabaseMulti(
+      { vaults: [{ data: vault, error: null }] },
+      ["publications", "vault_publications"],
+    );
+    const { supabase, rpcCalls } = withRecordedRpc(base, { create_vault_publication_as: { data: { publication: row, publication_tags: [] }, error: null } });
     const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ items: [{ title: "New Paper" }] }) });
+    const event = makeEvent({ body: JSON.stringify({ items: [{ title: "New Paper", year: 2024 }] }) });
 
     const res = await handleBulkUpsertItems(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
     const body = parseBody(res);
-    expect(body.data.errors).toHaveLength(0);
+    expect(body.data.errors).toEqual([]);
+    expect(body.data.created).toHaveLength(1);
+    expect(body.data.created[0]).toMatchObject({ id: "vp1", title: "New Paper", version: 1 });
+    expect(body.data.created[0]).not.toHaveProperty("not_an_api_field");
+    const calls = rpcCalls.filter((c) => c.fn === "create_vault_publication_as");
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args).toMatchObject({ p_vault_id: vault.id, p_actor_user_id: principal.userId, p_tag_ids: [] });
+    expect(calls[0].args.p_data).toMatchObject({ title: "New Paper", year: 2024 });
+    // No separate table writes: the database function makes both rows, or neither.
+    expect(captured.publications.inserts).toEqual([]);
+    expect(captured.vault_publications.inserts).toEqual([]);
+  });
+
+  it("reports a failed create as that item's error", async () => {
+    const vault = makeMockVault();
+    const { supabase: base, captured } = makeCapturingSupabaseMulti(
+      { vaults: [{ data: vault, error: null }] },
+      ["publications", "vault_publications"],
+    );
+    const { supabase } = withRecordedRpc(base, {
+      create_vault_publication_as: { data: null, error: { code: "42501", message: "you can't add papers to this vault" } },
+    });
+    const event = makeEvent({ body: JSON.stringify({ items: [{ title: "Refused Paper" }] }) });
+
+    const res = await handleBulkUpsertItems(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
+
+    expect(res.statusCode).toBe(200);
+    expect(parseBody(res).data.created).toEqual([]);
+    expect(parseBody(res).data.errors).toEqual([{ title: "Refused Paper", error: "you can't add papers to this vault" }]);
+    expect(captured.publications.inserts).toEqual([]);
   });
 
   it("records error entry when item has no title", async () => {
@@ -183,11 +208,7 @@ describe("handleBulkUpsertItems", () => {
   it("does not serve cached result to a different principal", async () => {
     const vault = makeMockVault({ user_id: "user-A" });
     const newVaultPub = { id: "vp1", title: "Paper", vault_id: vault.id };
-    const supabaseA = makeMockSupabaseMulti({
-      vaults: [{ data: vault, error: null }],
-      vault_publications: [{ data: [], error: null }, { data: newVaultPub, error: null }],
-      publications: [{ data: { id: "pub1" }, error: null }],
-    });
+    const supabaseA = makeMockSupabaseMulti({ vaults: [{ data: vault, error: null }] }, { create_vault_publication_as: { data: { publication: newVaultPub, publication_tags: [] }, error: null } });
     const principalA = makeApiKeyPrincipal({ userId: "user-A" });
     const key = `cross-tenant-${Date.now()}`;
     const makeEvt = () => makeEvent({ body: JSON.stringify({ items: [{ title: "Paper" }], idempotency_key: key }) });
@@ -210,12 +231,10 @@ describe("handleBulkUpsertItems", () => {
 
     // Build a mock that will succeed on the first call
     const makeSupabase = () =>
-      makeMockSupabaseMulti({
-        vaults: [{ data: vault, error: null }],
-        vault_shares: [{ data: null, error: null }],
-        vault_publications: [{ data: [], error: null }, { data: newVaultPub, error: null }],
-        publications: [{ data: { id: "pub1" }, error: null }],
-      });
+      makeMockSupabaseMulti(
+        { vaults: [{ data: vault, error: null }], vault_shares: [{ data: null, error: null }] },
+        { create_vault_publication_as: { data: { publication: newVaultPub, publication_tags: [] }, error: null } },
+      );
 
     const key = `idem-test-${Date.now()}`;
     const principal = makeApiKeyPrincipal();
@@ -232,20 +251,20 @@ describe("handleBulkUpsertItems", () => {
     expect(parseBody(second)).toEqual(parseBody(first));
   });
 
-  it("does not clear authors or reset publication_type on a matched partial update", async () => {
+  it("sends a matched item's update through the sync rule, without clearing untouched fields", async () => {
     const vault = makeMockVault();
     const existing = { id: "vp1", doi: "10.1/updated", version: 1 };
-    const { supabase, captured } = makeCapturingSupabaseMulti(
+    const { supabase: base, captured } = makeCapturingSupabaseMulti(
       {
         vaults: [{ data: vault, error: null }],
-        vault_shares: [{ data: null, error: null }],
         vault_publications: [
-          { data: [existing], error: null }, // DOI dedup lookup — matches
-          { data: { id: "vp1", doi: "10.1/updated", version: 2 }, error: null }, // update().select().single()
+          { data: [existing], error: null }, // DOI dedup lookup: matches
+          { data: { id: "vp1", doi: "10.1/updated", version: 2 }, error: null }, // the updated row, read back
         ],
       },
       ["vault_publications"],
     );
+    const { supabase, rpcCalls } = withRecordedRpc(base, { update_vault_publication_with_rollup: { data: null, error: null } });
     const principal = makeApiKeyPrincipal();
     // title is required on every item; authors/publication_type are deliberately omitted.
     const event = makeEvent({ body: JSON.stringify({ items: [{ title: "Updated Paper", doi: "10.1/updated" }] }) });
@@ -253,14 +272,19 @@ describe("handleBulkUpsertItems", () => {
     const res = await handleBulkUpsertItems(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
-    const updateArg = captured.vault_publications.updates[0];
-    expect(updateArg).toBeDefined();
-    expect(updateArg.doi).toBe("10.1/updated");
-    // Buggy code force-defaults these on any update; fixed code omits untouched fields entirely.
-    expect(updateArg).not.toHaveProperty("authors");
-    expect(updateArg).not.toHaveProperty("publication_type");
-    expect(updateArg).not.toHaveProperty("editor");
-    expect(updateArg).not.toHaveProperty("keywords");
+    expect(parseBody(res).data.updated).toEqual([{ id: "vp1", doi: "10.1/updated", version: 2 }]);
+    const calls = rpcCalls.filter((c) => c.fn === "update_vault_publication_with_rollup");
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args).toMatchObject({ p_vault_publication_id: "vp1", p_vault_id: vault.id, p_actor_user_id: principal.userId });
+    const patch = calls[0].args.p_patch;
+    expect(patch.doi).toBe("10.1/updated");
+    // Untouched fields stay out of the patch, so the update doesn't clear or reset them.
+    expect(patch).not.toHaveProperty("authors");
+    expect(patch).not.toHaveProperty("publication_type");
+    expect(patch).not.toHaveProperty("editor");
+    expect(patch).not.toHaveProperty("keywords");
+    // The rollup writes the vault's copy; the route doesn't write it directly.
+    expect(captured.vault_publications.updates).toEqual([]);
   });
 });
 

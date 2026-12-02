@@ -234,3 +234,30 @@ export async function createVaultPublicationAs(supabase, vaultId, data, actorUse
   if (!row) throw new Error("create_vault_publication_as returned no paper");
   return Object.fromEntries(VAULT_PUBLICATION_FIELDS.map((field) => [field, row[field] ?? null]));
 }
+
+/**
+ * The paging contract of every list endpoint: `page` (from 1) and `per_page`, with `limit` as a
+ * deprecated alias for `per_page`. A missing, zero or malformed size falls back to the endpoint's
+ * default; sizes are capped at its maximum. Returns the 0-based row range for `.range(from, to)`.
+ */
+export function parsePagination(params, { defaultPerPage, maxPerPage }) {
+  const query = params || {};
+  const page = Math.max(1, parseInt(query.page, 10) || 1);
+  const requested = parseInt(query.per_page || query.limit, 10);
+  const perPage = Math.min(maxPerPage, Math.max(1, requested || defaultPerPage));
+  const from = (page - 1) * perPage;
+  return { page, perPage, from, to: from + perPage - 1 };
+}
+
+/**
+ * Runs a counted, ordered list query for rows from..to. When the page starts past the last row,
+ * PostgREST answers 416 (range not satisfiable) and supabase-js reports it as an error; that's an
+ * empty page, so run the query again for one row to get the real total, and return no rows.
+ */
+export async function fetchPage(query, from, to) {
+  const { data, error, count, status } = await query.range(from, to);
+  if (status !== 416) return { data, error, count };
+  const first = await query.range(0, 0);
+  if (first.error) return { data: null, error: first.error, count: null };
+  return { data: [], error: null, count: first.count ?? 0 };
+}

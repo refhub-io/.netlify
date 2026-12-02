@@ -30,6 +30,22 @@ describe("handleListInboxItems", () => {
   });
 });
 
+describe("handleListInboxItems paging", () => {
+  const list = (query) => handleListInboxItems(
+    makeMockSupabaseMulti({ inbox_items: [{ data: [], error: null }] }), makeApiKeyPrincipal(), CTX, makeEvent({ query }));
+
+  it("accepts per_page, and reports it as per_page and limit", async () => {
+    const meta = parseBody(await list({ page: "2", per_page: "10" })).meta;
+    expect(meta).toMatchObject({ page: 2, per_page: 10, limit: 10 });
+  });
+
+  it("still accepts limit, and keeps its default of 50 up to 200", async () => {
+    expect(parseBody(await list({ limit: "7" })).meta).toMatchObject({ page: 1, per_page: 7, limit: 7 });
+    expect(parseBody(await list(null)).meta.per_page).toBe(50);
+    expect(parseBody(await list({ per_page: "500" })).meta.per_page).toBe(200);
+  });
+});
+
 // ─── handleCreateInboxItem ───────────────────────────────────────────────────
 
 describe("handleCreateInboxItem", () => {

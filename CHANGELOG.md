@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.1] - 2026-12-02
+
+### Changed
+- `functions/api-v1.js` uses the shared select constants and field helpers in `src/routes/utils.js`, instead of its own copies (#45). `PUBLICATION_FIELDS`, `VAULT_PUBLICATION_SELECT`, `pickPublicationFields()`, `pickPublicationFieldsForUpdate()` and `validateVaultTagIds()` were declared twice, and `VAULT_SELECT` three times (`src/auth.js` too). Each is now declared once, so a new column or a fix lands everywhere. No behavior change.
+
 ## [2.9.0] - 2026-12-02
 
 ### Added

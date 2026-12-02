@@ -1,9 +1,7 @@
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getConfig } from "./config.js";
-
-const VAULT_SELECT =
-  "id, user_id, name, description, color, public_slug, category, abstract, created_at, updated_at, visibility, archived_at";
+import { VAULT_SELECT } from "./routes/utils.js";
 
 export const API_SCOPES = {
   READ: "vaults:read",

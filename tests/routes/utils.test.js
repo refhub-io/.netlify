@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pickPublicationFields, validateVaultTagIds, touchVaultUpdatedAt, attachDrivePdfUrls } from "../../src/routes/utils.js";
+import { pickPublicationFields, validateVaultTagIds, touchVaultUpdatedAt, attachDrivePdfUrls, parsePagination } from "../../src/routes/utils.js";
 import { makeMockSupabase, makeMockSupabaseMulti } from "../helpers.js";
 
 describe("pickPublicationFields", () => {
@@ -153,5 +153,32 @@ describe("touchVaultUpdatedAt", () => {
   it("swallows supabase errors instead of propagating", async () => {
     const supabase = makeMockSupabase({ vaults: { data: null, error: { code: "42501", message: "denied" } } });
     await expect(touchVaultUpdatedAt(supabase, "v1")).resolves.toBeUndefined();
+  });
+});
+
+describe("parsePagination", () => {
+  const opts = { defaultPerPage: 25, maxPerPage: 100 };
+
+  it("reads page and per_page, and the rows they cover", () => {
+    expect(parsePagination({ page: "3", per_page: "10" }, opts)).toEqual({ page: 3, perPage: 10, from: 20, to: 29 });
+  });
+
+  it("takes limit as an alias, and per_page over it", () => {
+    expect(parsePagination({ limit: "7" }, opts)).toEqual({ page: 1, perPage: 7, from: 0, to: 6 });
+    expect(parsePagination({ limit: "7", per_page: "9" }, opts).perPage).toBe(9);
+  });
+
+  it("uses the endpoint's default for a missing, zero or malformed size", () => {
+    for (const params of [{}, { per_page: "0" }, { per_page: "abc" }, null, undefined]) {
+      expect(parsePagination(params, { defaultPerPage: 50, maxPerPage: 200 }).perPage).toBe(50);
+    }
+  });
+
+  it("caps the size at the endpoint's maximum, and keeps both at least 1", () => {
+    expect(parsePagination({ per_page: "500" }, opts).perPage).toBe(100);
+    expect(parsePagination({ per_page: "-5" }, opts).perPage).toBe(1);
+    expect(parsePagination({ page: "0" }, opts).page).toBe(1);
+    expect(parsePagination({ page: "-2" }, opts).page).toBe(1);
+    expect(parsePagination({ page: "x" }, opts).page).toBe(1);
   });
 });

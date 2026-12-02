@@ -450,6 +450,25 @@ errors: `404 publication_not_found` · `503 drive_not_linked` · `502 drive_uplo
 
 **requires migration** `013_publication_pdf_assets_library_uploads.sql` (in refhub.io's `supabase/migrations/`) — drops the NOT NULL constraint on `vault_publication_id` and adds the partial unique index `(publication_id, storage_provider) WHERE publication_id IS NOT NULL AND vault_publication_id IS NULL`.
 
+### pagination
+every list endpoint pages the same way:
+
+```
+?page=2&per_page=50
+```
+
+- `page`: from `1`; default `1`
+- `per_page`: rows per page, at least `1`; a missing, zero or malformed value uses the endpoint's default, and larger values are capped at its maximum
+- `limit`: deprecated alias for `per_page`, still accepted; `per_page` wins when both are sent
+
+| endpoint | default | max |
+|---|---|---|
+| `GET /api/v1/vaults/:vaultId/items` · `GET /api/v1/vaults/:vaultId/search` | 25 | 100 |
+| `GET /api/v1/audit` · `GET /api/v1/vaults/:vaultId/audit` | 25 | 100 |
+| `GET /api/v1/inbox` | 50 | 200 |
+
+responses report `meta.page` and `meta.per_page`; items, search and audit also report `meta.total`. `GET /api/v1/inbox` repeats `per_page` as `meta.limit` for older clients.
+
 ### `GET /api/v1/vaults`
 
 scope: `vaults:read`. returns vaults accessible through ownership or explicit share, narrowed by `api_key_vaults` when set.

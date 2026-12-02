@@ -234,3 +234,17 @@ export async function createVaultPublicationAs(supabase, vaultId, data, actorUse
   if (!row) throw new Error("create_vault_publication_as returned no paper");
   return Object.fromEntries(VAULT_PUBLICATION_FIELDS.map((field) => [field, row[field] ?? null]));
 }
+
+/**
+ * The paging contract of every list endpoint: `page` (from 1) and `per_page`, with `limit` as a
+ * deprecated alias for `per_page`. A missing, zero or malformed size falls back to the endpoint's
+ * default; sizes are capped at its maximum. Returns the 0-based row range for `.range(from, to)`.
+ */
+export function parsePagination(params, { defaultPerPage, maxPerPage }) {
+  const query = params || {};
+  const page = Math.max(1, parseInt(query.page, 10) || 1);
+  const requested = parseInt(query.per_page || query.limit, 10);
+  const perPage = Math.min(maxPerPage, Math.max(1, requested || defaultPerPage));
+  const from = (page - 1) * perPage;
+  return { page, perPage, from, to: from + perPage - 1 };
+}

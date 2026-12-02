@@ -23,6 +23,7 @@ import { json, errorResponse, parseJsonBody } from "../http.js";
 import { resolveDoiMetadata, cleanDoi } from "./import.js";
 import { parseBibtex } from "../bibtex.js";
 import { getConfig } from "../config.js";
+import { parsePagination } from "./utils.js";
 
 const INBOX_ITEM_SELECT =
   "id, status, source_type, source_ref, parsed_fields, suggested_vault_id, suggested_tag_ids, duplicate_of_publication_id, filed_publication_id, sort_order, created_at, updated_at";
@@ -32,11 +33,7 @@ export async function handleListInboxItems(supabase, principal, context, event) 
     return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
   }
 
-  const query = event?.queryStringParameters || {};
-  const limit = Math.min(200, Math.max(1, parseInt(query.limit, 10) || 50));
-  const page = Math.max(parseInt(query.page, 10) || 1, 1);
-  const from = (page - 1) * limit;
-  const to = from + limit - 1;
+  const { page, perPage, from, to } = parsePagination(event?.queryStringParameters, { defaultPerPage: 50, maxPerPage: 200 });
 
   const { data, error } = await supabase
     .from("inbox_items")
@@ -51,7 +48,8 @@ export async function handleListInboxItems(supabase, principal, context, event) 
 
   return json(200, {
     data: data || [],
-    meta: { request_id: context.requestId, page, limit },
+    // `limit` repeats `per_page` for clients written before the shared contract.
+    meta: { request_id: context.requestId, page, per_page: perPage, limit: perPage },
   });
 }
 

@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.0] - 2026-12-02
+
+### Added
+- `per_page` on `GET /inbox` (#47). Every list endpoint now pages the same way: `page` and `per_page`, with `limit` as a deprecated alias. The inbox read only `limit` before. Its response reports `meta.per_page`, and keeps `meta.limit` for older clients. Each endpoint keeps its own default and maximum (inbox 50 up to 200, items, search and audit 25 up to 100). The README documents the contract.
+
+### Changed
+- One `parsePagination()` in `src/routes/utils.js` replaces the three copies of the paging rules.
+
 ## [2.8.4] - 2026-11-29
 
 ### Fixed

@@ -10,7 +10,7 @@
 
 import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse } from "../http.js";
-import { VAULT_PUBLICATION_SELECT } from "./utils.js";
+import { VAULT_PUBLICATION_SELECT, parsePagination } from "./utils.js";
 
 const VALID_SORT_FIELDS = ["created_at", "updated_at", "year", "title"];
 
@@ -27,11 +27,7 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
   }
 
   const params = (event && event.queryStringParameters) || {};
-  const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
-  const perPageParam = params.per_page || params.limit || "25";
-  const perPage = Math.min(100, Math.max(1, parseInt(perPageParam, 10) || 25));
-  const from = (page - 1) * perPage;
-  const to = from + perPage - 1;
+  const { page, perPage, from, to } = parsePagination(params, { defaultPerPage: 25, maxPerPage: 100 });
   const sortField = VALID_SORT_FIELDS.includes(params.sort) ? params.sort : "created_at";
   const ascending = params.order === "asc";
 

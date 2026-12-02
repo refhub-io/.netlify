@@ -14,16 +14,12 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse } from "../http.js";
+import { parsePagination } from "./utils.js";
 
 const AUDIT_SELECT = "id, api_key_id, request_id, method, path, response_status, ip_address, user_agent, duration_ms, created_at";
 const GLOBAL_AUDIT_SELECT = "id, api_key_id, request_id, method, path, response_status, vault_id, ip_address, user_agent, duration_ms, created_at";
 
-function parsePaginationParams(params) {
-  const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
-  const perPageParam = params.per_page || params.limit || "25";
-  const perPage = Math.min(100, Math.max(1, parseInt(perPageParam, 10) || 25));
-  return { page, perPage, from: (page - 1) * perPage, to: (page - 1) * perPage + perPage - 1 };
-}
+const AUDIT_PAGING = { defaultPerPage: 25, maxPerPage: 100 };
 
 export async function handleListVaultAudit(supabase, principal, context, vaultId, event) {
   // No scope guard — vault owner access is sufficient
@@ -35,7 +31,7 @@ export async function handleListVaultAudit(supabase, principal, context, vaultId
   }
 
   const params = (event && event.queryStringParameters) || {};
-  const { page, perPage, from, to } = parsePaginationParams(params);
+  const { page, perPage, from, to } = parsePagination(params, AUDIT_PAGING);
 
   let query = supabase
     .from("api_request_audit_logs")
@@ -67,7 +63,7 @@ export async function handleListGlobalAudit(supabase, principal, context, event)
   // Management user only — enforced by the dispatcher routing this endpoint
   // exclusively to the management branch.  No additional check needed here.
   const params = (event && event.queryStringParameters) || {};
-  const { page, perPage, from, to } = parsePaginationParams(params);
+  const { page, perPage, from, to } = parsePagination(params, AUDIT_PAGING);
 
   let query = supabase
     .from("api_request_audit_logs")

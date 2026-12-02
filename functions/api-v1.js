@@ -107,7 +107,14 @@ import {
   handleBulkUpsertItems,
   handleImportPreview,
 } from "../src/routes/items.js";
-import { attachDrivePdfUrls } from "../src/routes/utils.js";
+import {
+  VAULT_SELECT,
+  VAULT_PUBLICATION_SELECT,
+  attachDrivePdfUrls,
+  pickPublicationFields,
+  pickPublicationFieldsForUpdate,
+  validateVaultTagIds,
+} from "../src/routes/utils.js";
 import {
   handleImportDoi,
   handleImportBibtex,
@@ -127,59 +134,8 @@ import {
   handleDeleteInboxItem,
 } from "../src/routes/inbox.js";
 
-const PUBLICATION_FIELDS = [
-  "title",
-  "authors",
-  "year",
-  "journal",
-  "volume",
-  "issue",
-  "pages",
-  "doi",
-  "url",
-  "abstract",
-  "pdf_url",
-  "bibtex_key",
-  "publication_type",
-  "notes",
-  "booktitle",
-  "chapter",
-  "edition",
-  "editor",
-  "howpublished",
-  "institution",
-  "number",
-  "organization",
-  "publisher",
-  "school",
-  "series",
-  "type",
-  "eid",
-  "isbn",
-  "issn",
-  "keywords",
-  "reading_state",
-  "important",
-];
-
-const VAULT_SELECT =
-  "id, user_id, name, description, color, public_slug, category, abstract, created_at, updated_at, visibility, archived_at";
 const API_KEY_SELECT =
   "id, owner_user_id, label, description, key_prefix, scopes, expires_at, revoked_at, last_used_at, created_at, api_key_vaults(vault_id)";
-const VAULT_PUBLICATION_SELECT = [
-  "id",
-  "vault_id",
-  "original_publication_id",
-  "created_by",
-  "version",
-  "created_at",
-  "updated_at",
-  "section_id",
-  "section_position",
-  "featured",
-  "featured_note",
-  ...PUBLICATION_FIELDS,
-].join(", ");
 const SEMANTIC_SCHOLAR_CACHE_TTL_MS = 60 * 1000;
 const SEMANTIC_SCHOLAR_CACHE_STALE_TTL_MS = 10 * 60 * 1000;
 const semanticScholarResponseCache = new Map();
@@ -1306,34 +1262,6 @@ async function handlePdfMetadataRoute(context, event, principal) {
 
 
 
-function pickPublicationFields(input) {
-  const row = {};
-
-  for (const field of PUBLICATION_FIELDS) {
-    if (input[field] !== undefined) {
-      row[field] = input[field];
-    }
-  }
-
-  if (!row.authors) {
-    row.authors = [];
-  }
-
-  if (!row.editor) {
-    row.editor = [];
-  }
-
-  if (!row.keywords) {
-    row.keywords = [];
-  }
-
-  if (!row.publication_type) {
-    row.publication_type = "article";
-  }
-
-  return row;
-}
-
 /**
  * Same field allow-list as pickPublicationFields, but for partial updates:
  * only fields actually present in the input are included, with no defaults
@@ -1341,18 +1269,6 @@ function pickPublicationFields(input) {
  * are correct for creating a new row but wipe existing values when reused
  * for PATCH, since any field the caller omits should stay untouched.
  */
-function pickPublicationFieldsForUpdate(input) {
-  const row = {};
-
-  for (const field of PUBLICATION_FIELDS) {
-    if (input[field] !== undefined) {
-      row[field] = input[field];
-    }
-  }
-
-  return row;
-}
-
 async function writeAuditLog(supabase, context, principal, response, metadata = {}) {
   const { auditDisabled } = getConfig();
   if (auditDisabled || !supabase || !principal || principal.authType !== "api_key") {
@@ -1549,32 +1465,6 @@ async function handleReadVault(supabase, principal, context, vaultId) {
       request_id: context.requestId,
     },
   });
-}
-
-async function validateVaultTagIds(supabase, vaultId, tagIds) {
-  if (!tagIds || tagIds.length === 0) {
-    return [];
-  }
-
-  const { data, error } = await supabase
-    .from("tags")
-    .select("id")
-    .eq("vault_id", vaultId)
-    .in("id", tagIds);
-
-  if (error) {
-    throw error;
-  }
-
-  const foundTagIds = new Set((data || []).map((tag) => tag.id));
-  const missingTagIds = tagIds.filter((tagId) => !foundTagIds.has(tagId));
-  if (missingTagIds.length > 0) {
-    const errorDetails = new Error(`Unknown vault tag ids: ${missingTagIds.join(", ")}`);
-    errorDetails.code = "invalid_tag_ids";
-    throw errorDetails;
-  }
-
-  return tagIds;
 }
 
 async function handleAddItems(supabase, principal, context, vaultId, event) {

@@ -1,0 +1,687 @@
+import { API_SCOPES, getSupabaseAdmin, requireScope } from "../auth.js";
+import { getConfig } from "../config.js";
+import { errorResponse, json, parseJsonBody } from "../http.js";
+import {
+  OPENALEX_CITATIONS_COST_USD,
+  OPENALEX_RECOMMENDATIONS_COST_USD,
+  OPENALEX_SEARCH_COST_USD,
+  fetchOpenAlexCitations,
+  fetchOpenAlexDoiMetadata,
+  fetchOpenAlexPaperIdByTitle,
+  fetchOpenAlexRecommendationsForSet,
+  fetchOpenAlexReferences,
+  fetchOpenAlexSearch,
+  takeOpenAlexBudget,
+} from "../openalex.js";
+import { withProviderFallback } from "../providerFallback.js";
+import {
+  fetchSemanticScholarCitations,
+  fetchSemanticScholarDoiMetadata,
+  fetchSemanticScholarPaperLookup,
+  fetchSemanticScholarRecommendations,
+  fetchSemanticScholarReferences,
+  fetchSemanticScholarSearch,
+  normalizePaperListRequest,
+  normalizePaperLookupRequest,
+  normalizeRecommendationsRequest,
+  normalizeSemanticScholarDoiRequest,
+  normalizeSemanticScholarSearchRequest,
+  takeSemanticScholarRateLimit,
+} from "../semantic-scholar.js";
+
+const SEMANTIC_SCHOLAR_CACHE_TTL_MS = 60 * 1000;
+
+const SEMANTIC_SCHOLAR_CACHE_STALE_TTL_MS = 10 * 60 * 1000;
+
+const semanticScholarResponseCache = new Map();
+
+const OPENALEX_FALLBACK_ELIGIBLE_CODES = new Set([
+  "openalex_not_found",
+  "openalex_error",
+  "openalex_timeout",
+  "openalex_unreachable",
+]);
+
+const OPENALEX_FETCHERS_BY_ROUTE = {
+  references: fetchOpenAlexReferences,
+  citations: fetchOpenAlexCitations,
+};
+
+const OPENALEX_COST_BY_ROUTE = {
+  references: 0,
+  citations: OPENALEX_CITATIONS_COST_USD,
+};
+
+function pruneSemanticScholarState(now = Date.now()) {
+  for (const [key, entry] of semanticScholarResponseCache.entries()) {
+    if (!entry.promise && (entry.staleUntil || entry.expiresAt) <= now) {
+      semanticScholarResponseCache.delete(key);
+    }
+  }
+
+}
+
+// This gate protects the shared SEMANTIC_SCHOLAR_API_KEY specifically, so it
+// must only fire on code paths that actually call Semantic Scholar -- not on
+// every request to a route that OpenAlex could serve entirely on its own.
+// Callers throw this from inside their fetchFromSemanticScholar closure
+// (called lazily, only when SS is really about to be hit) rather than
+// checking it upfront, so an exhausted SS bucket never blocks an
+// OpenAlex-servable request. The code is deliberately distinct from the
+// upstream "semantic_scholar_rate_limited" (SS's own 429) so the two are
+// never confused by callers like the search route's stale-value fallback.
+function createLocalPaperRateLimitError(retryAfterSeconds) {
+  const error = new Error("Too many paper-metadata requests; please retry shortly");
+  error.code = "local_paper_rate_limited";
+  error.retryAfterSeconds = retryAfterSeconds;
+  return error;
+}
+
+function buildLocalPaperRateLimitResponse(error, requestId) {
+  return json(
+    429,
+    {
+      error: {
+        code: "rate_limit_exceeded",
+        message: error.message,
+        details: {
+          retry_after_seconds: error.retryAfterSeconds,
+        },
+      },
+      meta: {
+        request_id: requestId,
+      },
+    },
+    {
+      "retry-after": String(error.retryAfterSeconds),
+    },
+  );
+}
+
+function getCachedSemanticScholarValue(cacheKey, now = Date.now()) {
+  pruneSemanticScholarState(now);
+
+  const existing = semanticScholarResponseCache.get(cacheKey);
+  if (existing?.value && existing.expiresAt > now) {
+    return { hit: true, value: existing.value };
+  }
+
+  if (existing?.promise) {
+    return { hit: true, value: existing.promise };
+  }
+
+  return { hit: false, value: null };
+}
+
+function getStaleSemanticScholarValue(cacheKey, now = Date.now()) {
+  pruneSemanticScholarState(now);
+
+  const existing = semanticScholarResponseCache.get(cacheKey);
+  if (existing?.value && (existing.staleUntil || existing.expiresAt) > now) {
+    return { hit: true, value: existing.value };
+  }
+
+  return { hit: false, value: null };
+}
+
+async function getCachedSemanticScholarResponse(cacheKey, fetcher, now = Date.now()) {
+  pruneSemanticScholarState(now);
+
+  const existing = semanticScholarResponseCache.get(cacheKey);
+  if (existing?.value && existing.expiresAt > now) {
+    return existing.value;
+  }
+
+  if (existing?.promise) {
+    return existing.promise;
+  }
+
+  const promise = (async () => {
+    try {
+      const value = await fetcher();
+      semanticScholarResponseCache.set(cacheKey, {
+        value,
+        expiresAt: Date.now() + SEMANTIC_SCHOLAR_CACHE_TTL_MS,
+        staleUntil: Date.now() + SEMANTIC_SCHOLAR_CACHE_STALE_TTL_MS,
+      });
+      return value;
+    } catch (error) {
+      semanticScholarResponseCache.delete(cacheKey);
+      throw error;
+    }
+  })();
+
+  semanticScholarResponseCache.set(cacheKey, {
+    promise,
+    expiresAt: now + SEMANTIC_SCHOLAR_CACHE_TTL_MS,
+    staleUntil: now + SEMANTIC_SCHOLAR_CACHE_STALE_TTL_MS,
+  });
+
+  return promise;
+}
+
+function ensureSemanticScholarReadScope(principal, context) {
+  if (!requireScope(principal, API_SCOPES.READ)) {
+    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
+  }
+
+  return null;
+}
+
+function isOpenAlexFallbackEligible(error) {
+  return OPENALEX_FALLBACK_ELIGIBLE_CODES.has(error?.code);
+}
+
+// take_openalex_budget can throw for reasons unrelated to the budget itself
+// (RPC missing because the migration hasn't been applied yet, a transient
+// Postgres error, etc.). None of those should turn into a 500 -- they should
+// no-op back to Semantic-Scholar-only, same as a real "budget exceeded".
+async function takeOpenAlexBudgetOrFallback(config, cost) {
+  try {
+    return await takeOpenAlexBudget(getSupabaseAdmin(), config, cost);
+  } catch (error) {
+    console.error("OpenAlex budget check failed; falling back to Semantic Scholar", {
+      code: error?.code,
+      message: error?.message,
+    });
+    return { allowed: false, spentUsd: null };
+  }
+}
+
+async function handleSemanticScholarPaperRoute(context, event, principal, supabase, routeName, fetcher) {
+  const scopeError = ensureSemanticScholarReadScope(principal, context);
+  if (scopeError) return scopeError;
+  const parsedBody = parseJsonBody(event);
+  if (!parsedBody.ok) {
+    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
+  }
+
+  const normalizedRequest = normalizePaperListRequest(parsedBody.value || {});
+  if (normalizedRequest.error) {
+    return errorResponse(400, normalizedRequest.error, normalizedRequest.message, context.requestId);
+  }
+
+  const { seedPaperId, limit } = normalizedRequest.value;
+  const cacheKey = `${routeName}:${seedPaperId}:${limit}`;
+  const cached = getCachedSemanticScholarValue(cacheKey);
+  // The fetcher resolves to {value, provider} and that whole tuple is what
+  // gets cached/shared, so a concurrent request joining an in-flight promise
+  // reads the real provider from the same object it's already awaiting --
+  // no separate side-channel lookup that could race the write.
+  const outcome = cached.hit
+    ? await cached.value
+    : await (async () => {
+      const config = getConfig();
+      const timeout = AbortSignal.timeout(config.semanticScholarTimeoutMs);
+      const fetchFromSemanticScholar = async () => {
+        const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
+        if (!rateLimit.allowed) {
+          throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
+        }
+        return fetcher({ apiKey: config.semanticScholarApiKey, seedPaperId, limit, signal: timeout });
+      };
+
+      try {
+        return await getCachedSemanticScholarResponse(cacheKey, async () => {
+          const openAlexFetcher = OPENALEX_FETCHERS_BY_ROUTE[routeName];
+          const doiMatch = /^DOI:(.+)$/i.exec(seedPaperId);
+
+          if (!openAlexFetcher || !config.openalexApiKey || !doiMatch) {
+            return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
+          }
+
+          const cost = OPENALEX_COST_BY_ROUTE[routeName] ?? 0;
+          if (cost > 0) {
+            const budget = await takeOpenAlexBudgetOrFallback(config, cost);
+            if (!budget.allowed) {
+              return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
+            }
+          }
+
+          const bareDoi = doiMatch[1];
+          const openAlexTimeout = AbortSignal.timeout(config.openalexTimeoutMs);
+          let provider;
+          const value = await withProviderFallback({
+            primary: () => openAlexFetcher({ apiKey: config.openalexApiKey, doi: bareDoi, limit, signal: openAlexTimeout }),
+            fallback: fetchFromSemanticScholar,
+            isFallbackEligible: isOpenAlexFallbackEligible,
+            onProviderUsed: (usedProvider) => {
+              provider = usedProvider;
+            },
+          });
+          return { value, provider };
+        });
+      } catch (error) {
+        if (error?.code === "local_paper_rate_limited") {
+          return { value: buildLocalPaperRateLimitResponse(error, context.requestId), provider: null };
+        }
+        throw error;
+      }
+    })();
+
+  const { value: papers, provider } = outcome;
+
+  if (papers?.statusCode) {
+    return papers;
+  }
+
+  return json(200, {
+    data: papers,
+    meta: {
+      request_id: context.requestId,
+      paper_id: seedPaperId,
+      limit,
+      provider,
+    },
+  });
+}
+
+export function isLegacySemanticScholarRoute(route) {
+  return route.length === 1 && [
+    "recommendations",
+    "references",
+    "citations",
+    "lookup",
+    "doi-metadata",
+    "search",
+  ].includes(route[0]);
+}
+
+export function isApiKeySemanticScholarRoute(route) {
+  return route.length === 2 && route[0] === "semantic-scholar" && [
+    "recommendations",
+    "related",
+    "references",
+    "citations",
+    "cited-by",
+    "lookup",
+    "doi-metadata",
+    "search",
+  ].includes(route[1]);
+}
+
+export async function handleSemanticScholarRoute(context, event, principal, supabase, routeName) {
+  const canonicalRoute = routeName === "related" ? "recommendations" : routeName === "cited-by" ? "citations" : routeName;
+  if (canonicalRoute === "recommendations") return handlePaperRecommendations(context, event, principal, supabase);
+  if (canonicalRoute === "references") return handlePaperReferences(context, event, principal, supabase);
+  if (canonicalRoute === "citations") return handlePaperCitations(context, event, principal, supabase);
+  if (canonicalRoute === "lookup") return handlePaperLookup(context, event, principal, supabase);
+  if (canonicalRoute === "doi-metadata") return handleSemanticScholarDoiMetadataRoute(context, event, principal, supabase);
+  if (canonicalRoute === "search") return handleSemanticScholarSearchRoute(context, event, principal, supabase);
+  return errorResponse(404, "route_not_found", "Route not found", context.requestId);
+}
+
+async function handlePaperRecommendations(context, event, principal, supabase) {
+  const scopeError = ensureSemanticScholarReadScope(principal, context);
+  if (scopeError) return scopeError;
+  const parsedBody = parseJsonBody(event);
+  if (!parsedBody.ok) {
+    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
+  }
+
+  const normalizedRequest = normalizeRecommendationsRequest(parsedBody.value || {});
+  if (normalizedRequest.error) {
+    return errorResponse(400, normalizedRequest.error, normalizedRequest.message, context.requestId);
+  }
+
+  const { seedPaperIds, limit } = normalizedRequest.value;
+  const cacheKey = `recommendations:${[...seedPaperIds].sort().join(",")}:${limit}`;
+  const cached = getCachedSemanticScholarValue(cacheKey);
+  const outcome = cached.hit
+    ? await cached.value
+    : await (async () => {
+      const config = getConfig();
+      const fetchFromSemanticScholar = async () => {
+        const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
+        if (!rateLimit.allowed) {
+          throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
+        }
+
+        const timeout = AbortSignal.timeout(config.semanticScholarTimeoutMs);
+        return fetchSemanticScholarRecommendations({
+          apiKey: config.semanticScholarApiKey,
+          seedPaperIds,
+          limit,
+          signal: timeout,
+        });
+      };
+
+      // OpenAlex has no seed-id format of its own to mix with Semantic
+      // Scholar's -- only DOI:-prefixed seeds are addressable there (see
+      // fetchOpenAlexRecommendationsForSet). A batch is only OpenAlex-eligible
+      // when every seed is DOI-addressable; a single non-DOI seed (e.g. a
+      // title-lookup that itself fell back to a raw Semantic Scholar id)
+      // sends the whole batch straight to Semantic Scholar, same as before.
+      const dois = seedPaperIds
+        .map((seedPaperId) => /^DOI:(.+)$/i.exec(seedPaperId)?.[1])
+        .filter(Boolean);
+
+      try {
+        return await getCachedSemanticScholarResponse(cacheKey, async () => {
+          if (!config.openalexApiKey || dois.length !== seedPaperIds.length) {
+            return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
+          }
+
+          const budget = await takeOpenAlexBudgetOrFallback(config, OPENALEX_RECOMMENDATIONS_COST_USD);
+          if (!budget.allowed) {
+            return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
+          }
+
+          const openAlexTimeout = AbortSignal.timeout(config.openalexTimeoutMs);
+          let provider;
+          const value = await withProviderFallback({
+            primary: () => fetchOpenAlexRecommendationsForSet({ apiKey: config.openalexApiKey, dois, limit, signal: openAlexTimeout }),
+            fallback: fetchFromSemanticScholar,
+            isFallbackEligible: isOpenAlexFallbackEligible,
+            onProviderUsed: (usedProvider) => {
+              provider = usedProvider;
+            },
+          });
+          return { value, provider };
+        });
+      } catch (error) {
+        if (error?.code === "local_paper_rate_limited") {
+          return { value: buildLocalPaperRateLimitResponse(error, context.requestId), provider: null };
+        }
+        throw error;
+      }
+    })();
+
+  const { value: papers, provider } = outcome;
+
+  if (papers?.statusCode) {
+    return papers;
+  }
+
+  return json(200, {
+    data: papers,
+    meta: {
+      request_id: context.requestId,
+      paper_ids: seedPaperIds,
+      provider,
+      limit,
+    },
+  });
+}
+
+async function handlePaperReferences(context, event, principal, supabase) {
+  return handleSemanticScholarPaperRoute(context, event, principal, supabase, "references", fetchSemanticScholarReferences);
+}
+
+async function handlePaperCitations(context, event, principal, supabase) {
+  return handleSemanticScholarPaperRoute(context, event, principal, supabase, "citations", fetchSemanticScholarCitations);
+}
+
+async function handlePaperLookup(context, event, principal, supabase) {
+  const scopeError = ensureSemanticScholarReadScope(principal, context);
+  if (scopeError) return scopeError;
+  const parsedBody = parseJsonBody(event);
+  if (!parsedBody.ok) {
+    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
+  }
+
+  const normalizedRequest = normalizePaperLookupRequest(parsedBody.value || {});
+  if (normalizedRequest.error) {
+    return errorResponse(400, normalizedRequest.error, normalizedRequest.message, context.requestId);
+  }
+
+  const { queryType, queryValue } = normalizedRequest.value;
+  if (queryType === "doi") {
+    const normalizedDoi = queryValue.replace(/^doi:/i, "").trim();
+    return json(200, {
+      data: {
+        paper_id: `DOI:${normalizedDoi}`,
+      },
+      meta: {
+        request_id: context.requestId,
+        query_type: queryType,
+      },
+    });
+  }
+
+  const cacheKey = `lookup:${queryType}:${queryValue}`;
+  const cached = getCachedSemanticScholarValue(cacheKey);
+  const outcome = cached.hit
+    ? await cached.value
+    : await (async () => {
+      const config = getConfig();
+      const fetchFromSemanticScholar = async () => {
+        const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
+        if (!rateLimit.allowed) {
+          throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
+        }
+
+        const timeout = AbortSignal.timeout(config.semanticScholarTimeoutMs);
+        return fetchSemanticScholarPaperLookup({
+          apiKey: config.semanticScholarApiKey,
+          queryType,
+          queryValue,
+          signal: timeout,
+        });
+      };
+
+      try {
+        return await getCachedSemanticScholarResponse(cacheKey, async () => {
+          if (!config.openalexApiKey) {
+            return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
+          }
+
+          const budget = await takeOpenAlexBudgetOrFallback(config, OPENALEX_SEARCH_COST_USD);
+          if (!budget.allowed) {
+            return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
+          }
+
+          const openAlexTimeout = AbortSignal.timeout(config.openalexTimeoutMs);
+          let provider;
+          const value = await withProviderFallback({
+            primary: () => fetchOpenAlexPaperIdByTitle({ apiKey: config.openalexApiKey, title: queryValue, signal: openAlexTimeout }),
+            fallback: fetchFromSemanticScholar,
+            isFallbackEligible: isOpenAlexFallbackEligible,
+            onProviderUsed: (usedProvider) => {
+              provider = usedProvider;
+            },
+          });
+          return { value, provider };
+        });
+      } catch (error) {
+        if (error?.code === "local_paper_rate_limited") {
+          return { value: buildLocalPaperRateLimitResponse(error, context.requestId), provider: null };
+        }
+
+        const stale = getStaleSemanticScholarValue(cacheKey);
+        if (error?.code === "semantic_scholar_rate_limited" && stale.hit) {
+          return stale.value;
+        }
+
+        throw error;
+      }
+    })();
+
+  const { value: paperId, provider } = outcome;
+
+  if (paperId?.statusCode) {
+    return paperId;
+  }
+
+  return json(200, {
+    data: {
+      paper_id: paperId,
+    },
+    meta: {
+      request_id: context.requestId,
+      query_type: queryType,
+      provider,
+    },
+  });
+}
+
+async function handleSemanticScholarSearchRoute(context, event, principal, supabase) {
+  const scopeError = ensureSemanticScholarReadScope(principal, context);
+  if (scopeError) return scopeError;
+  const parsedBody = parseJsonBody(event);
+  if (!parsedBody.ok) {
+    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
+  }
+
+  const normalizedRequest = normalizeSemanticScholarSearchRequest(parsedBody.value || {});
+  if (normalizedRequest.error) {
+    return errorResponse(400, normalizedRequest.error, normalizedRequest.message, context.requestId);
+  }
+
+  const { query, limit } = normalizedRequest.value;
+  const cacheKey = `search:${query.toLowerCase()}:${limit}`;
+  const cached = getCachedSemanticScholarValue(cacheKey);
+  // The fetcher resolves to {value, provider}, and that tuple is what's
+  // cached/shared (including the stale fallback below), so every reader --
+  // fresh, in-flight-joined, or stale -- gets the provider from the exact
+  // object it's already awaiting, with no separate side-channel to race.
+  const outcome = cached.hit
+    ? await cached.value
+    : await (async () => {
+      const config = getConfig();
+      const timeout = AbortSignal.timeout(config.semanticScholarTimeoutMs);
+      const fetchFromSemanticScholar = async () => {
+        const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
+        if (!rateLimit.allowed) {
+          throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
+        }
+        return fetchSemanticScholarSearch({ apiKey: config.semanticScholarApiKey, query, limit, signal: timeout });
+      };
+
+      try {
+        return await getCachedSemanticScholarResponse(cacheKey, async () => {
+          if (!config.openalexApiKey) {
+            return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
+          }
+
+          const budget = await takeOpenAlexBudgetOrFallback(config, OPENALEX_SEARCH_COST_USD);
+          if (!budget.allowed) {
+            return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
+          }
+
+          const openAlexTimeout = AbortSignal.timeout(config.openalexTimeoutMs);
+          let provider;
+          const value = await withProviderFallback({
+            primary: () => fetchOpenAlexSearch({ apiKey: config.openalexApiKey, query, limit, signal: openAlexTimeout }),
+            fallback: fetchFromSemanticScholar,
+            isFallbackEligible: isOpenAlexFallbackEligible,
+            onProviderUsed: (usedProvider) => {
+              provider = usedProvider;
+            },
+          });
+          return { value, provider };
+        });
+      } catch (error) {
+        if (error?.code === "local_paper_rate_limited") {
+          return { value: buildLocalPaperRateLimitResponse(error, context.requestId), provider: null };
+        }
+
+        const stale = getStaleSemanticScholarValue(cacheKey);
+        if (error?.code === "semantic_scholar_rate_limited" && stale.hit) {
+          return stale.value;
+        }
+
+        throw error;
+      }
+    })();
+
+  const { value: papers, provider } = outcome;
+
+  if (papers?.statusCode) {
+    return papers;
+  }
+
+  return json(200, {
+    data: papers,
+    meta: {
+      request_id: context.requestId,
+      query,
+      limit,
+      provider,
+    },
+  });
+}
+
+async function handleSemanticScholarDoiMetadataRoute(context, event, principal, supabase) {
+  if (!requireScope(principal, API_SCOPES.READ)) {
+    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
+  }
+
+  // This route is disabled only when neither provider is configured at all.
+  // SEMANTIC_SCHOLAR_API_KEY is not required on its own -- it just raises
+  // Semantic Scholar's rate limit above the shared unauthenticated 1 req/s;
+  // OPENALEX_API_KEY alone is enough to serve this route.
+  const config = getConfig();
+  if (!config.semanticScholarApiKey && !config.openalexApiKey) {
+    return errorResponse(503, "semantic_scholar_disabled", "Semantic Scholar metadata enrichment is not configured on this server.", context.requestId);
+  }
+
+  const parsedBody = parseJsonBody(event);
+  if (!parsedBody.ok) {
+    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
+  }
+
+  const normalizedRequest = normalizeSemanticScholarDoiRequest(parsedBody.value || {});
+  if (normalizedRequest.error) {
+    return errorResponse(400, normalizedRequest.error, normalizedRequest.message, context.requestId);
+  }
+
+  const { doi } = normalizedRequest.value;
+  const cacheKey = `doi-metadata:${doi}`;
+  const cached = getCachedSemanticScholarValue(cacheKey);
+  // The fetcher resolves to {value, provider}, cached/shared as a single
+  // tuple, so a concurrent request joining an in-flight promise reads the
+  // real provider from the same object it's already awaiting.
+  const outcome = cached.hit
+    ? await cached.value
+    : await (async () => {
+      const timeout = AbortSignal.timeout(config.semanticScholarTimeoutMs);
+      const fetchFromSemanticScholar = async () => {
+        const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
+        if (!rateLimit.allowed) {
+          throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
+        }
+        return fetchSemanticScholarDoiMetadata({ apiKey: config.semanticScholarApiKey, doi, signal: timeout });
+      };
+
+      try {
+        return await getCachedSemanticScholarResponse(cacheKey, async () => {
+          if (!config.openalexApiKey) {
+            return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
+          }
+
+          const openAlexTimeout = AbortSignal.timeout(config.openalexTimeoutMs);
+          let provider;
+          const value = await withProviderFallback({
+            primary: () => fetchOpenAlexDoiMetadata({ apiKey: config.openalexApiKey, doi, signal: openAlexTimeout }),
+            fallback: fetchFromSemanticScholar,
+            isFallbackEligible: isOpenAlexFallbackEligible,
+            onProviderUsed: (usedProvider) => {
+              provider = usedProvider;
+            },
+          });
+          return { value, provider };
+        });
+      } catch (error) {
+        if (error?.code === "local_paper_rate_limited") {
+          return { value: buildLocalPaperRateLimitResponse(error, context.requestId), provider: null };
+        }
+        throw error;
+      }
+    })();
+
+  const { value: metadata, provider } = outcome;
+
+  if (metadata?.statusCode) {
+    return metadata;
+  }
+
+  return json(200, {
+    data: metadata,
+    meta: {
+      request_id: context.requestId,
+      doi,
+      provider,
+    },
+  });
+}

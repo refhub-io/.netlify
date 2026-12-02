@@ -11,8 +11,11 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 ### Added
 - `per_page` on `GET /inbox` (#47). Every list endpoint now pages the same way: `page` and `per_page`, with `limit` as a deprecated alias. The inbox read only `limit` before. Its response reports `meta.per_page`, and keeps `meta.limit` for older clients. Each endpoint keeps its own default and maximum (inbox 50 up to 200, items, search and audit 25 up to 100). The README documents the contract.
 
+### Fixed
+- A page past the end of items, search or audit returns an empty list and the real `meta.total`, instead of an HTTP 500. With a total requested, PostgREST answers such a page with 416, which the API threw as an error. The inbox, which counts nothing, already returned an empty list.
+
 ### Changed
-- One `parsePagination()` in `src/routes/utils.js` replaces the three copies of the paging rules.
+- One `parsePagination()` in `src/routes/utils.js` replaces the three copies of the paging rules, and one `fetchPage()` runs the counted lists.
 
 ## [2.8.4] - 2026-11-29
 

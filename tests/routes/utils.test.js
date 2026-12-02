@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pickPublicationFields, validateVaultTagIds, touchVaultUpdatedAt, attachDrivePdfUrls, parsePagination } from "../../src/routes/utils.js";
+import { pickPublicationFields, validateVaultTagIds, touchVaultUpdatedAt, attachDrivePdfUrls, parsePagination, fetchPage } from "../../src/routes/utils.js";
 import { makeMockSupabase, makeMockSupabaseMulti } from "../helpers.js";
 
 describe("pickPublicationFields", () => {
@@ -180,5 +180,31 @@ describe("parsePagination", () => {
     expect(parsePagination({ page: "0" }, opts).page).toBe(1);
     expect(parsePagination({ page: "-2" }, opts).page).toBe(1);
     expect(parsePagination({ page: "x" }, opts).page).toBe(1);
+  });
+});
+
+describe("fetchPage", () => {
+  // A query stand-in: each range() call answers with the next scripted result, and is recorded.
+  function scripted(...results) {
+    const ranges = [];
+    return { ranges, range: (from, to) => { ranges.push([from, to]); return Promise.resolve(results.shift()); } };
+  }
+
+  it("passes a page through as the database returns it", async () => {
+    const page = { data: [{ id: "a" }], error: null, count: 3, status: 206 };
+    const query = scripted(page);
+    expect(await fetchPage(query, 0, 24)).toEqual({ data: [{ id: "a" }], error: null, count: 3 });
+    expect(query.ranges).toEqual([[0, 24]]);
+  });
+
+  it("answers a page past the end with no rows and the real total, instead of PostgREST's 416", async () => {
+    const query = scripted({ data: null, error: { message: '{"' }, count: null, status: 416 }, { data: [{ id: "a" }], error: null, count: 7, status: 206 });
+    expect(await fetchPage(query, 2450, 2474)).toEqual({ data: [], error: null, count: 7 });
+    expect(query.ranges).toEqual([[2450, 2474], [0, 0]]);
+  });
+
+  it("passes other errors through", async () => {
+    const error = { message: "boom", code: "XX000" };
+    expect(await fetchPage(scripted({ data: null, error, count: null, status: 500 }), 0, 24)).toEqual({ data: null, error, count: null });
   });
 });

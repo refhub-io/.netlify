@@ -14,7 +14,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse } from "../http.js";
-import { parsePagination } from "./utils.js";
+import { fetchPage, parsePagination } from "./utils.js";
 
 const AUDIT_SELECT = "id, api_key_id, request_id, method, path, response_status, ip_address, user_agent, duration_ms, created_at";
 const GLOBAL_AUDIT_SELECT = "id, api_key_id, request_id, method, path, response_status, vault_id, ip_address, user_agent, duration_ms, created_at";
@@ -41,9 +41,7 @@ export async function handleListVaultAudit(supabase, principal, context, vaultId
   if (params.since) query = query.gte("created_at", params.since);
   if (params.until) query = query.lte("created_at", params.until);
 
-  const { data, error, count } = await query
-    .order("created_at", { ascending: false })
-    .range(from, to);
+  const { data, error, count } = await fetchPage(query.order("created_at", { ascending: false }), from, to);
 
   if (error) throw error;
 
@@ -78,9 +76,7 @@ export async function handleListGlobalAudit(supabase, principal, context, event)
     if (!isNaN(status)) query = query.eq("response_status", status);
   }
 
-  const { data, error, count } = await query
-    .order("created_at", { ascending: false })
-    .range(from, to);
+  const { data, error, count } = await fetchPage(query.order("created_at", { ascending: false }), from, to);
   if (error) throw error;
 
   return json(200, {

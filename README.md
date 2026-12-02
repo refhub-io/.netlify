@@ -467,7 +467,7 @@ every list endpoint pages the same way:
 | `GET /api/v1/audit` · `GET /api/v1/vaults/:vaultId/audit` | 25 | 100 |
 | `GET /api/v1/inbox` | 50 | 200 |
 
-responses report `meta.page` and `meta.per_page`; items, search and audit also report `meta.total`. `GET /api/v1/inbox` repeats `per_page` as `meta.limit` for older clients.
+responses report `meta.page` and `meta.per_page`; items, search and audit also report `meta.total`. a page past the end returns an empty `data` with the real total. `GET /api/v1/inbox` repeats `per_page` as `meta.limit` for older clients.
 
 ### `GET /api/v1/vaults`
 

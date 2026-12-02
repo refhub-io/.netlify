@@ -248,3 +248,16 @@ export function parsePagination(params, { defaultPerPage, maxPerPage }) {
   const from = (page - 1) * perPage;
   return { page, perPage, from, to: from + perPage - 1 };
 }
+
+/**
+ * Runs a counted, ordered list query for rows from..to. When the page starts past the last row,
+ * PostgREST answers 416 (range not satisfiable) and supabase-js reports it as an error; that's an
+ * empty page, so run the query again for one row to get the real total, and return no rows.
+ */
+export async function fetchPage(query, from, to) {
+  const { data, error, count, status } = await query.range(from, to);
+  if (status !== 416) return { data, error, count };
+  const first = await query.range(0, 0);
+  if (first.error) return { data: null, error: first.error, count: null };
+  return { data: [], error: null, count: first.count ?? 0 };
+}

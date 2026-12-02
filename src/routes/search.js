@@ -10,7 +10,7 @@
 
 import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse } from "../http.js";
-import { VAULT_PUBLICATION_SELECT, parsePagination } from "./utils.js";
+import { VAULT_PUBLICATION_SELECT, fetchPage, parsePagination } from "./utils.js";
 
 const VALID_SORT_FIELDS = ["created_at", "updated_at", "year", "title"];
 
@@ -87,9 +87,7 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
     query = query.eq("publication_type", params.type);
   }
 
-  const { data, error, count } = await query
-    .order(sortField, { ascending })
-    .range(from, to);
+  const { data, error, count } = await fetchPage(query.order(sortField, { ascending }), from, to);
 
   if (error) throw error;
 

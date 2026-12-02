@@ -15,7 +15,7 @@
 
 import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
-import { VAULT_SELECT } from "./utils.js";
+import { VAULT_PUBLICATION_SELECT, VAULT_SELECT, attachDrivePdfUrls } from "./utils.js";
 
 const VALID_VISIBILITIES = ["private", "protected", "public"];
 const VALID_SHARE_ROLES = ["viewer", "editor"];
@@ -362,5 +362,177 @@ export async function handleDeleteVaultShare(supabase, principal, context, vault
   return json(200, {
     data: { id: shareId },
     meta: { request_id: context.requestId, vault_id: vaultId },
+  });
+}
+
+export async function loadVaultContents(supabase, vaultId, userId) {
+  const { data: rawPublications, error: publicationsError } = await supabase
+    .from("vault_publications")
+    .select(VAULT_PUBLICATION_SELECT)
+    .eq("vault_id", vaultId)
+    .order("created_at", { ascending: true });
+
+  if (publicationsError) {
+    throw publicationsError;
+  }
+
+  const publications = await attachDrivePdfUrls(supabase, rawPublications, userId);
+
+  const publicationIds = publications.map((publication) => publication.id);
+  const { data: tags, error: tagsError } = await supabase
+    .from("tags")
+    .select("*")
+    .eq("vault_id", vaultId)
+    .order("created_at", { ascending: true });
+
+  if (tagsError) {
+    throw tagsError;
+  }
+
+  let publicationTags = [];
+  let relations = [];
+
+  if (publicationIds.length > 0) {
+    const publicationTagResult = await supabase
+      .from("publication_tags")
+      .select("*")
+      .in("vault_publication_id", publicationIds);
+
+    if (publicationTagResult.error) {
+      throw publicationTagResult.error;
+    }
+
+    publicationTags = publicationTagResult.data || [];
+
+    const relationsResult = await supabase
+      .from("publication_relations")
+      .select("*")
+      .or(
+        publicationIds
+          .map((id) => `publication_id.eq.${id},related_publication_id.eq.${id}`)
+          .join(","),
+      );
+
+    if (relationsResult.error) {
+      throw relationsResult.error;
+    }
+
+    relations = relationsResult.data || [];
+  }
+
+  return {
+    publications,
+    tags,
+    publication_tags: publicationTags,
+    publication_relations: relations,
+  };
+}
+
+export async function handleListVaults(supabase, principal, context) {
+  if (!requireScope(principal, API_SCOPES.READ)) {
+    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
+  }
+
+  const ownedResult = await supabase
+    .from("vaults")
+    .select(VAULT_SELECT)
+    .eq("user_id", principal.userId)
+    .order("updated_at", { ascending: false });
+
+  if (ownedResult.error) {
+    throw ownedResult.error;
+  }
+
+  const sharedResult = await supabase
+    .from("vault_shares")
+    .select("vault_id, role")
+    .eq("shared_with_user_id", principal.userId);
+
+  if (sharedResult.error) {
+    throw sharedResult.error;
+  }
+
+  const sharedVaultIds = [...new Set((sharedResult.data || []).map((entry) => entry.vault_id))];
+  let sharedVaults = [];
+
+  if (sharedVaultIds.length > 0) {
+    const vaultResult = await supabase
+      .from("vaults")
+      .select(VAULT_SELECT)
+      .in("id", sharedVaultIds);
+
+    if (vaultResult.error) {
+      throw vaultResult.error;
+    }
+
+    sharedVaults = vaultResult.data || [];
+  }
+
+  const permissionByVaultId = new Map();
+  for (const vault of ownedResult.data || []) {
+    permissionByVaultId.set(vault.id, "owner");
+  }
+  for (const share of sharedResult.data || []) {
+    permissionByVaultId.set(share.vault_id, share.role);
+  }
+
+  const allVaults = [...(ownedResult.data || []), ...sharedVaults].filter((vault, index, collection) => {
+    return collection.findIndex((candidate) => candidate.id === vault.id) === index;
+  });
+
+  const allowedVaults = principal.restrictedVaultIds
+    ? allVaults.filter((vault) => principal.restrictedVaultIds.has(vault.id))
+    : allVaults;
+
+  const countsResult = allowedVaults.length
+    ? await supabase
+        .from("vault_publications")
+        .select("vault_id")
+        .in("vault_id", allowedVaults.map((vault) => vault.id))
+    : { data: [], error: null };
+
+  if (countsResult.error) {
+    throw countsResult.error;
+  }
+
+  const countByVaultId = new Map();
+  for (const row of countsResult.data || []) {
+    countByVaultId.set(row.vault_id, (countByVaultId.get(row.vault_id) || 0) + 1);
+  }
+
+  return json(200, {
+    data: allowedVaults.map((vault) => ({
+      ...vault,
+      permission: permissionByVaultId.get(vault.id) || "viewer",
+      item_count: countByVaultId.get(vault.id) || 0,
+    })),
+    meta: {
+      request_id: context.requestId,
+    },
+  });
+}
+
+export async function handleReadVault(supabase, principal, context, vaultId) {
+  if (!requireScope(principal, API_SCOPES.READ)) {
+    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
+  }
+
+  const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
+  if (!access.ok) {
+    const message = vaultAccessErrorMessage(access.code);
+    return errorResponse(access.status, access.code, message, context.requestId);
+  }
+
+  const contents = await loadVaultContents(supabase, vaultId, principal.userId);
+
+  return json(200, {
+    data: {
+      vault: access.vault,
+      permission: access.permission,
+      ...contents,
+    },
+    meta: {
+      request_id: context.requestId,
+    },
   });
 }

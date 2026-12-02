@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.3] - 2026-12-02
+
+### Changed
+- The vault, item and export routes live in their route modules, moved verbatim out of `functions/api-v1.js` (#45): listing and reading vaults in `src/routes/vaults.js`, adding and updating items in `src/routes/items.js`, and export in a new `src/routes/export.js`. `canWriteWithPrincipal()`, which item writes and PDF uploads share, moves to `src/auth.js`. No behavior change.
+
 ## [2.9.2] - 2026-12-02
 
 ### Changed

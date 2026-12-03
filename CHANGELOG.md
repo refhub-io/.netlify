@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.6] - 2026-12-03
+
+### Changed
+- Every API key includes `vaults:read`. `POST /keys` answers 400 `invalid_scopes` when the requested scopes leave it out, and the web app's key form keeps it ticked. refhub.io's migration `20261203000000_api_keys_require_read.sql` adds it to existing keys and makes the database require it.
+
 ## [2.9.5] - 2026-12-02
 
 ### Changed

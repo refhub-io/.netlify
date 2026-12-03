@@ -1,4 +1,4 @@
-import { createApiKeySecret, hashManagedApiKey, isValidApiKeyScope } from "../auth.js";
+import { API_SCOPES, createApiKeySecret, hashManagedApiKey, isValidApiKeyScope } from "../auth.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
 
 // API keys and the vaults they are restricted to, without the hash.
@@ -28,6 +28,11 @@ function normalizeRequestedScopes(scopes) {
   const normalized = [...new Set(scopes)];
   if (normalized.some((scope) => typeof scope !== "string" || !isValidApiKeyScope(scope))) {
     return { error: "invalid_scopes", message: "Scopes must be one of vaults:read, vaults:write, vaults:export, vaults:admin" };
+  }
+
+  // Every key can read: the web app locks vaults:read on, and the database requires it.
+  if (!normalized.includes(API_SCOPES.READ)) {
+    return { error: "invalid_scopes", message: "Every API key needs the vaults:read scope" };
   }
 
   return { value: normalized };

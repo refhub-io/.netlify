@@ -274,7 +274,7 @@ auth: supabase session jwt.
 
 rules:
 - `label` required
-- `scopes` must be a non-empty subset of valid scopes
+- `scopes` must be a non-empty subset of valid scopes, and include `vaults:read`: every key can read
 - `expires_at` optional; must be a future iso-8601 timestamp when present
 - `vault_ids` optional; every vault must be accessible to the authenticated user
 - response returns plaintext key once as `secret` — only the hash is stored

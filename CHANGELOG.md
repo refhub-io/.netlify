@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.5] - 2026-12-02
+
+### Changed
+- The Semantic Scholar and OpenAlex routes (`/semantic-scholar/*` and the signed-in `/lookup`, `/search`, `/recommendations`, `/references`, `/citations`, `/doi-metadata`) live in `src/routes/semantic-scholar.js`, moved verbatim out of `functions/api-v1.js` with their response cache, rate-limit handling and OpenAlex fallback (#45). No behavior change: the cache is still a module-level `Map`. `api-v1.js` now holds the router, CORS, error handling and the audit log, in 495 lines.
+
 ## [2.9.4] - 2026-12-02
 
 ### Changed

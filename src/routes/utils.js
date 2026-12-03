@@ -1,9 +1,8 @@
 /**
  * Shared constants and helpers used across V2 route modules.
  *
- * These are intentionally independent copies of constants that also exist
- * inline in functions/api-v1.js.  Once the big file is modularised in a
- * future cycle, these will become the single source of truth.
+ * The single copy of each: functions/api-v1.js only routes, and every route
+ * module imports what it needs from here (#45).
  */
 
 export const VAULT_SELECT =

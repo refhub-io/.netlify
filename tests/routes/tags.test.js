@@ -31,15 +31,6 @@ function makeVaultMock(vault, extra = {}) {
 // ─── handleListTags ──────────────────────────────────────────────────────────
 
 describe("handleListTags", () => {
-  it("returns 403 when read scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: [] });
-
-    const res = await handleListTags(supabase, principal, CTX, "v1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 200 with tags array", async () => {
     const vault = makeMockVault();
     const tags = [{ id: "t1", name: "ML", color: "#ff0000", parent_id: null, depth: 0 }];
@@ -60,16 +51,6 @@ describe("handleListTags", () => {
 // ─── handleCreateTag ─────────────────────────────────────────────────────────
 
 describe("handleCreateTag", () => {
-  it("returns 403 when write scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-    const event = makeEvent({ body: JSON.stringify({ name: "ML" }) });
-
-    const res = await handleCreateTag(supabase, principal, CTX, "v1", event);
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 400 when name missing", async () => {
     const vault = makeMockVault();
     const supabase = makeVaultMock(vault);

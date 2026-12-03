@@ -10,7 +10,7 @@
  * proxy — that would be circular from the backend).
  */
 
-import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
+import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { getConfig } from "../config.js";
 import { parseBibtex } from "../bibtex.js";
@@ -151,10 +151,6 @@ async function insertVaultPublication(supabase, principal, vaultId, pubData) {
 // ---------------------------------------------------------------------------
 
 export async function handleImportDoi(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -189,10 +185,6 @@ export async function handleImportDoi(supabase, principal, context, vaultId, eve
 }
 
 export async function handleImportBibtex(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -250,10 +242,6 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
 }
 
 export async function handleImportUrl(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);

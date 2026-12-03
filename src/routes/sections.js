@@ -12,20 +12,16 @@
  * reorder, or delete them, matching the "Vault owners can manage their
  * vault's sections" RLS policy and the enforce_vault_section_owner_only
  * trigger that also protects the section_id/featured fields on
- * vault_publications (see handleUpdateItem in functions/api-v1.js).
+ * vault_publications (see handleUpdateItem in src/routes/items.js).
  */
 
-import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
+import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { touchVaultUpdatedAt } from "./utils.js";
 
 const SECTION_SELECT = "id, vault_id, name, description, position, created_at, updated_at";
 
 export async function handleListSections(supabase, principal, context, vaultId) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -46,10 +42,6 @@ export async function handleListSections(supabase, principal, context, vaultId) 
 }
 
 export async function handleCreateSection(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -87,10 +79,6 @@ export async function handleCreateSection(supabase, principal, context, vaultId,
 }
 
 export async function handleUpdateSection(supabase, principal, context, vaultId, sectionId, event) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -142,10 +130,6 @@ export async function handleUpdateSection(supabase, principal, context, vaultId,
 }
 
 export async function handleDeleteSection(supabase, principal, context, vaultId, sectionId) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);

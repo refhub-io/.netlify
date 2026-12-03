@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { handleImportBibtex, handleImportUrl } from "../../src/routes/import.js";
 import {
   makeMockSupabase,
@@ -17,16 +17,6 @@ const CTX = makeContext();
 // ─── handleImportBibtex ──────────────────────────────────────────────────────
 
 describe("handleImportBibtex", () => {
-  it("returns 403 when write scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-    const event = makeEvent({ body: JSON.stringify({ content: "@article{a, title={T}}" }) });
-
-    const res = await handleImportBibtex(supabase, principal, CTX, "v1", event);
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 400 when content is missing", async () => {
     const vault = makeMockVault();
     const supabase = makeMockSupabase({

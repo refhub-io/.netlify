@@ -18,7 +18,7 @@
  * design rationale.
  */
 
-import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
+import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { resolveDoiMetadata, cleanDoi } from "./import.js";
 import { parseBibtex } from "../bibtex.js";
@@ -29,10 +29,6 @@ const INBOX_ITEM_SELECT =
   "id, status, source_type, source_ref, parsed_fields, suggested_vault_id, suggested_tag_ids, duplicate_of_publication_id, filed_publication_id, sort_order, created_at, updated_at";
 
 export async function handleListInboxItems(supabase, principal, context, event) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const { page, perPage, from, to } = parsePagination(event?.queryStringParameters, { defaultPerPage: 50, maxPerPage: 200 });
 
   const { data, error } = await supabase
@@ -76,10 +72,6 @@ async function insertInboxItem(supabase, principal, sourceType, sourceRef, parse
 }
 
 export async function handleCreateInboxItem(supabase, principal, context, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const parsed = parseJsonBody(event);
   if (!parsed.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
@@ -152,10 +144,6 @@ export async function handleCreateInboxItem(supabase, principal, context, event)
 }
 
 export async function handleAcceptInboxItem(supabase, principal, context, itemId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const parsed = parseJsonBody(event);
   if (!parsed.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
@@ -215,10 +203,6 @@ async function fetchOwnPendingItem(supabase, principal, itemId, context, selectC
 }
 
 export async function handleRejectInboxItem(supabase, principal, context, itemId) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const found = await fetchOwnPendingItem(supabase, principal, itemId, context);
   if (found.errorResponse) return found.errorResponse;
 
@@ -242,10 +226,6 @@ export async function handleRejectInboxItem(supabase, principal, context, itemId
 }
 
 export async function handlePostponeInboxItem(supabase, principal, context, itemId) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const found = await fetchOwnPendingItem(supabase, principal, itemId, context);
   if (found.errorResponse) return found.errorResponse;
 
@@ -275,10 +255,6 @@ export async function handlePostponeInboxItem(supabase, principal, context, item
 }
 
 export async function handleMergeInboxItem(supabase, principal, context, itemId) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const found = await fetchOwnPendingItem(supabase, principal, itemId, context, "id, status, duplicate_of_publication_id");
   if (found.errorResponse) return found.errorResponse;
 
@@ -302,10 +278,6 @@ export async function handleMergeInboxItem(supabase, principal, context, itemId)
 }
 
 export async function handleDeleteInboxItem(supabase, principal, context, itemId) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const { data, error } = await supabase
     .from("inbox_items")
     .delete()

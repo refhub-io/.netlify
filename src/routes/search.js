@@ -8,7 +8,7 @@
  *   GET /api/v1/vaults/:vaultId/changes  handleGetVaultChanges
  */
 
-import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
+import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse } from "../http.js";
 import { VAULT_PUBLICATION_SELECT, fetchPage, parsePagination } from "./utils.js";
 
@@ -17,10 +17,6 @@ const VALID_SORT_FIELDS = ["created_at", "updated_at", "year", "title"];
 // ─── Search / item listing ────────────────────────────────────────────────────
 
 export async function handleSearchItems(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -106,10 +102,6 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
 // ─── Stats ────────────────────────────────────────────────────────────────────
 
 export async function handleGetVaultStats(supabase, principal, context, vaultId) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -165,10 +157,6 @@ export async function handleGetVaultStats(supabase, principal, context, vaultId)
 // ─── Changes ─────────────────────────────────────────────────────────────────
 
 export async function handleGetVaultChanges(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);

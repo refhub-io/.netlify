@@ -1,13 +1,9 @@
-import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
+import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { serializeVaultExport } from "../export.js";
 import { errorResponse, text } from "../http.js";
 import { loadVaultContents } from "./vaults.js";
 
 export async function handleExportVault(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.EXPORT)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:export is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);

@@ -5,15 +5,6 @@ import { makeMockSupabase, makeMockSupabaseMulti, makeCapturingSupabaseMulti, ma
 const CTX = makeContext();
 
 describe("handleListInboxItems", () => {
-  it("returns 403 when read scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: [] });
-
-    const res = await handleListInboxItems(supabase, principal, CTX, makeEvent());
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns only pending items for the caller, ordered by sort_order then created_at", async () => {
     const items = [
       { id: "i1", user_id: "user-test", status: "pending", source_type: "manual", source_ref: "A", parsed_fields: { title: "A" }, sort_order: 0, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", suggested_vault_id: null, suggested_tag_ids: null, duplicate_of_publication_id: null, filed_publication_id: null },
@@ -52,15 +43,6 @@ describe("handleCreateInboxItem", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
-  it("returns 403 when write scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-
-    const res = await handleCreateInboxItem(supabase, principal, CTX, makeEvent({ method: "POST", body: JSON.stringify({ source_type: "manual", source_ref: "X", parsed_fields: { title: "X" } }) }));
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("manual: requires parsed_fields.title", async () => {
     const supabase = makeMockSupabase({});
     const principal = makeApiKeyPrincipal();
@@ -194,15 +176,6 @@ describe("handleCreateInboxItem", () => {
 // ─── handleAcceptInboxItem ──────────────────────────────────────────────────
 
 describe("handleAcceptInboxItem", () => {
-  it("returns 403 when write scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-
-    const res = await handleAcceptInboxItem(supabase, principal, CTX, "item-1", makeEvent({ method: "POST", body: JSON.stringify({ vault_id: "v1" }) }));
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 400 when vault_id missing", async () => {
     const supabase = makeMockSupabase({});
     const principal = makeApiKeyPrincipal();
@@ -297,15 +270,6 @@ describe("handleAcceptInboxItem", () => {
 // ─── handleRejectInboxItem ──────────────────────────────────────────────────
 
 describe("handleRejectInboxItem", () => {
-  it("returns 403 when write scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-
-    const res = await handleRejectInboxItem(supabase, principal, CTX, "item-1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 404 when the item doesn't exist for this user", async () => {
     const supabase = makeMockSupabaseMulti({
       inbox_items: [{ data: null, error: null }],
@@ -364,15 +328,6 @@ describe("handleRejectInboxItem", () => {
 });
 
 describe("handlePostponeInboxItem", () => {
-  it("returns 403 when write scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-
-    const res = await handlePostponeInboxItem(supabase, principal, CTX, "item-1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 409 when the item exists but isn't pending", async () => {
     const supabase = makeMockSupabaseMulti({
       inbox_items: [{ data: { id: "item-1", status: "rejected" }, error: null }],
@@ -419,15 +374,6 @@ describe("handlePostponeInboxItem", () => {
 });
 
 describe("handleMergeInboxItem", () => {
-  it("returns 403 when write scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-
-    const res = await handleMergeInboxItem(supabase, principal, CTX, "item-1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 409 when the item has no known duplicate target", async () => {
     const supabase = makeMockSupabaseMulti({
       inbox_items: [{ data: { id: "item-1", status: "pending", duplicate_of_publication_id: null }, error: null }],
@@ -495,15 +441,6 @@ describe("handleMergeInboxItem", () => {
 });
 
 describe("handleDeleteInboxItem", () => {
-  it("returns 403 when write scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-
-    const res = await handleDeleteInboxItem(supabase, principal, CTX, "item-1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("deletes regardless of status and returns 200 with id", async () => {
     const supabase = makeMockSupabaseMulti({
       inbox_items: [{ data: { id: "item-1" }, error: null }],

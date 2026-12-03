@@ -13,17 +13,13 @@
  * updated_at reflects the latest tag change.
  */
 
-import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
+import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { touchVaultUpdatedAt, validateVaultTagIds } from "./utils.js";
 
 const TAG_SELECT = "id, name, color, parent_id, depth, created_at";
 
 export async function handleListTags(supabase, principal, context, vaultId) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -44,10 +40,6 @@ export async function handleListTags(supabase, principal, context, vaultId) {
 }
 
 export async function handleCreateTag(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -83,10 +75,6 @@ export async function handleCreateTag(supabase, principal, context, vaultId, eve
 }
 
 export async function handleUpdateTag(supabase, principal, context, vaultId, tagId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -133,10 +121,6 @@ export async function handleUpdateTag(supabase, principal, context, vaultId, tag
 }
 
 export async function handleDeleteTag(supabase, principal, context, vaultId, tagId) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -154,10 +138,6 @@ export async function handleDeleteTag(supabase, principal, context, vaultId, tag
 }
 
 export async function handleAttachTags(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -209,10 +189,6 @@ export async function handleAttachTags(supabase, principal, context, vaultId, ev
 }
 
 export async function handleDetachTags(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);

@@ -1,0 +1,209 @@
+// The API's routes: one table for signed-in session routes and one for API-key routes, matched in
+// order. Each route declares the scope it needs, which the router checks before running the
+// route, or `scope: null` with the reason it needs none (tests/route-table.test.js enforces it).
+import { API_SCOPES, requireScope } from "./auth.js";
+import { errorResponse } from "./http.js";
+import { handleListGlobalAudit, handleListVaultAudit } from "./routes/audit.js";
+import { handleExportVault } from "./routes/export.js";
+import { handleDisconnectGoogleDrive, handleEnsureGoogleDriveFolder, handleExtensionGoogleDriveStatus, handleGetGoogleDriveStatus, handleStartGoogleDriveLink } from "./routes/google-drive.js";
+import { handleImportBibtex, handleImportDoi, handleImportUrl } from "./routes/import.js";
+import { handleAcceptInboxItem, handleCreateInboxItem, handleDeleteInboxItem, handleListInboxItems, handleMergeInboxItem, handlePostponeInboxItem, handleRejectInboxItem } from "./routes/inbox.js";
+import { handleAddItems, handleBulkUpsertItems, handleDeleteItem, handleGetItem, handleImportPreview, handleUpdateItem } from "./routes/items.js";
+import { handleCreateApiKey, handleDeleteApiKey, handleListApiKeys, handleRevokeApiKey } from "./routes/keys.js";
+import { handleCompletePdfDriveUpload, handleCompletePublicationPdfDriveUpload, handleCreatePdfDriveSession, handleCreatePublicationPdfDriveSession, handlePdfMetadataRoute, handleUploadItemPdf } from "./routes/pdf.js";
+import { handleCreateRelation, handleDeleteRelation, handleListRelations, handleUpdateRelation } from "./routes/relations.js";
+import { handleGetVaultChanges, handleGetVaultStats, handleSearchItems } from "./routes/search.js";
+import { handleCreateSection, handleDeleteSection, handleListSections, handleUpdateSection } from "./routes/sections.js";
+import { handleSemanticScholarRoute } from "./routes/semantic-scholar.js";
+import { handleAttachTags, handleCreateTag, handleDeleteTag, handleDetachTags, handleListTags, handleUpdateTag } from "./routes/tags.js";
+import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDeleteVault, handleDeleteVaultShare, handleListVaultShares, handleListVaults, handleReadVault, handleUpdateVault, handleUpdateVaultShare, handleUpdateVaultVisibility } from "./routes/vaults.js";
+
+export const SESSION_ROUTES = [
+  { method: "POST", path: "/recommendations", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "recommendations") },
+  { method: "POST", path: "/references", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "references") },
+  { method: "POST", path: "/citations", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "citations") },
+  { method: "POST", path: "/lookup", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "lookup") },
+  { method: "POST", path: "/doi-metadata", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "doi-metadata") },
+  { method: "POST", path: "/search", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "search") },
+  { method: "GET", path: "/keys", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context }) => handleListApiKeys(supabase, principal, context) },
+  { method: "POST", path: "/keys", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, event }) => handleCreateApiKey(supabase, principal, context, event) },
+  { method: "DELETE", path: "/keys/:keyId", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, params }) => handleDeleteApiKey(supabase, principal, context, params.keyId) },
+  { method: "POST", path: "/keys/:keyId/revoke", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, params }) => handleRevokeApiKey(supabase, principal, context, params.keyId) },
+  { method: "GET", path: "/google-drive", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context }) => handleGetGoogleDriveStatus(supabase, principal, context) },
+  { method: "POST", path: "/google-drive/connect", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ principal, context, event }) => handleStartGoogleDriveLink(principal, context, event) },
+  { method: "POST", path: "/google-drive/folder", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context }) => handleEnsureGoogleDriveFolder(supabase, principal, context) },
+  { method: "DELETE", path: "/google-drive", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context }) => handleDisconnectGoogleDrive(supabase, principal, context) },
+  { method: "POST", path: "/google-drive/vaults/:vaultId/items/:itemId/pdf", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleUploadItemPdf(supabase, principal, context, event, params.vaultId, params.itemId) },
+  { method: "POST", path: "/google-drive/vaults/:vaultId/items/:itemId/pdf/session", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, params }) => handleCreatePdfDriveSession(supabase, principal, context, params.vaultId, params.itemId) },
+  { method: "POST", path: "/google-drive/vaults/:vaultId/items/:itemId/pdf/complete", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleCompletePdfDriveUpload(supabase, principal, context, event, params.vaultId, params.itemId) },
+  { method: "POST", path: "/publications/:publicationId/pdf/session", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, params }) => handleCreatePublicationPdfDriveSession(supabase, principal, context, params.publicationId) },
+  { method: "POST", path: "/publications/:publicationId/pdf/complete", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleCompletePublicationPdfDriveUpload(supabase, principal, context, event, params.publicationId) },
+  { method: "GET", path: "/audit", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, event }) => handleListGlobalAudit(supabase, principal, context, event) },
+];
+
+export const API_KEY_ROUTES = [
+  { method: "POST", path: "/semantic-scholar/recommendations", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "recommendations") },
+  { method: "POST", path: "/semantic-scholar/related", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "related") },
+  { method: "POST", path: "/semantic-scholar/references", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "references") },
+  { method: "POST", path: "/semantic-scholar/citations", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "citations") },
+  { method: "POST", path: "/semantic-scholar/cited-by", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "cited-by") },
+  { method: "POST", path: "/semantic-scholar/lookup", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "lookup") },
+  { method: "POST", path: "/semantic-scholar/doi-metadata", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "doi-metadata") },
+  { method: "POST", path: "/semantic-scholar/search", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "search") },
+  { method: "GET", path: "/vaults", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context }) => handleListVaults(supabase, principal, context) },
+  { method: "POST", path: "/vaults", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, event }) => handleCreateVault(supabase, principal, context, event) },
+  { method: "GET", path: "/vaults/:vaultId", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, params }) => handleReadVault(supabase, principal, context, params.vaultId) },
+  { method: "PATCH", path: "/vaults/:vaultId", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, event, params }) => handleUpdateVault(supabase, principal, context, params.vaultId, event) },
+  { method: "DELETE", path: "/vaults/:vaultId", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, params }) => handleDeleteVault(supabase, principal, context, params.vaultId) },
+  { method: "POST", path: "/vaults/:vaultId/archive", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, params }) => handleArchiveVault(supabase, principal, context, params.vaultId) },
+  { method: "PATCH", path: "/vaults/:vaultId/visibility", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, event, params }) => handleUpdateVaultVisibility(supabase, principal, context, params.vaultId, event) },
+  { method: "GET", path: "/vaults/:vaultId/shares", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, params }) => handleListVaultShares(supabase, principal, context, params.vaultId) },
+  { method: "POST", path: "/vaults/:vaultId/shares", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, event, params }) => handleCreateVaultShare(supabase, principal, context, params.vaultId, event) },
+  { method: "PATCH", path: "/vaults/:vaultId/shares/:shareId", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, event, params }) => handleUpdateVaultShare(supabase, principal, context, params.vaultId, params.shareId, event) },
+  { method: "DELETE", path: "/vaults/:vaultId/shares/:shareId", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, params }) => handleDeleteVaultShare(supabase, principal, context, params.vaultId, params.shareId) },
+  { method: "GET", path: "/vaults/:vaultId/tags", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, params }) => handleListTags(supabase, principal, context, params.vaultId) },
+  { method: "POST", path: "/vaults/:vaultId/tags", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleCreateTag(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/tags/attach", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleAttachTags(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/tags/detach", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleDetachTags(supabase, principal, context, params.vaultId, event) },
+  { method: "PATCH", path: "/vaults/:vaultId/tags/:tagId", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleUpdateTag(supabase, principal, context, params.vaultId, params.tagId, event) },
+  { method: "DELETE", path: "/vaults/:vaultId/tags/:tagId", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, params }) => handleDeleteTag(supabase, principal, context, params.vaultId, params.tagId) },
+  { method: "GET", path: "/vaults/:vaultId/sections", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, params }) => handleListSections(supabase, principal, context, params.vaultId) },
+  { method: "POST", path: "/vaults/:vaultId/sections", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, event, params }) => handleCreateSection(supabase, principal, context, params.vaultId, event) },
+  { method: "PATCH", path: "/vaults/:vaultId/sections/:sectionId", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, event, params }) => handleUpdateSection(supabase, principal, context, params.vaultId, params.sectionId, event) },
+  { method: "DELETE", path: "/vaults/:vaultId/sections/:sectionId", scope: API_SCOPES.ADMIN,
+    run: ({ supabase, principal, context, params }) => handleDeleteSection(supabase, principal, context, params.vaultId, params.sectionId) },
+  { method: "GET", path: "/vaults/:vaultId/relations", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event, params }) => handleListRelations(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/relations", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleCreateRelation(supabase, principal, context, params.vaultId, event) },
+  { method: "PATCH", path: "/vaults/:vaultId/relations/:relationId", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleUpdateRelation(supabase, principal, context, params.vaultId, params.relationId, event) },
+  { method: "DELETE", path: "/vaults/:vaultId/relations/:relationId", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, params }) => handleDeleteRelation(supabase, principal, context, params.vaultId, params.relationId) },
+  { method: "GET", path: "/vaults/:vaultId/items", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event, params }) => handleSearchItems(supabase, principal, context, params.vaultId, event) },
+  { method: "GET", path: "/vaults/:vaultId/search", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event, params }) => handleSearchItems(supabase, principal, context, params.vaultId, event) },
+  { method: "GET", path: "/vaults/:vaultId/stats", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, params }) => handleGetVaultStats(supabase, principal, context, params.vaultId) },
+  { method: "GET", path: "/vaults/:vaultId/changes", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event, params }) => handleGetVaultChanges(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/items/upsert", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleBulkUpsertItems(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/items/import-preview", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event, params }) => handleImportPreview(supabase, principal, context, params.vaultId, event) },
+  { method: "GET", path: "/vaults/:vaultId/items/:itemId", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, params }) => handleGetItem(supabase, principal, context, params.vaultId, params.itemId) },
+  { method: "DELETE", path: "/vaults/:vaultId/items/:itemId", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, params }) => handleDeleteItem(supabase, principal, context, params.vaultId, params.itemId) },
+  { method: "POST", path: "/vaults/:vaultId/import/doi", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleImportDoi(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/import/bibtex", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleImportBibtex(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/import/url", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleImportUrl(supabase, principal, context, params.vaultId, event) },
+  { method: "GET", path: "/vaults/:vaultId/audit", scope: null, scopeExempt: "owner only: the handler requires vault ownership, stricter than any scope",
+    run: ({ supabase, principal, context, event, params }) => handleListVaultAudit(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/pdf-metadata", scope: API_SCOPES.READ,
+    run: ({ principal, context, event }) => handlePdfMetadataRoute(context, event, principal) },
+  { method: "POST", path: "/vaults/:vaultId/items", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleAddItems(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/items/:itemId/pdf", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleUploadItemPdf(supabase, principal, context, event, params.vaultId, params.itemId) },
+  { method: "POST", path: "/vaults/:vaultId/items/:itemId/pdf/session", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, params }) => handleCreatePdfDriveSession(supabase, principal, context, params.vaultId, params.itemId) },
+  { method: "POST", path: "/vaults/:vaultId/items/:itemId/pdf/complete", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleCompletePdfDriveUpload(supabase, principal, context, event, params.vaultId, params.itemId) },
+  { method: "PATCH", path: "/vaults/:vaultId/items/:itemId", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleUpdateItem(supabase, principal, context, params.vaultId, params.itemId, event) },
+  { method: "GET", path: "/vaults/:vaultId/export", scope: API_SCOPES.EXPORT,
+    run: ({ supabase, principal, context, event, params }) => handleExportVault(supabase, principal, context, params.vaultId, event) },
+  { method: "GET", path: "/extension/google-drive-status", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context }) => handleExtensionGoogleDriveStatus(supabase, principal, context) },
+  { method: "GET", path: "/inbox", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleListInboxItems(supabase, principal, context, event) },
+  { method: "POST", path: "/inbox", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event }) => handleCreateInboxItem(supabase, principal, context, event) },
+  { method: "POST", path: "/inbox/:itemId/accept", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, event, params }) => handleAcceptInboxItem(supabase, principal, context, params.itemId, event) },
+  { method: "POST", path: "/inbox/:itemId/reject", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, params }) => handleRejectInboxItem(supabase, principal, context, params.itemId) },
+  { method: "POST", path: "/inbox/:itemId/merge", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, params }) => handleMergeInboxItem(supabase, principal, context, params.itemId) },
+  { method: "POST", path: "/inbox/:itemId/postpone", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, params }) => handlePostponeInboxItem(supabase, principal, context, params.itemId) },
+  { method: "DELETE", path: "/inbox/:itemId", scope: API_SCOPES.WRITE,
+    run: ({ supabase, principal, context, params }) => handleDeleteInboxItem(supabase, principal, context, params.itemId) },
+];
+
+/** The first route in `routes` for this method and these path segments, and its parameters. */
+export function matchRoute(routes, method, segments) {
+  for (const route of routes) {
+    if (route.method !== method) continue;
+    const pattern = route.path.split("/").filter(Boolean);
+    if (pattern.length !== segments.length) continue;
+    const params = {};
+    if (pattern.every((part, i) => (part.startsWith(":") ? ((params[part.slice(1)] = segments[i]), true) : part === segments[i]))) {
+      return { route, params };
+    }
+  }
+  return null;
+}
+
+/** Runs the matched route after checking its scope, or answers 404 when nothing matched. */
+export async function runRoute(match, { supabase, principal, context, event }) {
+  if (!match) return errorResponse(404, "route_not_found", "Route not found", context.requestId);
+  const { route, params } = match;
+  if (route.scope && !requireScope(principal, route.scope)) {
+    return errorResponse(403, "missing_scope", `Scope ${route.scope} is required`, context.requestId);
+  }
+  return route.run({ supabase, principal, context, event, params });
+}

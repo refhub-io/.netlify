@@ -176,10 +176,6 @@ export function requireScope(principal, scope) {
   return principal.scopes.has(scope);
 }
 
-/** A signed-in user can always write; an API key needs the write scope. */
-export function canWriteWithPrincipal(principal) {
-  return principal.authType === "management_user" || requireScope(principal, API_SCOPES.WRITE);
-}
 
 function permissionRank(permission) {
   if (permission === "owner") return 3;

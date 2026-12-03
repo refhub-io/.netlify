@@ -20,15 +20,6 @@ const CTX = makeContext();
 // ─── handleListRelations ─────────────────────────────────────────────────────
 
 describe("handleListRelations", () => {
-  it("returns 403 when read scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: [] });
-
-    const res = await handleListRelations(supabase, principal, CTX, "v1", makeEvent());
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns empty array when vault has no items", async () => {
     const vault = makeMockVault();
     const supabase = makeMockSupabaseMulti({

@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.7] - 2026-12-03
+
+### Changed
+- The router is two route tables in `src/router.js` instead of a 290-line if/else chain (#46). Each route declares the scope it needs, which the router checks before running it, or says why it needs none: the session-only routes, and the owner-only vault audit. Handlers no longer check scopes themselves. `tests/route-table.test.js` fails for a route without a declared scope, and checks every scoped API-key route's 403 through the router. Responses are unchanged, except that `GET /extension/google-drive-status` now needs `vaults:read`, like the other read routes; every key has it since 2.9.6.
+
 ## [2.9.6] - 2026-12-03
 
 ### Changed

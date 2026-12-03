@@ -1,5 +1,5 @@
 /**
- * V2 item lifecycle route handlers (complement to existing add/update in api-v1.js).
+ * Item route handlers: read, add, update, delete, bulk upsert and import preview.
  *
  * Covered endpoints:
  *   GET    /api/v1/vaults/:vaultId/items/:itemId          handleGetItem
@@ -8,7 +8,7 @@
  *   POST   /api/v1/vaults/:vaultId/items/import-preview   handleImportPreview
  */
 
-import { API_SCOPES, canWriteWithPrincipal, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
+import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { getConfig } from "../config.js";
 import {
@@ -28,10 +28,6 @@ const IDEMPOTENCY_TTL_MS = 5 * 60 * 1000;
 // ─── Get ─────────────────────────────────────────────────────────────────────
 
 export async function handleGetItem(supabase, principal, context, vaultId, itemId) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -58,10 +54,6 @@ export async function handleGetItem(supabase, principal, context, vaultId, itemI
 // ─── Delete ───────────────────────────────────────────────────────────────────
 
 export async function handleDeleteItem(supabase, principal, context, vaultId, itemId) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -91,10 +83,6 @@ export async function handleDeleteItem(supabase, principal, context, vaultId, it
 // ─── Bulk upsert ──────────────────────────────────────────────────────────────
 
 export async function handleBulkUpsertItems(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const parsed = parseJsonBody(event);
   if (!parsed.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
@@ -219,10 +207,6 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
 // ─── Import preview ───────────────────────────────────────────────────────────
 
 export async function handleImportPreview(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -300,10 +284,6 @@ export async function handleImportPreview(supabase, principal, context, vaultId,
 }
 
 export async function handleAddItems(supabase, principal, context, vaultId, event) {
-  if (!canWriteWithPrincipal(principal)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -466,10 +446,6 @@ export async function handleAddItems(supabase, principal, context, vaultId, even
 }
 
 export async function handleUpdateItem(supabase, principal, context, vaultId, itemId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);

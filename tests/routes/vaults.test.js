@@ -37,17 +37,6 @@ const CTX = makeContext();
 // ─── handleCreateVault ───────────────────────────────────────────────────────
 
 describe("handleCreateVault", () => {
-  it("returns 403 when vaults:admin scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-    const event = makeEvent({ method: "POST", body: JSON.stringify({ name: "My Vault" }) });
-
-    const res = await handleCreateVault(supabase, principal, CTX, event);
-
-    expect(res.statusCode).toBe(403);
-    expect(parseBody(res).error.code).toBe("missing_scope");
-  });
-
   it("returns 400 when name is missing", async () => {
     const supabase = makeMockSupabase({});
     const principal = makeApiKeyPrincipal();
@@ -108,16 +97,6 @@ describe("handleCreateVault", () => {
 // ─── handleUpdateVault ───────────────────────────────────────────────────────
 
 describe("handleUpdateVault", () => {
-  it("returns 403 when vaults:admin scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:write"] });
-    const event = makeEvent({ method: "PATCH", body: JSON.stringify({ name: "New" }) });
-
-    const res = await handleUpdateVault(supabase, principal, CTX, "v1", event);
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 404 when vault not found", async () => {
     const supabase = makeMockSupabase({ vaults: { data: null, error: null } });
     const principal = makeApiKeyPrincipal();
@@ -160,15 +139,6 @@ describe("handleUpdateVault", () => {
 // ─── handleDeleteVault ───────────────────────────────────────────────────────
 
 describe("handleDeleteVault", () => {
-  it("returns 403 when scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-
-    const res = await handleDeleteVault(supabase, principal, CTX, "v1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 404 when vault not found", async () => {
     const supabase = makeMockSupabase({ vaults: { data: null, error: null } });
     const principal = makeApiKeyPrincipal();
@@ -203,15 +173,6 @@ describe("handleDeleteVault", () => {
 // ─── handleArchiveVault ──────────────────────────────────────────────────────
 
 describe("handleArchiveVault", () => {
-  it("returns 403 when scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-
-    const res = await handleArchiveVault(supabase, principal, CTX, "v1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 404 when vault not found", async () => {
     const supabase = makeMockSupabase({ vaults: { data: null, error: null } });
     const principal = makeApiKeyPrincipal();
@@ -332,15 +293,6 @@ describe("handleUpdateVaultVisibility", () => {
 // ─── handleListVaultShares ───────────────────────────────────────────────────
 
 describe("handleListVaultShares", () => {
-  it("returns 403 when vaults:read scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: [] });
-
-    const res = await handleListVaultShares(supabase, principal, CTX, "v1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 200 with shares array", async () => {
     const vault = makeMockVault();
     const shares = [{ id: "s1", role: "viewer", shared_with_email: "a@b.com" }];

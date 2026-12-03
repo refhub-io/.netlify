@@ -1,4 +1,4 @@
-import { API_SCOPES, getSupabaseAdmin, requireScope } from "../auth.js";
+import { getSupabaseAdmin } from "../auth.js";
 import { getConfig } from "../config.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
 import {
@@ -160,14 +160,6 @@ async function getCachedSemanticScholarResponse(cacheKey, fetcher, now = Date.no
   return promise;
 }
 
-function ensureSemanticScholarReadScope(principal, context) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
-  return null;
-}
-
 function isOpenAlexFallbackEligible(error) {
   return OPENALEX_FALLBACK_ELIGIBLE_CODES.has(error?.code);
 }
@@ -189,8 +181,6 @@ async function takeOpenAlexBudgetOrFallback(config, cost) {
 }
 
 async function handleSemanticScholarPaperRoute(context, event, principal, supabase, routeName, fetcher) {
-  const scopeError = ensureSemanticScholarReadScope(principal, context);
-  if (scopeError) return scopeError;
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
@@ -312,8 +302,6 @@ export async function handleSemanticScholarRoute(context, event, principal, supa
 }
 
 async function handlePaperRecommendations(context, event, principal, supabase) {
-  const scopeError = ensureSemanticScholarReadScope(principal, context);
-  if (scopeError) return scopeError;
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
@@ -413,8 +401,6 @@ async function handlePaperCitations(context, event, principal, supabase) {
 }
 
 async function handlePaperLookup(context, event, principal, supabase) {
-  const scopeError = ensureSemanticScholarReadScope(principal, context);
-  if (scopeError) return scopeError;
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
@@ -516,8 +502,6 @@ async function handlePaperLookup(context, event, principal, supabase) {
 }
 
 async function handleSemanticScholarSearchRoute(context, event, principal, supabase) {
-  const scopeError = ensureSemanticScholarReadScope(principal, context);
-  if (scopeError) return scopeError;
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
@@ -603,10 +587,6 @@ async function handleSemanticScholarSearchRoute(context, event, principal, supab
 }
 
 async function handleSemanticScholarDoiMetadataRoute(context, event, principal, supabase) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   // This route is disabled only when neither provider is configured at all.
   // SEMANTIC_SCHOLAR_API_KEY is not required on its own -- it just raises
   // Semantic Scholar's rate limit above the shared unauthenticated 1 req/s;

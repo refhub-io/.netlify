@@ -18,15 +18,6 @@ const CTX = makeContext();
 // ─── handleGetItem ───────────────────────────────────────────────────────────
 
 describe("handleDeleteItem", () => {
-  it("returns 403 when write scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-
-    const res = await handleDeleteItem(supabase, principal, CTX, "v1", "item1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 404 when item not found", async () => {
     const vault = makeMockVault();
     const supabase = makeMockSupabaseMulti({
@@ -119,16 +110,6 @@ describe("handleGetItem", () => {
 });
 
 describe("handleBulkUpsertItems", () => {
-  it("returns 403 when write scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
-    const event = makeEvent({ body: JSON.stringify({ items: [{ title: "T" }] }) });
-
-    const res = await handleBulkUpsertItems(supabase, principal, CTX, "v1", event);
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 400 when items array is empty", async () => {
     const vault = makeMockVault();
     const supabase = makeMockSupabase({

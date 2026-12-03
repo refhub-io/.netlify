@@ -13,7 +13,7 @@
  *   DELETE /api/v1/vaults/:vaultId/shares/:shareId     handleDeleteVaultShare
  */
 
-import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
+import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { VAULT_PUBLICATION_SELECT, VAULT_SELECT, attachDrivePdfUrls } from "./utils.js";
 
@@ -27,10 +27,6 @@ const SHARE_SELECT = "id, shared_with_email, shared_with_user_id, shared_with_na
 // ---------------------------------------------------------------------------
 
 export async function handleCreateVault(supabase, principal, context, event) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   const parsed = parseJsonBody(event);
   if (!parsed.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
@@ -71,10 +67,6 @@ export async function handleCreateVault(supabase, principal, context, event) {
 }
 
 export async function handleUpdateVault(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -116,10 +108,6 @@ export async function handleUpdateVault(supabase, principal, context, vaultId, e
 }
 
 export async function handleDeleteVault(supabase, principal, context, vaultId) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   // allowArchived: an archived vault is otherwise permanently read-only, but
   // the owner can still delete it outright -- this is the one deliberate
   // exception to that rule.
@@ -139,10 +127,6 @@ export async function handleDeleteVault(supabase, principal, context, vaultId) {
 // ---------------------------------------------------------------------------
 
 export async function handleArchiveVault(supabase, principal, context, vaultId) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   // No allowArchived here: an already-archived vault correctly 409s as
   // vault_archived rather than hitting the DB trigger's raw exception.
   // There is no unarchive route -- archiving is permanent.
@@ -168,10 +152,6 @@ export async function handleArchiveVault(supabase, principal, context, vaultId) 
 // ---------------------------------------------------------------------------
 
 export async function handleUpdateVaultVisibility(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -225,10 +205,6 @@ export async function handleUpdateVaultVisibility(supabase, principal, context, 
 // ---------------------------------------------------------------------------
 
 export async function handleListVaultShares(supabase, principal, context, vaultId) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -252,10 +228,6 @@ export async function handleListVaultShares(supabase, principal, context, vaultI
 }
 
 export async function handleCreateVaultShare(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -305,10 +277,6 @@ export async function handleCreateVaultShare(supabase, principal, context, vault
 }
 
 export async function handleUpdateVaultShare(supabase, principal, context, vaultId, shareId, event) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -342,10 +310,6 @@ export async function handleUpdateVaultShare(supabase, principal, context, vault
 }
 
 export async function handleDeleteVaultShare(supabase, principal, context, vaultId, shareId) {
-  if (!requireScope(principal, API_SCOPES.ADMIN)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:admin is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -429,10 +393,6 @@ export async function loadVaultContents(supabase, vaultId, userId) {
 }
 
 export async function handleListVaults(supabase, principal, context) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const ownedResult = await supabase
     .from("vaults")
     .select(VAULT_SELECT)
@@ -513,10 +473,6 @@ export async function handleListVaults(supabase, principal, context) {
 }
 
 export async function handleReadVault(supabase, principal, context, vaultId) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     const message = vaultAccessErrorMessage(access.code);

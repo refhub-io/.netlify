@@ -28,15 +28,6 @@ function makeVaultMock(vault, extra = {}) {
 // ─── handleListSections ──────────────────────────────────────────────────────
 
 describe("handleListSections", () => {
-  it("returns 403 when read scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: [] });
-
-    const res = await handleListSections(supabase, principal, CTX, "v1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("allows a viewer (non-owner) to list sections", async () => {
     const vault = makeMockVault({ visibility: "public", user_id: "someone-else" });
     const sections = [{ id: "s1", name: "Methods", description: null, position: 0 }];
@@ -57,16 +48,6 @@ describe("handleListSections", () => {
 // ─── handleCreateSection ─────────────────────────────────────────────────────
 
 describe("handleCreateSection", () => {
-  it("returns 403 when admin scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: ["vaults:write"] });
-    const event = makeEvent({ method: "POST", body: JSON.stringify({ name: "Methods" }) });
-
-    const res = await handleCreateSection(supabase, principal, CTX, "v1", event);
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 403 when caller is an editor, not owner", async () => {
     const vault = makeMockVault({ user_id: "someone-else" });
     const supabase = makeMockSupabase({

@@ -12,7 +12,7 @@
  * checking that the source publication belongs to the vault before acting.
  */
 
-import { API_SCOPES, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
+import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { touchVaultUpdatedAt } from "./utils.js";
 
@@ -33,10 +33,6 @@ function invalidRelationType(requestId) {
 }
 
 export async function handleListRelations(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -79,10 +75,6 @@ export async function handleListRelations(supabase, principal, context, vaultId,
 }
 
 export async function handleCreateRelation(supabase, principal, context, vaultId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -155,10 +147,6 @@ export async function handleCreateRelation(supabase, principal, context, vaultId
 }
 
 export async function handleUpdateRelation(supabase, principal, context, vaultId, relationId, event) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -215,10 +203,6 @@ export async function handleUpdateRelation(supabase, principal, context, vaultId
 }
 
 export async function handleDeleteRelation(supabase, principal, context, vaultId, relationId) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);

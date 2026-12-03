@@ -262,7 +262,7 @@ export const OPENALEX_SEARCH_COST_USD = 0.001;
 // the DOI is useful here (not the full normalized paper) because downstream
 // routes (references/citations/recommendations) key off the DOI: pseudo-id
 // convention shared by both providers -- see the doiMatch regex in
-// functions/api-v1.js.
+// src/routes/semantic-scholar.js.
 export async function fetchOpenAlexPaperIdByTitle({ apiKey, title, signal }) {
   const results = await fetchOpenAlexSearch({ apiKey, query: title, limit: 1, signal });
   const doi = results[0]?.external_ids?.DOI;

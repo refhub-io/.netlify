@@ -16,15 +16,6 @@ const CTX = makeContext();
 // ─── handleSearchItems ───────────────────────────────────────────────────────
 
 describe("handleSearchItems", () => {
-  it("returns 403 when read scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: [] });
-
-    const res = await handleSearchItems(supabase, principal, CTX, "v1", makeEvent());
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("returns 404 when vault not found", async () => {
     const supabase = makeMockSupabase({ vaults: { data: null, error: null } });
     const principal = makeApiKeyPrincipal();
@@ -92,15 +83,6 @@ describe("handleSearchItems", () => {
 // ─── handleGetVaultStats ─────────────────────────────────────────────────────
 
 describe("handleGetVaultStats", () => {
-  it("returns 403 when read scope missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal({ scopes: [] });
-
-    const res = await handleGetVaultStats(supabase, principal, CTX, "v1");
-
-    expect(res.statusCode).toBe(403);
-  });
-
   it("includes related_publication_id in the relation count filter", async () => {
     const vault = makeMockVault();
     const { supabase, captured } = makeCapturingSupabaseMulti(

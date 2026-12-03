@@ -1,4 +1,4 @@
-import { API_SCOPES, canWriteWithPrincipal, requireScope, resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
+import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { createDriveResumableSession, extractPdfMetadataFromBuffer, fetchPdfSourceBuffer, recordBrowserDriveUpload, uploadPdfToGoogleDriveForUser } from "../google-drive.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
 
@@ -35,10 +35,6 @@ export function rejectRawPdfBodyIfPresent(event, context) {
 }
 
 export async function handlePdfMetadataRoute(context, event, principal) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
@@ -97,10 +93,6 @@ function getHeader(event, name) {
 }
 
 export async function handleUploadItemPdf(supabase, principal, context, event, vaultId, itemId) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -167,10 +159,6 @@ export async function handleUploadItemPdf(supabase, principal, context, event, v
 }
 
 export async function handleCreatePublicationPdfDriveSession(supabase, principal, context, publicationId) {
-  if (!canWriteWithPrincipal(principal)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const { data: publication, error: publicationError } = await supabase
     .from("publications")
     .select("id, title, year")
@@ -196,10 +184,6 @@ export async function handleCreatePublicationPdfDriveSession(supabase, principal
 }
 
 export async function handleCompletePublicationPdfDriveUpload(supabase, principal, context, event, publicationId) {
-  if (!canWriteWithPrincipal(principal)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const { data: publication, error: publicationError } = await supabase
     .from("publications")
     .select("id")
@@ -234,10 +218,6 @@ export async function handleCompletePublicationPdfDriveUpload(supabase, principa
 }
 
 export async function handleCreatePdfDriveSession(supabase, principal, context, vaultId, itemId) {
-  if (!canWriteWithPrincipal(principal)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
@@ -268,10 +248,6 @@ export async function handleCreatePdfDriveSession(supabase, principal, context, 
 }
 
 export async function handleCompletePdfDriveUpload(supabase, principal, context, event, vaultId, itemId) {
-  if (!canWriteWithPrincipal(principal)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);

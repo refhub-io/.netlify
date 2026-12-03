@@ -6,13 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.7] - 2026-12-03
+
+### Changed
+- The router is two route tables in `src/router.js` instead of a 290-line if/else chain (#46). Each route declares the scope it needs, which the router checks before running it, or says why it needs none: the session-only routes, and the owner-only vault audit. Handlers no longer check scopes themselves. `tests/route-table.test.js` fails for a route without a declared scope, and checks every scoped API-key route's 403 through the router. Responses are unchanged, except that `GET /extension/google-drive-status` now needs `vaults:read`, like the other read routes; every key has it since 2.9.6.
+
 ## [2.9.6] - 2026-12-03
 
 ### Changed
-- The router is two route tables in `src/router.js` instead of a 290-line if/else chain (#46). Each route declares the scope it needs, which the router checks before running it, or says why it needs none: the session-only routes, and the owner-only vault audit. Handlers no longer check scopes themselves. `tests/route-table.test.js` fails for a route without a declared scope, and checks every scoped API-key route's 403 through the router. Responses are unchanged, except for the fix below.
-
-### Security
-- `GET /extension/google-drive-status` needs `vaults:read`. It had no scope check, so any valid API key could read its owner's Google Drive link status and folder name, including keys created without `vaults:read`, which the API and the web app allow.
+- Every API key includes `vaults:read`. `POST /keys` answers 400 `invalid_scopes` when the requested scopes leave it out, and the web app's key form keeps it ticked. refhub.io's migration `20261203000000_api_keys_require_read.sql` adds it to existing keys and makes the database require it.
 
 ## [2.9.5] - 2026-12-02
 

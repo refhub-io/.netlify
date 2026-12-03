@@ -86,6 +86,28 @@ describe("management API key routes", () => {
     vi.mocked(authenticateManagementUser).mockReset();
   });
 
+  it("refuses to create a key without vaults:read, before writing anything", async () => {
+    const { supabase, calls } = makeApiKeySupabase({});
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase, principal: makeManagementPrincipal() });
+
+    for (const scopes of [["vaults:write"], ["vaults:export", "vaults:admin"]]) {
+      const res = await handler({ ...makeKeyEvent("POST", "/api/v1/keys"), body: JSON.stringify({ label: "no read", scopes }) });
+      expect(res.statusCode).toBe(400);
+      expect(JSON.parse(res.body).error).toMatchObject({ code: "invalid_scopes", message: "Every API key needs the vaults:read scope" });
+    }
+    expect(calls.filter((c) => c.method === "insert")).toEqual([]);
+  });
+
+  it("still creates a key whose scopes include vaults:read", async () => {
+    const { supabase, calls } = makeApiKeySupabase({ api_keys: [{ data: { id: "key-1" }, error: null }, { data: { ...API_KEY_ROW, scopes: ["vaults:read", "vaults:write"] }, error: null }] });
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase, principal: makeManagementPrincipal() });
+
+    const res = await handler({ ...makeKeyEvent("POST", "/api/v1/keys"), body: JSON.stringify({ label: "read and write", scopes: ["vaults:write", "vaults:read"] }) });
+
+    expect(res.statusCode).toBe(201);
+    expect(calls.find((c) => c.method === "insert").args[0]).toMatchObject({ scopes: ["vaults:write", "vaults:read"] });
+  });
+
   it("hard-deletes an owned API key on DELETE /keys/:keyId", async () => {
     const { supabase, calls } = makeApiKeySupabase({
       api_keys: [

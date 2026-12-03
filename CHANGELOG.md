@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.2] - 2026-12-02
+
+### Changed
+- The API key routes (`GET /keys`, `POST /keys`, `POST /keys/:id/revoke`, `DELETE /keys/:id`) live in `src/routes/keys.js`, moved verbatim out of `functions/api-v1.js` (#45). No behavior change.
+
 ## [2.9.1] - 2026-12-02
 
 ### Changed

@@ -2,25 +2,10 @@ import {
   API_SCOPES,
   authenticateApiKey,
   authenticateManagementUser,
-  canWriteWithPrincipal,
   getSupabaseAdmin,
   requireScope,
-  resolveVaultAccess,
-  vaultAccessErrorMessage,
 } from "../src/auth.js";
 import { getConfig } from "../src/config.js";
-import {
-  completeGoogleDriveLink,
-  createDriveResumableSession,
-  createGoogleDriveAuthorizationUrl,
-  disconnectGoogleDriveForUser,
-  ensureGoogleDriveFolderForUser,
-  extractPdfMetadataFromBuffer,
-  fetchPdfSourceBuffer,
-  getGoogleDriveStatus,
-  recordBrowserDriveUpload,
-  uploadPdfToGoogleDriveForUser,
-} from "../src/google-drive.js";
 import {
   createCorsHeaders,
   createRequestContext,
@@ -29,7 +14,6 @@ import {
   getRouteSegments,
   json,
   parseJsonBody,
-  text,
   withCors,
 } from "../src/http.js";
 import {
@@ -127,6 +111,8 @@ import { handleCreateApiKey, handleDeleteApiKey, handleListApiKeys, handleRevoke
 import { handleListVaults, handleReadVault } from "../src/routes/vaults.js";
 import { handleAddItems, handleUpdateItem } from "../src/routes/items.js";
 import { handleExportVault } from "../src/routes/export.js";
+import { handleDisconnectGoogleDrive, handleEnsureGoogleDriveFolder, handleExtensionGoogleDriveStatus, handleGetGoogleDriveStatus, handleGoogleDriveCallback, handleStartGoogleDriveLink } from "../src/routes/google-drive.js";
+import { handleCompletePdfDriveUpload, handleCompletePublicationPdfDriveUpload, handleCreatePdfDriveSession, handleCreatePublicationPdfDriveSession, handlePdfMetadataRoute, handleUploadItemPdf, isVaultItemPdfUploadRoute, rejectRawPdfBodyIfPresent } from "../src/routes/pdf.js";
 
 const SEMANTIC_SCHOLAR_CACHE_TTL_MS = 60 * 1000;
 const SEMANTIC_SCHOLAR_CACHE_STALE_TTL_MS = 10 * 60 * 1000;
@@ -142,38 +128,6 @@ function getSafeCorsHeaders(event) {
     });
     return createCorsHeaders(event, ["https://refhub.io", "http://localhost:3000"]);
   }
-}
-
-// Raw application/pdf bodies are no longer accepted anywhere — client-held bytes
-// always go through the resumable session flow (PUT directly to Google Drive,
-// bypassing this function entirely), regardless of size. This only matches the
-// vault-item /pdf route, which still accepts a JSON { source_url } body for
-// server-side fetches; the publications/pdf route was raw-bytes-only and has
-// been replaced outright by /publications/:publicationId/pdf/session + /complete.
-function isVaultItemPdfUploadRoute(route, method) {
-  if (method !== "POST") {
-    return false;
-  }
-
-  return (
-    (route.length === 6 && route[0] === "google-drive" && route[1] === "vaults" && route[3] === "items" && route[5] === "pdf") ||
-    (route.length === 5 && route[0] === "vaults" && route[2] === "items" && route[4] === "pdf")
-  );
-}
-
-function rejectRawPdfBodyIfPresent(event, context) {
-  const contentType = getHeader(event, "content-type") || "";
-  if (!/application\/pdf|application\/octet-stream/i.test(contentType)) {
-    return null;
-  }
-
-  return errorResponse(
-    410,
-    "raw_pdf_upload_removed",
-    "Raw application/pdf request bodies are no longer accepted on this route. Use the resumable Drive upload flow instead: POST .../pdf/session, PUT the bytes to the returned upload_url, then POST .../pdf/complete.",
-    context.requestId,
-    { resumable_session_path_suffix: "/pdf/session" },
-  );
 }
 
 function toSafeErrorResponse(error, requestId) {
@@ -511,10 +465,6 @@ function getManagementAuthFailureMessage(code) {
   }
 
   return "Bearer token authentication failed";
-}
-
-function getGoogleDriveCallbackFallbackUrl() {
-  return `${getConfig().appBaseUrl || getConfig().allowedOrigins[0] || "https://refhub.io"}/profile-edit?tab=storage`;
 }
 
 async function handlePaperRecommendations(context, event, principal, supabase) {
@@ -891,62 +841,6 @@ async function handleSemanticScholarDoiMetadataRoute(context, event, principal, 
   });
 }
 
-async function handlePdfMetadataRoute(context, event, principal) {
-  if (!requireScope(principal, API_SCOPES.READ)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:read is required", context.requestId);
-  }
-
-  const parsedBody = parseJsonBody(event);
-  if (!parsedBody.ok) {
-    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
-  }
-
-  const sourceUrl = typeof parsedBody.value?.source_url === "string" ? parsedBody.value.source_url.trim() : "";
-  const cookieHeader = typeof parsedBody.value?.cookie_header === "string" ? parsedBody.value.cookie_header.trim() : "";
-  const referer = typeof parsedBody.value?.referer === "string" ? parsedBody.value.referer.trim() : "";
-  if (!sourceUrl) {
-    return errorResponse(400, "invalid_source_url", "Body must include a non-empty source_url", context.requestId);
-  }
-
-  let pdfBuffer;
-  try {
-    pdfBuffer = await fetchPdfSourceBuffer({
-      sourceUrl,
-      cookieHeader,
-      referer,
-      maxBytes: 10 * 1024 * 1024,
-    });
-  } catch (fetchErr) {
-    // PDF not accessible from the server (e.g. institutional IP auth, 403, etc.).
-    // Return empty metadata with a note rather than letting this throw a 500 —
-    // the extension already handles null/empty metadata gracefully.
-    console.log("[pdf-metadata] PDF fetch failed, returning empty metadata", { sourceUrl, message: fetchErr.message });
-    return json(200, {
-      data: { doi: null, title: null, authors: [], year: null, journal: null, text_excerpt: "" },
-      meta: { request_id: context.requestId, source_url: sourceUrl, fetch_skipped: true, fetch_error: fetchErr.message },
-    });
-  }
-
-  const metadata = await extractPdfMetadataFromBuffer(pdfBuffer);
-
-  return json(200, {
-    data: {
-      doi: metadata.doi || null,
-      title: metadata.title || null,
-      authors: metadata.authors || [],
-      year: metadata.year || null,
-      journal: metadata.journal || null,
-      text_excerpt: metadata.firstPageText ? metadata.firstPageText.slice(0, 2000) : "",
-    },
-    meta: {
-      request_id: context.requestId,
-      source_url: sourceUrl,
-    },
-  });
-}
-
-
-
 /**
  * Same field allow-list as pickPublicationFields, but for partial updates:
  * only fields actually present in the input are included, with no defaults
@@ -978,337 +872,6 @@ async function writeAuditLog(supabase, context, principal, response, metadata = 
   if (auditResult.error) {
     throw auditResult.error;
   }
-}
-
-function getHeader(event, name) {
-  const target = name.toLowerCase();
-  for (const [key, value] of Object.entries(event.headers || {})) {
-    if (key.toLowerCase() === target) return value;
-  }
-  return null;
-}
-
-async function handleUploadItemPdf(supabase, principal, context, event, vaultId, itemId) {
-  if (!requireScope(principal, API_SCOPES.WRITE)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
-  const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
-  if (!access.ok) {
-    return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
-  }
-
-  const { data: vaultPub, error: vpError } = await supabase
-    .from("vault_publications")
-    .select("id, original_publication_id, title, year, doi")
-    .eq("id", itemId)
-    .eq("vault_id", vaultId)
-    .single();
-
-  if (vpError || !vaultPub) {
-    return errorResponse(404, "item_not_found", "Vault item not found", context.requestId);
-  }
-
-  const parsedBody = parseJsonBody(event);
-  if (!parsedBody.ok) {
-    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
-  }
-
-  const sourceUrl = typeof parsedBody.value?.source_url === "string" ? parsedBody.value.source_url.trim() : "";
-  const cookieHeader = typeof parsedBody.value?.cookie_header === "string" ? parsedBody.value.cookie_header.trim() : "";
-  const referer = typeof parsedBody.value?.referer === "string" ? parsedBody.value.referer.trim() : "";
-  if (!sourceUrl) {
-    return errorResponse(400, "invalid_source_url", "Body must include a non-empty source_url", context.requestId);
-  }
-
-  console.log("[pdf-upload] received source-url PDF request for vault_pub", {
-    itemId,
-    vaultId,
-    sourceUrl,
-    hasCookieHeader: Boolean(cookieHeader),
-    referer,
-  });
-
-  const result = await uploadPdfToGoogleDriveForUser({
-    supabase,
-    userId: principal.userId,
-    publicationId: vaultPub.original_publication_id,
-    vaultPublicationId: vaultPub.id,
-    title: vaultPub.title,
-    year: vaultPub.year,
-    doi: vaultPub.doi,
-    sourceUrl,
-    cookieHeader,
-    referer,
-    pdfBuffer: null,
-  });
-
-  if (!result.stored) {
-    return errorResponse(
-      502,
-      result.code || "drive_upload_failed",
-      result.message || "PDF upload to Drive failed",
-      context.requestId,
-    );
-  }
-
-  return json(200, {
-    data: result,
-    meta: { request_id: context.requestId },
-  });
-}
-
-async function handleCreatePublicationPdfDriveSession(supabase, principal, context, publicationId) {
-  if (!canWriteWithPrincipal(principal)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
-  const { data: publication, error: publicationError } = await supabase
-    .from("publications")
-    .select("id, title, year")
-    .eq("id", publicationId)
-    .eq("user_id", principal.userId)
-    .single();
-
-  if (publicationError || !publication) {
-    return errorResponse(404, "publication_not_found", "Publication not found", context.requestId);
-  }
-
-  const session = await createDriveResumableSession(supabase, principal.userId, {
-    title: publication.title,
-    year: publication.year,
-    origin: context.origin,
-  });
-
-  if (!session) {
-    return errorResponse(503, "drive_not_linked", "Google Drive is not linked for this account", context.requestId);
-  }
-
-  return json(200, { data: session, meta: { request_id: context.requestId } });
-}
-
-async function handleCompletePublicationPdfDriveUpload(supabase, principal, context, event, publicationId) {
-  if (!canWriteWithPrincipal(principal)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
-  const { data: publication, error: publicationError } = await supabase
-    .from("publications")
-    .select("id")
-    .eq("id", publicationId)
-    .eq("user_id", principal.userId)
-    .single();
-
-  if (publicationError || !publication) {
-    return errorResponse(404, "publication_not_found", "Publication not found", context.requestId);
-  }
-
-  const parsedBody = parseJsonBody(event);
-  if (!parsedBody.ok) {
-    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
-  }
-
-  const { file_id, web_view_link, source_url } = parsedBody.value || {};
-  if (!file_id) {
-    return errorResponse(400, "missing_file_id", "Body must include file_id", context.requestId);
-  }
-
-  const result = await recordBrowserDriveUpload(supabase, {
-    userId: principal.userId,
-    publicationId: publication.id,
-    vaultPublicationId: null,
-    fileId: file_id,
-    webViewLink: web_view_link || null,
-    sourceUrl: source_url || null,
-  });
-
-  return json(200, { data: result, meta: { request_id: context.requestId } });
-}
-
-async function handleCreatePdfDriveSession(supabase, principal, context, vaultId, itemId) {
-  if (!canWriteWithPrincipal(principal)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
-  const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
-  if (!access.ok) {
-    return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
-  }
-
-  const { data: vaultPub, error: vpError } = await supabase
-    .from("vault_publications")
-    .select("id, title, year")
-    .eq("id", itemId)
-    .eq("vault_id", vaultId)
-    .single();
-
-  if (vpError || !vaultPub) {
-    return errorResponse(404, "item_not_found", "Vault item not found", context.requestId);
-  }
-
-  const session = await createDriveResumableSession(supabase, principal.userId, {
-    title: vaultPub.title,
-    year: vaultPub.year,
-    origin: context.origin,
-  });
-
-  if (!session) {
-    return errorResponse(503, "drive_not_linked", "Google Drive is not linked for this account", context.requestId);
-  }
-
-  return json(200, { data: session, meta: { request_id: context.requestId } });
-}
-
-async function handleCompletePdfDriveUpload(supabase, principal, context, event, vaultId, itemId) {
-  if (!canWriteWithPrincipal(principal)) {
-    return errorResponse(403, "missing_scope", "Scope vaults:write is required", context.requestId);
-  }
-
-  const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
-  if (!access.ok) {
-    return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
-  }
-
-  const { data: vaultPub, error: vpError } = await supabase
-    .from("vault_publications")
-    .select("id, original_publication_id")
-    .eq("id", itemId)
-    .eq("vault_id", vaultId)
-    .single();
-
-  if (vpError || !vaultPub) {
-    return errorResponse(404, "item_not_found", "Vault item not found", context.requestId);
-  }
-
-  const parsedBody = parseJsonBody(event);
-  if (!parsedBody.ok) {
-    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
-  }
-
-  const { file_id, web_view_link, source_url } = parsedBody.value || {};
-  if (!file_id) {
-    return errorResponse(400, "missing_file_id", "Body must include file_id", context.requestId);
-  }
-
-  const result = await recordBrowserDriveUpload(supabase, {
-    userId: principal.userId,
-    publicationId: vaultPub.original_publication_id,
-    vaultPublicationId: vaultPub.id,
-    fileId: file_id,
-    webViewLink: web_view_link || null,
-    sourceUrl: source_url || null,
-  });
-
-  return json(200, { data: result, meta: { request_id: context.requestId } });
-}
-
-async function handleGetGoogleDriveStatus(supabase, principal, context) {
-  return json(200, {
-    data: await getGoogleDriveStatus(supabase, principal.userId),
-    meta: {
-      request_id: context.requestId,
-    },
-  });
-}
-
-async function handleStartGoogleDriveLink(principal, context, event) {
-  const parsedBody = parseJsonBody(event);
-  if (!parsedBody.ok) {
-    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
-  }
-
-  const { authorizationUrl, returnTo, scope } = createGoogleDriveAuthorizationUrl({
-    userId: principal.userId,
-    returnTo: parsedBody.value?.return_to,
-  });
-
-  return json(200, {
-    data: {
-      authorization_url: authorizationUrl,
-      return_to: returnTo,
-      scope,
-    },
-    meta: {
-      request_id: context.requestId,
-    },
-  });
-}
-
-async function handleEnsureGoogleDriveFolder(supabase, principal, context) {
-  return json(200, {
-    data: await ensureGoogleDriveFolderForUser(supabase, principal.userId),
-    meta: {
-      request_id: context.requestId,
-    },
-  });
-}
-
-async function handleDisconnectGoogleDrive(supabase, principal, context) {
-  return json(200, {
-    data: await disconnectGoogleDriveForUser(supabase, principal.userId),
-    meta: {
-      request_id: context.requestId,
-    },
-  });
-}
-
-async function handleGoogleDriveCallback(_context, event) {
-  const params = event.queryStringParameters || {};
-  const state = params.state || null;
-  const code = params.code || null;
-  const oauthError = params.error || null;
-
-  if (!state) {
-    return text(400, "Missing Google Drive OAuth state.");
-  }
-
-  if (!code && !oauthError) {
-    return text(400, "Missing Google Drive OAuth code.");
-  }
-
-  try {
-    const { redirectUrl } = await completeGoogleDriveLink(getSupabaseAdmin(), {
-      state,
-      code,
-      error: oauthError,
-    });
-
-    return {
-      statusCode: 302,
-      headers: {
-        location: redirectUrl,
-        "cache-control": "no-store",
-      },
-      body: "",
-    };
-  } catch (error) {
-    const redirectUrl = new URL(getGoogleDriveCallbackFallbackUrl());
-    redirectUrl.searchParams.set("gdrive", "error");
-    redirectUrl.searchParams.set("gdrive_message", error.message || "Google Drive linking failed.");
-    return {
-      statusCode: 302,
-      headers: {
-        location: redirectUrl.toString(),
-        "cache-control": "no-store",
-      },
-      body: "",
-    };
-  }
-}
-
-async function handleExtensionGoogleDriveStatus(supabase, principal, context) {
-  const status = await getGoogleDriveStatus(supabase, principal.userId);
-  return json(200, {
-    data: {
-      linked: status.linked,
-      folder_status: status.folderStatus,
-      folder_name: status.folderName,
-      folder_id: status.folderId,
-    },
-    meta: {
-      request_id: context.requestId,
-    },
-  });
 }
 
 export async function handler(event) {

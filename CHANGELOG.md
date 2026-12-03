@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.4] - 2026-12-02
+
+### Changed
+- The Google Drive routes live in `src/routes/google-drive.js`, and the PDF routes (metadata, item uploads and the Drive upload sessions) in `src/routes/pdf.js`, moved verbatim out of `functions/api-v1.js` (#45). No behavior change. A test now covers the Drive callback's failure redirect, which a missing import during the move had turned into a 500 before release.
+
 ## [2.9.3] - 2026-12-02
 
 ### Changed

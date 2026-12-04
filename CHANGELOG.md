@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.8] - 2026-12-04
+
+### Security
+- Dependency updates for published advisories, from `npm audit fix` within the current major versions. Only `package-lock.json` changes:
+  - `ws` 8.21.0 → 8.23.1 (high). It runs in the functions, through `@supabase/supabase-js`. `npm audit --omit=dev` now reports no vulnerabilities.
+  - `nanoid` 3.3.11 → 3.3.20, `postcss` 8.5.9 → 8.5.34 and `source-map-js` 1.2.1 → 1.3.0, through `vitest` (development only).
+- Still open: the rest of the `vitest` chain (`vitest`, `vite`, `vite-node`, `esbuild`, `tinypool`, `@vitest/mocker`). It's development only, and its fix is `vitest` 2 → 5, a major upgrade for its own PR.
+
 ## [2.9.7] - 2026-12-03
 
 ### Changed

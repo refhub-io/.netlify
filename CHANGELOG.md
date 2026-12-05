@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.15.0] - 2026-12-05
+
+### Changed
+- **Item and import routes query as the API key's owner, so the database's RLS decides them** (part of #49). That's 8 routes: add items, bulk upsert, import preview, update and delete an item, and DOI, BibTeX and URL import.
+  - Creating and updating papers now goes through the same RPCs as the web app, `create_vault_publication()` and `update_vault_publication()`. They take the user from the session and check they can edit the vault. The service-role versions that name the user (`create_vault_publication_as()`, `update_vault_publication_with_rollup()`) stay for routes that still run as the service role.
+  - The database's refusal (`42501`) of an item update answers `403 insufficient_vault_access` instead of `502 publication_rollup_failed`.
+  - On a private vault, someone with no access gets `404 vault_not_found` rather than `403`, as for the other RLS routes.
+
 ## [2.14.0] - 2026-12-05
 
 ### Changed

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { getConfig } from "./config.js";
+import { assertPublicUrl, readBodyCapped, redactUrl, safeFetch } from "./safeFetch.js";
 
 const GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const GOOGLE_DRIVE_FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
@@ -11,49 +12,6 @@ const GOOGLE_DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/file
 const OAUTH_STATE_MAX_AGE_MS = 15 * 60 * 1000;
 
 // SSRF protection: only allow http/https URLs pointing to public IP ranges.
-function validateSourceUrl(url) {
-  let parsed;
-  try {
-    parsed = new URL(url);
-  } catch {
-    const error = new Error("Invalid PDF source URL.");
-    error.code = "invalid_source_url";
-    throw error;
-  }
-
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    const error = new Error("PDF source URL must use http or https.");
-    error.code = "invalid_source_url";
-    throw error;
-  }
-
-  const hostname = parsed.hostname.toLowerCase();
-
-  // Block localhost variants
-  if (hostname === "localhost" || hostname === "::1") {
-    const error = new Error("PDF source URL must not point to internal infrastructure.");
-    error.code = "ssrf_blocked";
-    throw error;
-  }
-
-  // Block private/link-local IPv4 ranges
-  const ipv4Match = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4Match) {
-    const [, a, b, c] = ipv4Match.map(Number);
-    const isPrivate =
-      a === 10 ||
-      a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168);
-    if (isPrivate) {
-      const error = new Error("PDF source URL must not point to internal infrastructure.");
-      error.code = "ssrf_blocked";
-      throw error;
-    }
-  }
-}
-
 function requireGoogleDriveConfig() {
   const config = getConfig();
   const missingEnv = [];
@@ -68,7 +26,8 @@ function requireGoogleDriveConfig() {
     const error = new Error("Google Drive integration is not configured on the backend.");
     error.code = "google_drive_not_configured";
     error.status = 503;
-    error.details = { missing_env: missingEnv };
+    // Which variables are missing is for the logs, not for API clients (#12).
+    console.error("Google Drive integration is not configured", { missing_env: missingEnv });
     throw error;
   }
 
@@ -544,7 +503,7 @@ export async function completeGoogleDriveLink(supabase, { state, code, error: oa
     });
     redirectUrl.searchParams.set("gdrive", "connected");
     redirectUrl.searchParams.set("gdrive_folder", "pending");
-    redirectUrl.searchParams.set("gdrive_message", error.message);
+    // The folder error stays in last_error (shown in the user's settings); the URL carries no text.
   }
 
   return { redirectUrl: redirectUrl.toString() };
@@ -588,16 +547,16 @@ function buildPdfName(title, year) {
 }
 
 async function fetchPdfBufferForDrive(url, via, maxBytes, sourceUrl, requestHeaders = {}) {
-  console.log("[drive] fetching PDF server-side", { fetchUrl: url, via });
+  console.log("[drive] fetching PDF server-side", { fetchUrl: redactUrl(url), via });
   // Use a browser-like User-Agent when forwarding session headers (cookies/referer).
   // Some CDNs (e.g. ScienceDirect S3 presigned URLs) return an HTML gate page
   // to bot-identified User-Agents regardless of the auth token in the URL.
   const userAgent = Object.keys(requestHeaders).length > 0
     ? "Mozilla/5.0 (compatible; RefHub/1.0; +https://refhub.io)"
     : "RefHubBot/1.0 (+https://refhub.io)";
-  const response = await fetch(url, {
+  // Every hop, redirects included, must be on the public internet (src/safeFetch.js).
+  const response = await safeFetch(url, {
     method: "GET",
-    redirect: "follow",
     headers: {
       "accept": "application/pdf,application/octet-stream,*/*;q=0.8",
       "user-agent": userAgent,
@@ -607,7 +566,7 @@ async function fetchPdfBufferForDrive(url, via, maxBytes, sourceUrl, requestHead
 
   const contentType = response.headers.get("content-type") || "";
   const contentLength = response.headers.get("content-length") || "unknown";
-  console.log("[drive] PDF fetch response", { status: response.status, contentType, contentLength, finalUrl: response.url, via });
+  console.log("[drive] PDF fetch response", { status: response.status, contentType, contentLength, finalUrl: redactUrl(response.finalUrl), via });
 
   if (!response.ok) {
     throw new Error(`Failed to fetch PDF source (${response.status})${via === "unpaywall" ? " via Unpaywall" : ""}.`);
@@ -620,10 +579,10 @@ async function fetchPdfBufferForDrive(url, via, maxBytes, sourceUrl, requestHead
   const isPdfContentType = /pdf|octet-stream/i.test(contentType);
   const isPdfUrl = /\.pdf(\?|$)|\/e?pdf(direct|ft)?[/?]/i.test(sourceUrl || url);
   if (/text\/html/i.test(contentType)) {
-    const html = await response.text();
-    const resolvedPdfUrl = resolvePdfUrlFromHtml(html, response.url || url);
+    const html = (await readBodyCapped(response, 5 * 1024 * 1024)).toString("utf8");
+    const resolvedPdfUrl = resolvePdfUrlFromHtml(html, response.finalUrl || url);
     if (resolvedPdfUrl && resolvedPdfUrl !== url) {
-      console.log("[drive] resolved PDF from HTML wrapper", { wrapperUrl: url, resolvedPdfUrl });
+      console.log("[drive] resolved PDF from HTML wrapper", { wrapperUrl: redactUrl(url), resolvedPdfUrl: redactUrl(resolvedPdfUrl) });
       return fetchPdfBufferForDrive(resolvedPdfUrl, `${via}:resolved-wrapper`, maxBytes, resolvedPdfUrl, requestHeaders);
     }
     throw new Error("RefHub could not confirm that the source URL returned a PDF.");
@@ -633,7 +592,7 @@ async function fetchPdfBufferForDrive(url, via, maxBytes, sourceUrl, requestHead
     throw new Error("RefHub could not confirm that the source URL returned a PDF.");
   }
 
-  const pdfBuffer = Buffer.from(await response.arrayBuffer());
+  const pdfBuffer = await readBodyCapped(response, maxBytes);
   console.log("[drive] PDF buffered", { bytes: pdfBuffer.length });
   return pdfBuffer;
 }
@@ -791,7 +750,7 @@ export async function extractPdfMetadataFromBuffer(pdfBuffer) {
 }
 
 export async function fetchPdfSourceBuffer({ sourceUrl, cookieHeader, referer, maxBytes }) {
-  validateSourceUrl(sourceUrl);
+  await assertPublicUrl(sourceUrl);
   return fetchPdfBufferForDrive(
     sourceUrl,
     "source",
@@ -951,12 +910,12 @@ export async function uploadPdfToGoogleDriveForUser({
   console.log("[drive] upload attempt", {
     userId,
     doi,
-    sourceUrl,
+    sourceUrl: sourceUrl ? redactUrl(sourceUrl) : null,
     title,
     year,
     clientSupplied: Boolean(suppliedBuffer),
     hasCookieHeader: Boolean(cookieHeader),
-    referer,
+    referer: referer ? redactUrl(referer) : null,
   });
 
   try {
@@ -975,7 +934,7 @@ export async function uploadPdfToGoogleDriveForUser({
     } else {
       const { url: fetchUrl, via } = await resolveOpenAccessPdfUrl(doi, sourceUrl);
       resolvedSourceUrl = fetchUrl;
-      validateSourceUrl(fetchUrl);
+      await assertPublicUrl(fetchUrl);
       // Always forward session headers on the first attempt.  Some CDNs
       // (e.g. ScienceDirect S3 presigned URLs) serve an HTML gate page to
       // requests without the originating Referer / cookies even though the
@@ -987,12 +946,12 @@ export async function uploadPdfToGoogleDriveForUser({
       } catch (error) {
         if (sourceUrl && sourceUrl !== fetchUrl) {
           console.log("[drive] source fetch retry after unpaywall failure", {
-            sourceUrl,
+            sourceUrl: redactUrl(sourceUrl),
             message: error.message,
             hasCookieHeader: Boolean(cookieHeader),
-            referer,
+            referer: referer ? redactUrl(referer) : null,
           });
-          validateSourceUrl(sourceUrl);
+          await assertPublicUrl(sourceUrl);
           resolvedSourceUrl = sourceUrl;
           pdfBuffer = await fetchPdfBufferForDrive(
             sourceUrl,

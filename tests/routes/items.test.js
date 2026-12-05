@@ -167,7 +167,8 @@ describe("handleBulkUpsertItems", () => {
 
     expect(res.statusCode).toBe(200);
     expect(parseBody(res).data.created).toEqual([]);
-    expect(parseBody(res).data.errors).toEqual([{ title: "Refused Paper", error: "you can't add papers to this vault" }]);
+    // A fixed message for the code, not the database's text (#12).
+    expect(parseBody(res).data.errors).toEqual([{ title: "Refused Paper", error: "You can't add papers to this vault" }]);
     expect(captured.publications.inserts).toEqual([]);
   });
 

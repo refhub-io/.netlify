@@ -19,6 +19,7 @@ import {
   touchVaultUpdatedAt,
   attachDrivePdfUrls,
   validateVaultTagIds,
+  entryErrorMessage,
 } from "./utils.js";
 
 // In-memory idempotency cache for bulk upsert (TTL: 5 min)
@@ -181,7 +182,9 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
         created.push(await createVaultPublicationAs(supabase, vaultId, pickPublicationFields(item), principal.userId));
       }
     } catch (err) {
-      errors.push({ title: item.title, error: err.message });
+      // The cause is logged, not returned: database error text names tables and constraints (#12).
+      console.error("Bulk item failed to save", { requestId: context.requestId, code: err?.code, message: err?.message });
+      errors.push({ title: item.title, error: entryErrorMessage(err, "Could not save this item") });
     }
   }
 
@@ -541,12 +544,12 @@ export async function handleUpdateItem(supabase, principal, context, vaultId, it
         return errorResponse(404, "item_not_found", "Vault item not found", context.requestId);
       }
 
+      console.error("Publication rollup failed", { requestId: context.requestId, code: rollupResult.error.code, message: rollupResult.error.message });
       return errorResponse(
         502,
         "publication_rollup_failed",
         "Failed to apply the update across the canonical publication and its vault copies",
         context.requestId,
-        { postgres_message: rollupResult.error.message },
       );
     }
   }

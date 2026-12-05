@@ -14,7 +14,7 @@ import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { getConfig } from "../config.js";
 import { parseBibtex } from "../bibtex.js";
-import { createVaultPublicationAs, touchVaultUpdatedAt } from "./utils.js";
+import { createVaultPublicationAs, entryErrorMessage, touchVaultUpdatedAt } from "./utils.js";
 import { reconstructAbstractFromInvertedIndex } from "../openalex.js";
 
 // ---------------------------------------------------------------------------
@@ -227,7 +227,9 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
       const vaultPub = await insertVaultPublication(supabase, principal, vaultId, item);
       created.push(vaultPub);
     } catch (err) {
-      errors.push({ title: item.title, error: err.message });
+      // The cause is logged, not returned: database error text names tables and constraints (#12).
+      console.error("BibTeX import entry failed to save", { requestId: context.requestId, code: err?.code, message: err?.message });
+      errors.push({ title: item.title, error: entryErrorMessage(err) });
     }
   }
 

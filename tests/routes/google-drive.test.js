@@ -16,7 +16,9 @@ describe("handleGoogleDriveCallback", () => {
     expect(location.pathname).toBe("/profile-edit");
     expect(location.searchParams.get("tab")).toBe("storage");
     expect(location.searchParams.get("gdrive")).toBe("error");
-    expect(location.searchParams.get("gdrive_message")).toBe("Invalid or expired Google Drive link state.");
+    // A code the web app knows, never the error's text (#12).
+    expect(location.searchParams.get("gdrive_message")).toBe("oauth_error");
+    expect(res.headers.location).not.toContain("expired");
   });
 
   it("asks for the state and the code it needs", async () => {

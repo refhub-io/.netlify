@@ -6,6 +6,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.12.1] - 2026-12-05
+
+### Security
+Fixes from the security audit (#12).
+- **Server-side fetches of client-supplied URLs** (a PDF's `source_url`, `/pdf-metadata`, Unpaywall results) go through `src/safeFetch.js`:
+  - every hop, redirects included, is checked by the addresses its name resolves to, against private, loopback, link-local and reserved IPv4/IPv6 ranges (mapped and NAT64 forms included);
+  - redirects are followed manually, at most 5, and the user's cookie is dropped when the origin changes;
+  - a PDF link found in an HTML page is checked like any other hop;
+  - bodies are capped while they stream, also without `Content-Length`.
+
+  Before, only the first URL's hostname text was checked.
+- **No database error text in responses:**
+  - BibTeX import and bulk create/upsert report a fixed message per failed entry, by code: `You can't add papers to this vault` (42501), `Already in this vault` (23505), otherwise `Could not save this entry` / `Could not save this item`;
+  - the item update's `502 publication_rollup_failed` no longer carries `details.postgres_message`;
+  - the Google Drive callback redirects with a code the web app knows (`oauth_error`, `access_denied`, `token_error`) instead of the error's text;
+  - a "Drive isn't configured" error no longer lists missing environment variables (`details.missing_env`).
+
+  The causes are logged with the request id.
+- **API keys:** the secret is checked before a key's revocation or expiry is reported, so a key's prefix (not secret) no longer tells anyone whether the key exists or was revoked. A wrong secret is `invalid_api_key`, as for an unknown key.
+- **Logs:** URLs in the PDF-fetch logs are cut to origin and path, since publisher links often carry signatures or tokens in their query strings.
+
+### Follow-ups
+- #70: per-key and per-user rate limits.
+- #49: authorization defined once.
+- #68: leaving Lambda compatibility mode.
+
 ## [2.12.0] - 2026-12-05
 
 ### Added

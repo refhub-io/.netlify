@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.9.9] - 2026-12-05
+
+### Security
+- `vitest` 2 → 5 (development only), which clears the rest of the `npm audit` findings from 2.9.8: `vitest`, `vite`, `vite-node`, `esbuild`, `tinypool` (two critical, one high). `npm audit` now reports no vulnerabilities, development included. `vite` comes in as `vitest`'s peer (8.x); the old `vite` 5 is gone from the lockfile.
+
+### Changed
+- Tests no longer read a local `.env`. `vitest.config.js` sets the placeholders CI sets (`SUPABASE_URL=http://localhost`, dummy keys, audit logging off), and `src/config.js` skips loading `.env` under vitest. A developer's `.env` holds the production database's URL and service-role key, and the suite took any key it left unset from there: the API-key routes' tests depended on it for three values, and a test that deletes a key got the real one back. A local run now behaves like CI's. Nothing changes for the deployed functions.
+
 ## [2.9.8] - 2026-12-04
 
 ### Security

@@ -1,7 +1,7 @@
 {
   "name": "@refhub/api",
   "private": true,
-  "version": "2.9.8",
+  "version": "2.9.9",
   "type": "module",
   "description": "refhub netlify api",
   "scripts": {
@@ -13,6 +13,6 @@
     "pdf-parse": "^1.1.4"
   },
   "devDependencies": {
-    "vitest": "^2.1.9"
+    "vitest": "^5.1.2"
   }
 }

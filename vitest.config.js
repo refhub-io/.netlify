@@ -1,0 +1,14 @@
+import { defineConfig } from "vitest/config";
+
+// The placeholders CI sets (.github/workflows/ci.yml), so a local run matches it. src/config.js
+// doesn't read a local .env under vitest: its values are the production database's and API keys.
+export default defineConfig({
+  test: {
+    env: {
+      SUPABASE_URL: "http://localhost",
+      SUPABASE_SERVICE_ROLE_KEY: "dummy",
+      REFHUB_API_KEY_PEPPER: "dummy",
+      REFHUB_API_AUDIT_DISABLED: "true",
+    },
+  },
+});

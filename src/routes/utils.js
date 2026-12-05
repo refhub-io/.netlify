@@ -260,3 +260,13 @@ export async function fetchPage(query, from, to) {
   if (first.error) return { data: null, error: first.error, count: null };
   return { data: [], error: null, count: first.count ?? 0 };
 }
+
+/**
+ * What a per-entry error says to the client, by its code, never its database text (#12): that names
+ * tables and constraints. The cause is for the logs.
+ */
+export function entryErrorMessage(err, fallback = "Could not save this entry") {
+  if (err?.code === "42501") return "You can't add papers to this vault";
+  if (err?.code === "23505") return "Already in this vault";
+  return fallback;
+}

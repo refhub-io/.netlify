@@ -83,20 +83,22 @@ export async function authenticateApiKey(event) {
     return { error: "invalid_api_key" };
   }
 
+  // The secret first: until it matches, a key's prefix (which isn't secret) mustn't tell anyone
+  // whether that key exists or was revoked or has expired (#12).
+  const presentedHash = hashApiKey(parsed.rawKey, config.apiKeyPepper);
+  const expected = Buffer.from(data.key_hash, "utf8");
+  const actual = Buffer.from(presentedHash, "utf8");
+
+  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+    return { error: "invalid_api_key" };
+  }
+
   if (data.revoked_at) {
     return { error: "revoked_api_key", keyId: data.id };
   }
 
   if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
     return { error: "expired_api_key", keyId: data.id };
-  }
-
-  const presentedHash = hashApiKey(parsed.rawKey, config.apiKeyPepper);
-  const expected = Buffer.from(data.key_hash, "utf8");
-  const actual = Buffer.from(presentedHash, "utf8");
-
-  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
-    return { error: "invalid_api_key", keyId: data.id };
   }
 
   const vaultIds = (data.api_key_vaults || []).map((entry) => entry.vault_id);

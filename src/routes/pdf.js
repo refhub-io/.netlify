@@ -12,6 +12,7 @@ import {
   uploadPdfToGoogleDriveForUser,
 } from "../google-drive.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
+import { redactUrl } from "../safeFetch.js";
 
 // Raw application/pdf bodies are no longer accepted anywhere — client-held bytes
 // always go through the resumable session flow (PUT directly to Google Drive,
@@ -70,7 +71,7 @@ export async function handlePdfMetadataRoute(context, event, principal) {
     // PDF not accessible from the server (e.g. institutional IP auth, 403, etc.).
     // Return empty metadata with a note rather than letting this throw a 500 —
     // the extension already handles null/empty metadata gracefully.
-    console.log("[pdf-metadata] PDF fetch failed, returning empty metadata", { sourceUrl, message: fetchErr.message });
+    console.log("[pdf-metadata] PDF fetch failed, returning empty metadata", { sourceUrl: redactUrl(sourceUrl), message: fetchErr.message });
     return json(200, {
       data: { doi: null, title: null, authors: [], year: null, journal: null, text_excerpt: "" },
       meta: { request_id: context.requestId, source_url: sourceUrl, fetch_skipped: true, fetch_error: fetchErr.message },
@@ -135,9 +136,9 @@ export async function handleUploadItemPdf(supabase, principal, context, event, v
   console.log("[pdf-upload] received source-url PDF request for vault_pub", {
     itemId,
     vaultId,
-    sourceUrl,
+    sourceUrl: redactUrl(sourceUrl),
     hasCookieHeader: Boolean(cookieHeader),
-    referer,
+    referer: referer ? redactUrl(referer) : null,
   });
 
   const result = await uploadPdfToGoogleDriveForUser({

@@ -89,7 +89,13 @@ export async function handleGoogleDriveCallback(_context, event) {
   } catch (error) {
     const redirectUrl = new URL(getGoogleDriveCallbackFallbackUrl());
     redirectUrl.searchParams.set("gdrive", "error");
-    redirectUrl.searchParams.set("gdrive_message", error.message || "Google Drive linking failed.");
+    // A code the web app knows (its gdrive_message whitelist), never the error's text: the URL ends up
+    // in browser history and logs.
+    console.error("Google Drive link callback failed", { code: error?.code, message: error?.message });
+    const code = error?.code === "access_denied" ? "access_denied"
+      : /token/i.test(String(error?.code ?? "")) ? "token_error"
+        : "oauth_error";
+    redirectUrl.searchParams.set("gdrive_message", code);
     return {
       statusCode: 302,
       headers: {

@@ -269,6 +269,28 @@ describe("handleAcceptInboxItem", () => {
     });
   });
 
+  it("a user-scoped client calls the three-argument accept_inbox_item, which takes the user from the session", async () => {
+    const vault = makeMockVault();
+    const supabase = makeMockSupabaseMulti(
+      {
+        vaults: [{ data: vault, error: null }],
+        vault_shares: [{ data: null, error: null }],
+      },
+      { accept_inbox_item: [{ data: [{ vault_publication_id: "vp-1", publication_id: "pub-1" }], error: null }] },
+    );
+    Object.defineProperty(supabase, "actsAsUser", { value: true });
+    const rpcSpy = vi.fn(supabase.rpc.bind(supabase));
+    supabase.rpc = rpcSpy;
+
+    const res = await handleAcceptInboxItem(supabase, makeApiKeyPrincipal(), CTX, "item-1", makeEvent({
+      method: "POST",
+      body: JSON.stringify({ vault_id: vault.id, tag_ids: ["t1"] }),
+    }));
+
+    expect(res.statusCode).toBe(200);
+    expect(rpcSpy).toHaveBeenCalledWith("accept_inbox_item", { p_inbox_item_id: "item-1", p_target_vault_id: vault.id, p_tag_ids: ["t1"] });
+  });
+
   it("maps a not-found RPC error to 404", async () => {
     const vault = makeMockVault();
     const supabase = makeMockSupabaseMulti(

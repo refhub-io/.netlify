@@ -184,11 +184,13 @@ export async function handleAcceptInboxItem(supabase, principal, context, itemId
 
   const tagIds = Array.isArray(body.tag_ids) ? body.tag_ids : [];
 
+  // A user-scoped client (#49) calls the web app's three-argument accept_inbox_item(), which takes
+  // the user from the session; the service role names the user with p_user_id.
   const { data, error } = await supabase.rpc("accept_inbox_item", {
     p_inbox_item_id: itemId,
     p_target_vault_id: body.vault_id,
     p_tag_ids: tagIds,
-    p_user_id: principal.userId,
+    ...(supabase.actsAsUser ? {} : { p_user_id: principal.userId }),
   });
 
   if (error) {

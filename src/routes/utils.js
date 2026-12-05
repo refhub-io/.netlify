@@ -150,30 +150,28 @@ export async function attachDrivePdfUrls(supabase, items, userId) {
     ...new Set(items.map((item) => item.original_publication_id).filter(Boolean)),
   ];
 
-  const [vaultAssetsResult, publicationAssetsResult] = await Promise.all([
-    vaultPublicationIds.length > 0
-      ? supabase
-          .from("publication_pdf_assets")
-          .select("vault_publication_id, stored_pdf_url")
-          .in("vault_publication_id", vaultPublicationIds)
-          .eq("user_id", userId)
-          .eq("storage_provider", "google_drive")
-          .eq("status", "stored")
-      : Promise.resolve({ data: [], error: null }),
-    originalPublicationIds.length > 0
-      ? supabase
-          .from("publication_pdf_assets")
-          .select("publication_id, stored_pdf_url")
-          .in("publication_id", originalPublicationIds)
-          .is("vault_publication_id", null)
-          .eq("user_id", userId)
-          .eq("storage_provider", "google_drive")
-          .eq("status", "stored")
-      : Promise.resolve({ data: [], error: null }),
+  // In batches: a whole vault's ids don't fit in one URL.
+  const [vaultAssets, publicationAssets] = await Promise.all([
+    fetchRowsForIds(vaultPublicationIds, (batch) => supabase
+      .from("publication_pdf_assets")
+      .select("id, vault_publication_id, stored_pdf_url")
+      .in("vault_publication_id", batch)
+      .eq("user_id", userId)
+      .eq("storage_provider", "google_drive")
+      .eq("status", "stored")
+      .order("id", { ascending: true })),
+    fetchRowsForIds(originalPublicationIds, (batch) => supabase
+      .from("publication_pdf_assets")
+      .select("id, publication_id, stored_pdf_url")
+      .in("publication_id", batch)
+      .is("vault_publication_id", null)
+      .eq("user_id", userId)
+      .eq("storage_provider", "google_drive")
+      .eq("status", "stored")
+      .order("id", { ascending: true })),
   ]);
-
-  if (vaultAssetsResult.error) throw vaultAssetsResult.error;
-  if (publicationAssetsResult.error) throw publicationAssetsResult.error;
+  const vaultAssetsResult = { data: vaultAssets };
+  const publicationAssetsResult = { data: publicationAssets };
 
   const byPublicationId = new Map();
   for (const row of publicationAssetsResult.data || []) {
@@ -278,6 +276,49 @@ export function parsePagination(params, { defaultPerPage, maxPerPage }) {
  * PostgREST answers 416 (range not satisfiable) and supabase-js reports it as an error; that's an
  * empty page, so run the query again for one row to get the real total, and return no rows.
  */
+// Large vaults (#: 900 papers, 11,000 tag links) hit two PostgREST limits: an id list in the URL
+// past ~250 uuids is "414 URI too long", and a response stops at max_rows (1000) without saying so.
+// These read in batches of ids and in pages of rows, so a vault's size never changes the answer.
+export const ID_BATCH = 150;
+export const PAGE_ROWS = 1000;
+
+/** Every row `makeQuery()` matches, a page at a time. The query must be ordered, so pages don't overlap. */
+export async function fetchAllRows(makeQuery) {
+  const rows = [];
+  for (let from = 0; ; from += PAGE_ROWS) {
+    const { data, error } = await makeQuery().range(from, from + PAGE_ROWS - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE_ROWS) return rows;
+  }
+}
+
+/** fetchAllRows for each batch of `ids`: `makeQuery(batch)` filters by that batch. */
+export async function fetchRowsForIds(ids, makeQuery) {
+  const rows = [];
+  for (let i = 0; i < ids.length; i += ID_BATCH) {
+    const batch = ids.slice(i, i + ID_BATCH);
+    rows.push(...await fetchAllRows(() => makeQuery(batch)));
+  }
+  return rows;
+}
+
+/**
+ * The relations with any of `publicationIds` on either side, once each, ordered by created_at then
+ * id. `refine(query)` adds filters (e.g. a relation type). Replaces an .or() of two conditions per
+ * paper, which a large vault turns into a URL PostgREST refuses.
+ */
+export async function fetchRelationsTouching(supabase, publicationIds, select, refine = (query) => query) {
+  const byId = new Map();
+  for (const side of ["publication_id", "related_publication_id"]) {
+    const rows = await fetchRowsForIds(publicationIds, (batch) =>
+      refine(supabase.from("publication_relations").select(select).in(side, batch)).order("id", { ascending: true }));
+    for (const row of rows) byId.set(row.id, row);
+  }
+  return [...byId.values()].sort((a, b) =>
+    String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")) || String(a.id).localeCompare(String(b.id)));
+}
+
 export async function fetchPage(query, from, to) {
   const { data, error, count, status } = await query.range(from, to);
   if (status !== 416) return { data, error, count };

@@ -14,7 +14,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
-import { touchVaultUpdatedAt } from "./utils.js";
+import { fetchAllRows, fetchRelationsTouching, touchVaultUpdatedAt } from "./utils.js";
 
 const RELATION_SELECT = "id, publication_id, related_publication_id, relation_type, created_at, created_by";
 
@@ -38,15 +38,14 @@ export async function handleListRelations(supabase, principal, context, vaultId,
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
   }
 
-  // Collect all vault publication IDs to build the OR filter
-  const { data: vaultPubs, error: vaultPubsError } = await supabase
+  // Every item id in the vault, not just the first 1000 (fetchAllRows).
+  const vaultPubs = await fetchAllRows(() => supabase
     .from("vault_publications")
     .select("id")
-    .eq("vault_id", vaultId);
+    .eq("vault_id", vaultId)
+    .order("id", { ascending: true }));
 
-  if (vaultPubsError) throw vaultPubsError;
-
-  const pubIds = (vaultPubs || []).map((p) => p.id);
+  const pubIds = vaultPubs.map((p) => p.id);
   if (pubIds.length === 0) {
     return json(200, {
       data: [],
@@ -55,19 +54,10 @@ export async function handleListRelations(supabase, principal, context, vaultId,
   }
 
   const params = (event && event.queryStringParameters) || {};
-  const orFilter = pubIds.map((id) => `publication_id.eq.${id},related_publication_id.eq.${id}`).join(",");
-
-  let query = supabase
-    .from("publication_relations")
-    .select(RELATION_SELECT)
-    .or(orFilter)
-    .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
-
-  if (params.type) query = query.eq("relation_type", params.type);
-
-  const { data, error } = await query;
-  if (error) throw error;
+  // In batches of ids, both sides, each relation once (fetchRelationsTouching): one .or() over a
+  // large vault's ids is a URL PostgREST refuses.
+  const data = await fetchRelationsTouching(supabase, pubIds, RELATION_SELECT,
+    (query) => (params.type ? query.eq("relation_type", params.type) : query));
 
   return json(200, {
     data: data || [],

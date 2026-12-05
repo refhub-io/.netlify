@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.16.2] - 2026-12-05
+
+### Fixed
+- **Large vaults** (found with a 900-paper, 11,000-tag-link vault):
+  - **`414 URI too long`.** `GET /vaults/:id`, `GET /vaults/:id/export`, `GET /vaults/:id/stats` and `GET /vaults/:id/relations` failed with a 500, because they put every paper id in the URL (or a 1,800-condition `.or()` for relations), and PostgREST refuses past about 250 ids.
+  - **Silent truncation.** Past 1,000 rows, the same reads would have been cut short by PostgREST's `max_rows` without any error.
+  
+  They now read in batches of 150 ids and pages of 1,000 rows (`fetchAllRows`, `fetchRowsForIds` and `fetchRelationsTouching` in `src/routes/utils.js`), and give complete answers at any size. That covers the vault read and export, stats' relation count, the relations list, and Drive PDF links. It isn't tied to the RLS work: both modes failed alike.
+- **Tags created without a colour got `color: null`,** bypassing the column's default (`#6366f1`), and the web app crashed on colourless nested tags (refhub.io 2.5.8). Such tags now get the default; clearing a colour on update resets it to the default.
+
 ## [2.16.1] - 2026-12-05
 
 ### Changed

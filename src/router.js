@@ -1,6 +1,11 @@
 // The API's routes: one table for signed-in session routes and one for API-key routes, matched in
 // order. Each route declares the scope it needs, which the router checks before running the
 // route, or `scope: null` with the reason it needs none (tests/route-table.test.js enforces it).
+//
+// Each API-key route also says how it queries the database (#49): `rls: true` queries as the key's
+// owner, so RLS decides what it may read and write, as for the web app; `serviceRole: "<why>"`
+// keeps the service role, with the reason. Session routes (API keys, provider keys, Google Drive
+// linking) all use the service role, scoped to the signed-in user in their handlers.
 import { API_SCOPES, requireScope } from "./auth.js";
 import { getUserSupabase } from "./userJwt.js";
 import { errorResponse } from "./http.js";
@@ -70,21 +75,21 @@ export const SESSION_ROUTES = [
 ];
 
 export const API_KEY_ROUTES = [
-  { method: "POST", path: "/semantic-scholar/recommendations", scope: API_SCOPES.READ,
+  { method: "POST", path: "/semantic-scholar/recommendations", serviceRole: "external lookups: the only tables involved, the per-user rate limit and users' own provider keys, are readable by the service role alone", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "recommendations") },
-  { method: "POST", path: "/semantic-scholar/related", scope: API_SCOPES.READ,
+  { method: "POST", path: "/semantic-scholar/related", serviceRole: "external lookups: the only tables involved, the per-user rate limit and users' own provider keys, are readable by the service role alone", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "related") },
-  { method: "POST", path: "/semantic-scholar/references", scope: API_SCOPES.READ,
+  { method: "POST", path: "/semantic-scholar/references", serviceRole: "external lookups: the only tables involved, the per-user rate limit and users' own provider keys, are readable by the service role alone", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "references") },
-  { method: "POST", path: "/semantic-scholar/citations", scope: API_SCOPES.READ,
+  { method: "POST", path: "/semantic-scholar/citations", serviceRole: "external lookups: the only tables involved, the per-user rate limit and users' own provider keys, are readable by the service role alone", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "citations") },
-  { method: "POST", path: "/semantic-scholar/cited-by", scope: API_SCOPES.READ,
+  { method: "POST", path: "/semantic-scholar/cited-by", serviceRole: "external lookups: the only tables involved, the per-user rate limit and users' own provider keys, are readable by the service role alone", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "cited-by") },
-  { method: "POST", path: "/semantic-scholar/lookup", scope: API_SCOPES.READ,
+  { method: "POST", path: "/semantic-scholar/lookup", serviceRole: "external lookups: the only tables involved, the per-user rate limit and users' own provider keys, are readable by the service role alone", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "lookup") },
-  { method: "POST", path: "/semantic-scholar/doi-metadata", scope: API_SCOPES.READ,
+  { method: "POST", path: "/semantic-scholar/doi-metadata", serviceRole: "external lookups: the only tables involved, the per-user rate limit and users' own provider keys, are readable by the service role alone", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "doi-metadata") },
-  { method: "POST", path: "/semantic-scholar/search", scope: API_SCOPES.READ,
+  { method: "POST", path: "/semantic-scholar/search", serviceRole: "external lookups: the only tables involved, the per-user rate limit and users' own provider keys, are readable by the service role alone", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "search") },
   { method: "GET", path: "/vaults", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context }) => handleListVaults(supabase, principal, context) },
@@ -158,25 +163,25 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event, params }) => handleImportBibtex(supabase, principal, context, params.vaultId, event) },
   { method: "POST", path: "/vaults/:vaultId/import/url", scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleImportUrl(supabase, principal, context, params.vaultId, event) },
-  { method: "GET", path: "/vaults/:vaultId/audit", scope: null, scopeExempt: "owner only: the handler requires vault ownership, stricter than any scope",
+  { method: "GET", path: "/vaults/:vaultId/audit", serviceRole: "api_request_audit_logs is readable by the service role alone; resolveVaultAccess requires the vault's owner", scope: null, scopeExempt: "owner only: the handler requires vault ownership, stricter than any scope",
     run: ({ supabase, principal, context, event, params }) => handleListVaultAudit(supabase, principal, context, params.vaultId, event) },
-  { method: "POST", path: "/pdf-metadata", scope: API_SCOPES.READ,
+  { method: "POST", path: "/pdf-metadata", serviceRole: "fetches a client-supplied URL (safeFetch); reads no vault data", scope: API_SCOPES.READ,
     run: ({ principal, context, event }) => handlePdfMetadataRoute(context, event, principal) },
   { method: "POST", path: "/vaults/:vaultId/items", scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleAddItems(supabase, principal, context, params.vaultId, event) },
-  { method: "POST", path: "/vaults/:vaultId/items/:itemId/pdf", scope: API_SCOPES.WRITE,
+  { method: "POST", path: "/vaults/:vaultId/items/:itemId/pdf", serviceRole: "uses the caller's stored Google Drive tokens server-side; vault access is checked by resolveVaultAccess", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, event, params }) => handleUploadItemPdf(supabase, principal, context, event, params.vaultId, params.itemId) },
-  { method: "POST", path: "/vaults/:vaultId/items/:itemId/pdf/session", scope: API_SCOPES.WRITE,
+  { method: "POST", path: "/vaults/:vaultId/items/:itemId/pdf/session", serviceRole: "uses the caller's stored Google Drive tokens server-side; vault access is checked by resolveVaultAccess", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, params }) => handleCreatePdfDriveSession(supabase, principal, context, params.vaultId, params.itemId) },
-  { method: "POST", path: "/vaults/:vaultId/items/:itemId/pdf/complete", scope: API_SCOPES.WRITE,
+  { method: "POST", path: "/vaults/:vaultId/items/:itemId/pdf/complete", serviceRole: "uses the caller's stored Google Drive tokens server-side; vault access is checked by resolveVaultAccess", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, event, params }) => handleCompletePdfDriveUpload(supabase, principal, context, event, params.vaultId, params.itemId) },
-  { method: "GET", path: "/vaults/:vaultId/items/:itemId/pdf/content", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId/items/:itemId/pdf/content", serviceRole: "uses the caller's stored Google Drive tokens server-side; vault access is checked by resolveVaultAccess", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, params }) => handleGetItemPdfContent(supabase, principal, context, params.vaultId, params.itemId) },
   { method: "PATCH", path: "/vaults/:vaultId/items/:itemId", scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleUpdateItem(supabase, principal, context, params.vaultId, params.itemId, event) },
   { method: "GET", path: "/vaults/:vaultId/export", scope: API_SCOPES.EXPORT, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleExportVault(supabase, principal, context, params.vaultId, event) },
-  { method: "GET", path: "/extension/google-drive-status", scope: API_SCOPES.READ,
+  { method: "GET", path: "/extension/google-drive-status", serviceRole: "reports the caller's own Google Drive link, kept server-side", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context }) => handleExtensionGoogleDriveStatus(supabase, principal, context) },
   { method: "GET", path: "/inbox", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event }) => handleListInboxItems(supabase, principal, context, event) },

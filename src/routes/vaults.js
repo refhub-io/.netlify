@@ -15,7 +15,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
-import { VAULT_PUBLICATION_SELECT, VAULT_SELECT, attachDrivePdfUrls } from "./utils.js";
+import { VAULT_PUBLICATION_SELECT, VAULT_SELECT, attachDrivePdfUrls, fetchAllRows, fetchRelationsTouching, fetchRowsForIds } from "./utils.js";
 
 const VALID_VISIBILITIES = ["private", "protected", "public"];
 const VALID_SHARE_ROLES = ["viewer", "editor"];
@@ -330,63 +330,37 @@ export async function handleDeleteVaultShare(supabase, principal, context, vault
 }
 
 export async function loadVaultContents(supabase, vaultId, userId) {
-  const { data: rawPublications, error: publicationsError } = await supabase
+  // Paged and batched (fetchAllRows, fetchRowsForIds): a large vault passes PostgREST's row limit
+  // and URL length, which cut the answer short or refuse it (900 papers, 11,000 tag links).
+  const rawPublications = await fetchAllRows(() => supabase
     .from("vault_publications")
     .select(VAULT_PUBLICATION_SELECT)
     .eq("vault_id", vaultId)
     .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
-
-  if (publicationsError) {
-    throw publicationsError;
-  }
+    .order("id", { ascending: true }));
 
   const publications = await attachDrivePdfUrls(supabase, rawPublications, userId);
 
   const publicationIds = publications.map((publication) => publication.id);
-  const { data: tags, error: tagsError } = await supabase
+  const tags = await fetchAllRows(() => supabase
     .from("tags")
     .select("*")
     .eq("vault_id", vaultId)
     .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
-
-  if (tagsError) {
-    throw tagsError;
-  }
+    .order("id", { ascending: true }));
 
   let publicationTags = [];
   let relations = [];
 
   if (publicationIds.length > 0) {
-    const publicationTagResult = await supabase
+    publicationTags = (await fetchRowsForIds(publicationIds, (batch) => supabase
       .from("publication_tags")
       .select("*")
-      .in("vault_publication_id", publicationIds)
-      .order("id", { ascending: true });
+      .in("vault_publication_id", batch)
+      .order("id", { ascending: true })))
+      .sort((a, b) => String(a.id).localeCompare(String(b.id)));
 
-    if (publicationTagResult.error) {
-      throw publicationTagResult.error;
-    }
-
-    publicationTags = publicationTagResult.data || [];
-
-    const relationsResult = await supabase
-      .from("publication_relations")
-      .select("*")
-      .or(
-        publicationIds
-          .map((id) => `publication_id.eq.${id},related_publication_id.eq.${id}`)
-          .join(","),
-      )
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true });
-
-    if (relationsResult.error) {
-      throw relationsResult.error;
-    }
-
-    relations = relationsResult.data || [];
+    relations = await fetchRelationsTouching(supabase, publicationIds, "*");
   }
 
   return {

@@ -10,7 +10,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse } from "../http.js";
-import { VAULT_PUBLICATION_SELECT, fetchPage, parsePagination } from "./utils.js";
+import { VAULT_PUBLICATION_SELECT, fetchAllRows, fetchPage, fetchRelationsTouching, parsePagination } from "./utils.js";
 
 const VALID_SORT_FIELDS = ["created_at", "updated_at", "year", "title"];
 
@@ -107,7 +107,7 @@ export async function handleGetVaultStats(supabase, principal, context, vaultId)
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
   }
 
-  const [itemsResult, tagsResult, pubIdsResult] = await Promise.all([
+  const [itemsResult, tagsResult, pubIdRows] = await Promise.all([
     supabase
       .from("vault_publications")
       .select("id", { count: "exact", head: true })
@@ -116,32 +116,16 @@ export async function handleGetVaultStats(supabase, principal, context, vaultId)
       .from("tags")
       .select("id", { count: "exact", head: true })
       .eq("vault_id", vaultId),
-    supabase
-      .from("vault_publications")
-      .select("id")
-      .eq("vault_id", vaultId),
+    // Every id, not the first 1000 (fetchAllRows).
+    fetchAllRows(() => supabase.from("vault_publications").select("id").eq("vault_id", vaultId).order("id", { ascending: true })),
   ]);
 
   if (itemsResult.error) throw itemsResult.error;
   if (tagsResult.error) throw tagsResult.error;
-  if (pubIdsResult.error) throw pubIdsResult.error;
 
-  const pubIds = (pubIdsResult.data || []).map((p) => p.id);
-  let relationCount = 0;
-
-  if (pubIds.length > 0) {
-    // Count relations where the vault's items appear on either side of the relationship.
-    const orFilter = pubIds
-      .flatMap((id) => [`publication_id.eq.${id}`, `related_publication_id.eq.${id}`])
-      .join(",");
-    const relResult = await supabase
-      .from("publication_relations")
-      .select("id", { count: "exact", head: true })
-      .or(orFilter);
-
-    if (relResult.error) throw relResult.error;
-    relationCount = relResult.count ?? 0;
-  }
+  const pubIds = pubIdRows.map((p) => p.id);
+  // Relations with the vault's items on either side, each counted once, in batches of ids.
+  const relationCount = pubIds.length > 0 ? (await fetchRelationsTouching(supabase, pubIds, "id")).length : 0;
 
   return json(200, {
     data: {

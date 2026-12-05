@@ -17,6 +17,9 @@ import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { touchVaultUpdatedAt, validateVaultTagIds } from "./utils.js";
 
+/** tags.color's database default. */
+const DEFAULT_TAG_COLOR = "#6366f1";
+
 const TAG_SELECT = "id, name, color, parent_id, depth, created_at";
 
 export async function handleListTags(supabase, principal, context, vaultId) {
@@ -60,7 +63,9 @@ export async function handleCreateTag(supabase, principal, context, vaultId, eve
     user_id: principal.userId,
     vault_id: vaultId,
     name: body.name.trim(),
-    color: body.color || null,
+    // Without a colour, the column default applies: an explicit null left tags colourless, which
+    // the web app's tag colours didn't expect (a blank vault page, refhub.io 2.5.8).
+    ...(body.color ? { color: body.color } : {}),
     parent_id: body.parent_id || null,
   };
 
@@ -95,7 +100,8 @@ export async function handleUpdateTag(supabase, principal, context, vaultId, tag
     }
     updateRow.name = body.name.trim();
   }
-  if (body.color !== undefined) updateRow.color = body.color;
+  // Clearing the colour resets it to the column default rather than leaving it empty.
+  if (body.color !== undefined) updateRow.color = body.color || DEFAULT_TAG_COLOR;
   if (body.parent_id !== undefined) updateRow.parent_id = body.parent_id;
 
   if (Object.keys(updateRow).length === 0) {

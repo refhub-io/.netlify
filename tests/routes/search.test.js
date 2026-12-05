@@ -83,27 +83,27 @@ describe("handleSearchItems", () => {
 // ─── handleGetVaultStats ─────────────────────────────────────────────────────
 
 describe("handleGetVaultStats", () => {
-  it("includes related_publication_id in the relation count filter", async () => {
+  it("counts relations where a vault item is only the related side, each once", async () => {
     const vault = makeMockVault();
-    const { supabase, captured } = makeCapturingSupabaseMulti(
-      {
-        vaults: [{ data: vault, error: null }],
-        vault_publications: [
-          { data: null, error: null, count: 1 },   // items count
-          { data: [{ id: "p1" }], error: null },   // pub IDs list
-        ],
-        tags: [{ data: null, error: null, count: 0 }],
-        publication_relations: [{ data: null, error: null, count: 0 }],
-      },
-      ["publication_relations"],
-    );
-    const principal = makeApiKeyPrincipal();
+    const supabase = makeMockSupabaseMulti({
+      vaults: [{ data: vault, error: null }],
+      vault_shares: [{ data: null, error: null }],
+      vault_publications: [
+        { data: null, error: null, count: 1 }, // items count
+        { data: [{ id: "p1" }], error: null }, // pub IDs list
+      ],
+      tags: [{ data: null, error: null, count: 0 }],
+      // fetchRelationsTouching asks each side in turn: p1 as publication_id, then as related_publication_id.
+      publication_relations: [
+        { data: [{ id: "r1" }], error: null },
+        { data: [{ id: "r1" }, { id: "r2" }], error: null },
+      ],
+    });
 
-    await handleGetVaultStats(supabase, principal, CTX, vault.id);
+    const res = await handleGetVaultStats(supabase, makeApiKeyPrincipal(), CTX, vault.id);
 
-    const orFilter = captured["publication_relations"].orFilters[0];
-    // Buggy code: only "publication_id.eq.p1". Fixed code: also includes "related_publication_id.eq.p1".
-    expect(orFilter).toContain("related_publication_id.eq.p1");
+    expect(res.statusCode).toBe(200);
+    expect(parseBody(res).data.relation_count).toBe(2);
   });
 
   it("returns 200 with counts", async () => {

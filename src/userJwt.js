@@ -74,8 +74,11 @@ export function getUserSupabase(principal) {
   if (!principal?.userId || !userScopedQueriesAvailable()) return null;
   const config = getConfig();
   const token = mintUserJwt(principal.userId, { apiKeyId: principal.keyId ?? null });
-  return createClient(config.supabaseUrl, config.supabasePublishableKey, {
+  const client = createClient(config.supabaseUrl, config.supabasePublishableKey, {
     accessToken: async () => token,
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Lets helpers pick the RPCs that take the user from the session (createVaultPublicationAs).
+  Object.defineProperty(client, "actsAsUser", { value: true });
+  return client;
 }

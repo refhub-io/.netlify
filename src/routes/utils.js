@@ -222,16 +222,41 @@ export async function touchVaultUpdatedAt(supabase, vaultId) {
  * user can edit the vault). Returns the copy with VAULT_PUBLICATION_SELECT's fields.
  */
 export async function createVaultPublicationAs(supabase, vaultId, data, actorUserId) {
-  const { data: created, error } = await supabase.rpc("create_vault_publication_as", {
-    p_vault_id: vaultId,
-    p_data: data,
-    p_tag_ids: [],
-    p_actor_user_id: actorUserId,
-  });
+  // A user-scoped client (#49) calls the web app's create_vault_publication(), which takes the user
+  // from the session; the service role names the user with create_vault_publication_as(). Same
+  // function underneath, same permission check.
+  const { data: created, error } = supabase.actsAsUser
+    ? await supabase.rpc("create_vault_publication", { p_vault_id: vaultId, p_data: data, p_tag_ids: [] })
+    : await supabase.rpc("create_vault_publication_as", {
+      p_vault_id: vaultId,
+      p_data: data,
+      p_tag_ids: [],
+      p_actor_user_id: actorUserId,
+    });
   if (error) throw error;
   const row = created?.publication;
-  if (!row) throw new Error("create_vault_publication_as returned no paper");
+  if (!row) throw new Error("create_vault_publication returned no paper");
   return Object.fromEntries(VAULT_PUBLICATION_FIELDS.map((field) => [field, row[field] ?? null]));
+}
+
+/**
+ * Applies a patch to a vault paper through the sync rule (canonical record and other copies),
+ * as the web app does. A user-scoped client calls update_vault_publication(), which checks the
+ * session's user can edit the paper; the service role calls update_vault_publication_with_rollup()
+ * for the named user. Returns `{ error }`.
+ */
+export async function updateVaultPublicationAs(supabase, { itemId, vaultId, patch, actorUserId }) {
+  if (supabase.actsAsUser) {
+    const { error } = await supabase.rpc("update_vault_publication", { p_vault_publication_id: itemId, p_patch: patch });
+    return { error };
+  }
+  const { error } = await supabase.rpc("update_vault_publication_with_rollup", {
+    p_vault_publication_id: itemId,
+    p_vault_id: vaultId,
+    p_patch: patch,
+    p_actor_user_id: actorUserId,
+  });
+  return { error };
 }
 
 /**

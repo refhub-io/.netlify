@@ -20,6 +20,7 @@ import {
   attachDrivePdfUrls,
   validateVaultTagIds,
   entryErrorMessage,
+  updateVaultPublicationAs,
 } from "./utils.js";
 
 // In-memory idempotency cache for bulk upsert (TTL: 5 min)
@@ -161,11 +162,11 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
       if (existing) {
         // Through the sync rule, as single-item updates are: the edit reaches the canonical record
         // and the paper's other copies, forks excepted. The rollup bumps version and updated_at.
-        const { error: rollupError } = await supabase.rpc("update_vault_publication_with_rollup", {
-          p_vault_publication_id: existing.id,
-          p_vault_id: vaultId,
-          p_patch: pickPublicationFieldsForUpdate(item),
-          p_actor_user_id: principal.userId,
+        const { error: rollupError } = await updateVaultPublicationAs(supabase, {
+          itemId: existing.id,
+          vaultId,
+          patch: pickPublicationFieldsForUpdate(item),
+          actorUserId: principal.userId,
         });
         if (rollupError) throw rollupError;
 
@@ -527,11 +528,11 @@ export async function handleUpdateItem(supabase, principal, context, vaultId, it
   }
 
   if (Object.keys(updateRow).length > 0) {
-    const rollupResult = await supabase.rpc("update_vault_publication_with_rollup", {
-      p_vault_publication_id: itemId,
-      p_vault_id: vaultId,
-      p_patch: updateRow,
-      p_actor_user_id: principal.userId,
+    const rollupResult = await updateVaultPublicationAs(supabase, {
+      itemId,
+      vaultId,
+      patch: updateRow,
+      actorUserId: principal.userId,
     });
 
     if (rollupResult.error) {
@@ -542,6 +543,10 @@ export async function handleUpdateItem(supabase, principal, context, vaultId, it
       // 502 reserved for genuine rollup/infrastructure failures.
       if (rollupResult.error.code === "P0002") {
         return errorResponse(404, "item_not_found", "Vault item not found", context.requestId);
+      }
+      // Under RLS (#49) update_vault_publication() refuses a paper the caller can't edit with 42501.
+      if (rollupResult.error.code === "42501") {
+        return errorResponse(403, "insufficient_vault_access", vaultAccessErrorMessage("insufficient_vault_access"), context.requestId);
       }
 
       console.error("Publication rollup failed", { requestId: context.requestId, code: rollupResult.error.code, message: rollupResult.error.message });

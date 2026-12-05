@@ -2,7 +2,7 @@
 // order. Each route declares the scope it needs, which the router checks before running the
 // route, or `scope: null` with the reason it needs none (tests/route-table.test.js enforces it).
 import { API_SCOPES, requireScope } from "./auth.js";
-import { getUserSupabase } from "./userJwt.js";
+import { getUserSupabase, userQueryMode } from "./userJwt.js";
 import { errorResponse } from "./http.js";
 import { handleListGlobalAudit, handleListVaultAudit } from "./routes/audit.js";
 import { handleExportVault } from "./routes/export.js";
@@ -208,12 +208,12 @@ export function matchRoute(routes, method, segments) {
   return null;
 }
 
-/** Runs the matched route after checking its scope, or answers 404 when nothing matched. */
 /**
- * Runs a matched route. A route marked `rls: true` queries as the principal's user, so the
- * database's RLS policies decide what it may read (#49); its handler gets that client as
- * `supabase`. Every other route, and every route when the server isn't set up for it, gets the
- * service role.
+ * Runs a matched route after checking its scope, or answers 404 when nothing matched. A route
+ * marked `rls: true` queries as the principal's user, so the database's RLS policies decide what it
+ * may read (#49); its handler gets that client as `supabase`. Every other route, and every route
+ * when this instance can't query as the user (userQueryMode), gets the service role. Routes marked
+ * `rls` say which in an `X-RefHub-Query-Mode` header.
  */
 export async function runRoute(match, { supabase, principal, context, event }) {
   if (!match) return errorResponse(404, "route_not_found", "Route not found", context.requestId);
@@ -221,6 +221,11 @@ export async function runRoute(match, { supabase, principal, context, event }) {
   if (route.scope && !requireScope(principal, route.scope)) {
     return errorResponse(403, "missing_scope", `Scope ${route.scope} is required`, context.requestId);
   }
-  const client = route.rls ? (getUserSupabase(principal) ?? supabase) : supabase;
-  return route.run({ supabase: client, principal, context, event, params });
+  if (!route.rls) return route.run({ supabase, principal, context, event, params });
+
+  const status = await userQueryMode();
+  const userClient = status.mode === "rls" ? getUserSupabase(principal) : null;
+  const response = await route.run({ supabase: userClient ?? supabase, principal, context, event, params });
+  const mode = userClient ? "rls" : `service_role; reason=${status.mode === "rls" ? "client_unavailable" : status.reason}`;
+  return { ...response, headers: { ...(response?.headers ?? {}), "X-RefHub-Query-Mode": mode } };
 }

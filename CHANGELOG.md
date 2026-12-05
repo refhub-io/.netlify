@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.13.1] - 2026-12-05
+
+### Fixed
+- **Read routes failed with a 500 when the API couldn't query as the user**, e.g. `refhub vaults list` after 2.13.0. Each instance now checks once, on its first read, that it can: it signs a token for a made-up user and runs one harmless query. If the signing key can't be read, or the database refuses the token, it stays on the service role, the 2.12.1 behaviour with the API's own permission checks, and logs why, without the key. Part of #49.
+- Read routes marked `rls` answer with an `X-RefHub-Query-Mode` header: `rls`, or `service_role; reason=…` (`not_configured`, `key_unreadable`, `token_rejected` or `self_test_failed`). That shows which mode is live without access to the function logs.
+
 ## [2.13.0] - 2026-12-05
 
 ### Changed

@@ -18,12 +18,20 @@ const TOKEN_TTL_SECONDS = 120; // a function runs for at most 60 s
 let cachedKey = null;
 let cachedKeySource = null;
 
-/** The signing key from SUPABASE_JWT_SIGNING_KEY: a private EC P-256 JWK, or a one-element array of one. */
+/**
+ * The signing key from SUPABASE_JWT_SIGNING_KEY: a private EC P-256 JWK, or a one-element array of
+ * one. Throws when the value can't be used; never includes the value in the error.
+ */
 function signingKey() {
   const source = getConfig().supabaseJwtSigningKey;
   if (!source) return null;
   if (cachedKeySource === source) return cachedKey;
-  let jwk = JSON.parse(source);
+  let jwk;
+  try {
+    jwk = JSON.parse(source);
+  } catch {
+    throw new Error(`SUPABASE_JWT_SIGNING_KEY is not valid JSON (length ${source.length})`);
+  }
   if (Array.isArray(jwk)) jwk = jwk[0];
   if (jwk?.kty !== "EC" || jwk?.crv !== "P-256" || !jwk?.d || !jwk?.kid) {
     throw new Error("SUPABASE_JWT_SIGNING_KEY must be a private EC P-256 JWK with a kid");
@@ -60,16 +68,69 @@ export function userScopedQueriesAvailable() {
   return Boolean(config.supabasePublishableKey && config.supabaseJwtSigningKey);
 }
 
-/**
- * A Supabase client that queries as the principal's user, under RLS, or null when the server
- * isn't set up for it (callers then keep the service role).
- */
-export function getUserSupabase(principal) {
-  if (!principal?.userId || !userScopedQueriesAvailable()) return null;
+function userClient(userId, apiKeyId) {
   const config = getConfig();
-  const token = mintUserJwt(principal.userId, { apiKeyId: principal.keyId ?? null });
+  const token = mintUserJwt(userId, { apiKeyId });
   return createClient(config.supabaseUrl, config.supabasePublishableKey, {
     accessToken: async () => token,
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+let modeCheck = null;
+let modeCheckSource = null;
+
+/**
+ * Whether this instance queries as the user: `{ mode: "rls" }`, or `{ mode: "service_role", reason }`
+ * with reason `not_configured`, `key_unreadable` (the key can't be read), `token_rejected` (the
+ * database refused a token we signed, e.g. the key isn't the project's) or `self_test_failed`
+ * (the check itself couldn't run; tried again on the next request). The first call on an instance
+ * signs a token for a made-up user and runs one harmless query; the answer is kept per key.
+ */
+export async function userQueryMode() {
+  const config = getConfig();
+  if (!userScopedQueriesAvailable()) return { mode: "service_role", reason: "not_configured" };
+  const source = `${config.supabaseUrl}|${config.supabasePublishableKey}|${config.supabaseJwtSigningKey}`;
+  if (modeCheck && modeCheckSource === source) return modeCheck;
+  modeCheckSource = source;
+  modeCheck = (async () => {
+    let client;
+    try {
+      client = userClient(crypto.randomUUID(), null);
+    } catch (error) {
+      console.error("User-scoped queries off: the signing key can't be used", { message: error.message });
+      return { mode: "service_role", reason: "key_unreadable" };
+    }
+    try {
+      const { error, status } = await client.from("vaults").select("id").limit(1);
+      if (!error) return { mode: "rls" };
+      console.error("User-scoped queries off: the database refused a token signed with SUPABASE_JWT_SIGNING_KEY", { status, code: error.code, message: error.message });
+      return { mode: "service_role", reason: "token_rejected" };
+    } catch (error) {
+      console.error("User-scoped query self-test failed", { message: error?.message });
+      modeCheck = null;
+      return { mode: "service_role", reason: "self_test_failed" };
+    }
+  })();
+  return modeCheck;
+}
+
+/**
+ * A Supabase client that queries as the principal's user, under RLS, or null when the server
+ * isn't set up for it (callers then keep the service role). Callers check userQueryMode() first.
+ */
+export function getUserSupabase(principal) {
+  if (!principal?.userId || !userScopedQueriesAvailable()) return null;
+  try {
+    return userClient(principal.userId, principal.keyId ?? null);
+  } catch (error) {
+    console.error("User-scoped client unavailable", { message: error.message });
+    return null;
+  }
+}
+
+/** For tests: forget the cached self-test result. */
+export function resetUserQueryMode() {
+  modeCheck = null;
+  modeCheckSource = null;
 }

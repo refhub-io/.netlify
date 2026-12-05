@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.13.1] - 2026-12-05
+
+### Fixed
+- A `SUPABASE_JWT_SIGNING_KEY` value that isn't JSON now fails with "SUPABASE_JWT_SIGNING_KEY is not valid JSON". It used to surface `JSON.parse`'s own message, which quotes the start of the value, in the function logs, and without naming the variable. Part of #49.
+
 ## [2.13.0] - 2026-12-05
 
 ### Changed

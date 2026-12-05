@@ -43,6 +43,14 @@ describe("mintUserJwt", () => {
     expect(decode(mintUserJwt("user-1").split(".")[0]).kid).toBe("test-kid");
   });
 
+  it("says a value isn't JSON without quoting any of it", () => {
+    process.env.SUPABASE_JWT_SIGNING_KEY = "k44Ipxe/nIsecret-looking-value";
+    let error;
+    try { mintUserJwt("user-1"); } catch (e) { error = e; }
+    expect(error.message).toBe("SUPABASE_JWT_SIGNING_KEY is not valid JSON");
+    expect(error.message).not.toContain("k44");
+  });
+
   it("refuses a key that isn't a private P-256 JWK with a kid", () => {
     const { d, ...publicOnly } = JWK;
     process.env.SUPABASE_JWT_SIGNING_KEY = JSON.stringify(publicOnly);

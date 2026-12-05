@@ -165,6 +165,7 @@ export async function handler(event) {
       route[0] === "keys" ||
       isLegacySemanticScholarRoute(route) ||
       route[0] === "google-drive" ||
+      route[0] === "provider-keys" ||
       route[0] === "publications" ||
       route[0] === "audit";
 

@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.12.0] - 2026-12-05
+
+### Added
+- Users' own Semantic Scholar and OpenAlex API keys (#31). Session-only routes: `GET /api/v1/provider-keys`, `POST /api/v1/provider-keys/:provider` (`{ api_key }`) and `DELETE /api/v1/provider-keys/:provider`. A key is checked with one request to the provider before it's saved: `422 provider_key_rejected` if refused, `502 provider_unreachable` if it couldn't be checked.
+- **Storage:** keys are encrypted (AES-256-GCM, new `PROVIDER_KEY_SECRET`) in `user_provider_keys`, which only the API's service role can read (refhub.io migration `20261206000000_user_provider_keys.sql`). Responses carry the last four characters at most.
+- **Use:** a saved key is used for every discovery request its user makes, from the web app or any of their API keys, instead of the shared key, and without the shared rate limit or OpenAlex budget.
+- **Failure:** when the provider rejects the key (401/403) or it hits its own limit (429), the request carries on along the shared path, as for a user without a key, and the key is marked `failing` (`last_error`: `rejected` or `rate_limited`). It goes back to `ok` the next time it works.
+- **Off without the secret:** without `PROVIDER_KEY_SECRET`, nothing changes. `GET` says `available: false`, saving is `503 provider_keys_not_configured`, and everyone uses the shared keys.
+
+### Deploy
+1. Apply the refhub.io migration `20261206000000_user_provider_keys.sql`.
+2. Set `PROVIDER_KEY_SECRET` in Netlify to a long random value, and keep it: changing it makes saved keys unreadable, and they fall back to the shared ones until saved again.
+
 ## [2.11.0] - 2026-12-05
 
 ### Added

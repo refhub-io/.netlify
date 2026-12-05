@@ -5,6 +5,7 @@ import { API_SCOPES, requireScope } from "./auth.js";
 import { errorResponse } from "./http.js";
 import { handleListGlobalAudit, handleListVaultAudit } from "./routes/audit.js";
 import { handleExportVault } from "./routes/export.js";
+import { handleDeleteProviderKey, handleListProviderKeys, handleSetProviderKey } from "./routes/provider-keys.js";
 import { handleDisconnectGoogleDrive, handleEnsureGoogleDriveFolder, handleExtensionGoogleDriveStatus, handleGetGoogleDriveStatus, handleStartGoogleDriveLink } from "./routes/google-drive.js";
 import { handleImportBibtex, handleImportDoi, handleImportUrl } from "./routes/import.js";
 import { handleAcceptInboxItem, handleCreateInboxItem, handleDeleteInboxItem, handleListInboxItems, handleMergeInboxItem, handlePostponeInboxItem, handleRejectInboxItem } from "./routes/inbox.js";
@@ -39,6 +40,12 @@ export const SESSION_ROUTES = [
     run: ({ supabase, principal, context, params }) => handleDeleteApiKey(supabase, principal, context, params.keyId) },
   { method: "POST", path: "/keys/:keyId/revoke", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context, params }) => handleRevokeApiKey(supabase, principal, context, params.keyId) },
+  { method: "GET", path: "/provider-keys", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context }) => handleListProviderKeys(supabase, principal, context) },
+  { method: "POST", path: "/provider-keys/:provider", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, event, params }) => handleSetProviderKey(supabase, principal, context, params.provider, event) },
+  { method: "DELETE", path: "/provider-keys/:provider", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, params }) => handleDeleteProviderKey(supabase, principal, context, params.provider) },
   { method: "GET", path: "/google-drive", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context }) => handleGetGoogleDriveStatus(supabase, principal, context) },
   { method: "POST", path: "/google-drive/connect", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",

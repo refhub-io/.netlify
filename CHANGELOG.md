@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.13.0] - 2026-12-05
+
+### Changed
+- **Read routes query as the API key's owner, so the database's RLS decides what they return** (part of #49). The API signs a two-minute ES256 token for the key's owner with the project's own signing key (`src/userJwt.js`) and queries with the publishable key. The API itself still checks the key's scopes and its vault restriction. It covers the 12 `GET` routes marked `rls: true` in `src/router.js`: vault list and detail, shares, tags, sections, relations, items, an item, search, stats, changes and export. Every other route keeps the service role for now. Needs `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_JWT_SIGNING_KEY`; without either, everything keeps the service role as before.
+- **A vault you can't see now answers `404 vault_not_found`**, where a `protected` or `private` vault without a share for you used to answer `403 insufficient_vault_access`. The API no longer confirms that a vault id exists to someone with no access to it. `403 insufficient_vault_access` still means your access is too low for the operation, e.g. a viewer writing.
+
+### Fixed
+- Listings and exports that sort by a timestamp or name now also sort by id, so rows with equal values keep a stable order, and `/items` and `/search` pages can no longer skip or repeat a row between pages.
+
 ## [2.12.1] - 2026-12-05
 
 ### Security

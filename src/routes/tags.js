@@ -29,7 +29,8 @@ export async function handleListTags(supabase, principal, context, vaultId) {
     .from("tags")
     .select(TAG_SELECT)
     .eq("vault_id", vaultId)
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .order("id", { ascending: true });
 
   if (error) throw error;
 

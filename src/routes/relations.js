@@ -61,7 +61,8 @@ export async function handleListRelations(supabase, principal, context, vaultId,
     .from("publication_relations")
     .select(RELATION_SELECT)
     .or(orFilter)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
 
   if (params.type) query = query.eq("relation_type", params.type);
 

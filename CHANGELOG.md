@@ -6,6 +6,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.16.1] - 2026-12-05
+
+### Changed
+- **Every API-key route now says how it queries the database** (closes #49): `rls: true` (46 routes, as the key's owner under RLS) or `serviceRole: "<why>"` (15 routes). The route-table test requires exactly one of the two, so a new route can't fall back to the service role unnoticed. The 15 that stay on the service role:
+  - the Semantic Scholar and OpenAlex lookups, whose rate-limit and provider-key tables only the service role reads;
+  - `/pdf-metadata`, which fetches an external URL;
+  - the vault audit log, a service-role-only table;
+  - the four PDF routes and the extension's Drive status, which use the caller's stored Google Drive tokens.
+  
+  `resolveVaultAccess` stays. It still guards those vault routes, and on the RLS routes it answers precise 403 and 409 errors where the database would only return nothing.
+
 ## [2.16.0] - 2026-12-05
 
 ### Changed

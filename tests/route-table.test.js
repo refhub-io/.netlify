@@ -37,6 +37,15 @@ describe("the route tables", () => {
     }
   });
 
+  it("say how each API-key route queries the database: as the key's owner under RLS, or why not (#49)", () => {
+    for (const route of API_KEY_ROUTES) {
+      const where = `${route.method} ${route.path}`;
+      const why = route.serviceRole;
+      expect(Boolean(route.rls) !== (why !== undefined), `${where} needs exactly one of rls: true or serviceRole`).toBe(true);
+      if (why !== undefined) expect(typeof why === "string" && why.length > 20, `${where} gives no reason for the service role`).toBe(true);
+    }
+  });
+
   it("list each method and path once per table", () => {
     for (const table of [SESSION_ROUTES, API_KEY_ROUTES]) {
       const keys = table.map((r) => `${r.method} ${r.path}`);

@@ -53,6 +53,12 @@ function ensureLocalEnvLoaded() {
   if (localEnvLoaded) {
     return;
   }
+  // Under vitest, leave a local .env alone, as CI has none: its real keys (the production database
+  // and API keys) would otherwise fill in whatever a test leaves unset or deletes.
+  if (process.env.VITEST) {
+    localEnvLoaded = true;
+    return;
+  }
 
   const cwd = process.cwd();
   for (const relativePath of LOCAL_ENV_FILES) {

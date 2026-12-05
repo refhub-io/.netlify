@@ -95,6 +95,24 @@ Item writes are covered by `vaults:write`.
 
 These routes require a **Supabase session JWT**.
 
+### Your own Semantic Scholar / OpenAlex keys
+
+Session JWT only (signed-in users; API keys get `401 refhub_api_key_not_supported`). A saved key is used for all of that user's discovery requests (search, lookup, recommendations, references, citations, DOI metadata), from the web app and from any of their API keys, instead of refhub's shared key and without its shared rate limit or OpenAlex budget. When the provider rejects the key or it hits its own limit, the request carries on with refhub's shared key (or, for OpenAlex, Semantic Scholar), and the key's `status` becomes `failing`.
+
+```bash
+# each provider's key: null, or { hint (last 4 characters), status, last_error, last_used_at, updated_at }
+curl -s -H "Authorization: Bearer $SUPABASE_JWT" https://refhub-api.netlify.app/api/v1/provider-keys
+
+# save (checked with one request to the provider first, then stored encrypted)
+curl -s -X POST -H "Authorization: Bearer $SUPABASE_JWT" -H "Content-Type: application/json" \
+  https://refhub-api.netlify.app/api/v1/provider-keys/semantic_scholar -d '{"api_key": "..."}'
+
+# remove: back to the shared key
+curl -s -X DELETE -H "Authorization: Bearer $SUPABASE_JWT" https://refhub-api.netlify.app/api/v1/provider-keys/openalex
+```
+
+`provider` is `semantic_scholar` or `openalex`. The key is never returned. Errors: `422 provider_key_rejected` (the provider refused it), `502 provider_unreachable` (it couldn't be checked; nothing was saved), `503 provider_keys_not_configured` (the server has no `PROVIDER_KEY_SECRET`; `GET` then says `available: false`).
+
 ### Google Drive link status
 
 `GET /api/v1/google-drive`

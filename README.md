@@ -193,6 +193,12 @@ GOOGLE_DRIVE_FOLDER_NAME       ← defaults to "refhub"
 GOOGLE_DRIVE_MAX_UPLOAD_BYTES  ← defaults to 26214400
 ```
 
+users' own semantic scholar / openalex keys (optional; the feature is off without it):
+
+```
+PROVIDER_KEY_SECRET            ← encrypts the keys users save; changing it makes every saved key unreadable (they fall back to the shared keys until re-saved)
+```
+
 for local dev, the backend loads from `.env.local` then `.env` before `process.env`.
 
 ---

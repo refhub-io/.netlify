@@ -14,6 +14,7 @@ import {
   takeOpenAlexBudget,
 } from "../openalex.js";
 import { withProviderFallback } from "../providerFallback.js";
+import { loadProviderKeys, withOwnKeyOr } from "../providerKeys.js";
 import {
   fetchSemanticScholarCitations,
   fetchSemanticScholarDoiMetadata,
@@ -70,6 +71,56 @@ function pruneSemanticScholarState(now = Date.now()) {
 // OpenAlex-servable request. The code is deliberately distinct from the
 // upstream "semantic_scholar_rate_limited" (SS's own 429) so the two are
 // never confused by callers like the search route's stale-value fallback.
+// ─── Users' own provider keys (#31) ─────────────────────────────────────────
+// `providers` is { supabase, userId, config, keys }, built per request (on a cache miss only). A
+// user's own key replaces the shared one and skips its shared rate limit or budget; when it fails
+// because of the key, the request carries on as if the user had none.
+
+/** A Semantic Scholar call: with the user's key, else rate-limited on the shared key. */
+function semanticScholarFetcher({ supabase, userId, config, keys }, fetchWithKey) {
+  return () => withOwnKeyOr({
+    supabase,
+    userId,
+    provider: "semantic_scholar",
+    own: keys.semantic_scholar,
+    run: fetchWithKey,
+    shared: async () => {
+      const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
+      if (!rateLimit.allowed) {
+        throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
+      }
+      return fetchWithKey(config.semanticScholarApiKey);
+    },
+  });
+}
+
+function openAlexAvailable({ config, keys }) {
+  return Boolean(keys.openalex?.key || config.openalexApiKey);
+}
+
+/** The shared OpenAlex budget, which a user's own key doesn't draw on. */
+async function takeOpenAlexBudgetUnlessOwn({ config, keys }, cost) {
+  if (keys.openalex?.key) return { allowed: true, spentUsd: null };
+  return takeOpenAlexBudgetOrFallback(config, cost);
+}
+
+/**
+ * The OpenAlex call for withProviderFallback: with the user's key, else the shared one. A user's
+ * key that fails because of the key falls through to Semantic Scholar, as a failing shared
+ * OpenAlex call does.
+ */
+function openAlexPrimary({ supabase, userId, config, keys }, fetchWithKey) {
+  if (!keys.openalex?.key) return () => fetchWithKey(config.openalexApiKey);
+  return () => withOwnKeyOr({
+    supabase,
+    userId,
+    provider: "openalex",
+    own: keys.openalex,
+    run: fetchWithKey,
+    shared: () => Promise.reject(Object.assign(new Error("The user's OpenAlex key failed"), { code: "openalex_error" })),
+  });
+}
+
 function createLocalPaperRateLimitError(retryAfterSeconds) {
   const error = new Error("Too many paper-metadata requests; please retry shortly");
   error.code = "local_paper_rate_limited";
@@ -203,26 +254,23 @@ async function handleSemanticScholarPaperRoute(context, event, principal, supaba
     : await (async () => {
       const config = getConfig();
       const timeout = AbortSignal.timeout(config.semanticScholarTimeoutMs);
-      const fetchFromSemanticScholar = async () => {
-        const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
-        if (!rateLimit.allowed) {
-          throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
-        }
-        return fetcher({ apiKey: config.semanticScholarApiKey, seedPaperId, limit, signal: timeout });
-      };
+      const providers = { supabase, userId: principal?.userId, config, keys: await loadProviderKeys(supabase, principal?.userId) };
+      const fetchFromSemanticScholar = semanticScholarFetcher(providers, async (apiKey) => {
+        return fetcher({ apiKey, seedPaperId, limit, signal: timeout });
+      });
 
       try {
         return await getCachedSemanticScholarResponse(cacheKey, async () => {
           const openAlexFetcher = OPENALEX_FETCHERS_BY_ROUTE[routeName];
           const doiMatch = /^DOI:(.+)$/i.exec(seedPaperId);
 
-          if (!openAlexFetcher || !config.openalexApiKey || !doiMatch) {
+          if (!openAlexFetcher || !openAlexAvailable(providers) || !doiMatch) {
             return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
           }
 
           const cost = OPENALEX_COST_BY_ROUTE[routeName] ?? 0;
           if (cost > 0) {
-            const budget = await takeOpenAlexBudgetOrFallback(config, cost);
+            const budget = await takeOpenAlexBudgetUnlessOwn(providers, cost);
             if (!budget.allowed) {
               return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
             }
@@ -232,7 +280,7 @@ async function handleSemanticScholarPaperRoute(context, event, principal, supaba
           const openAlexTimeout = AbortSignal.timeout(config.openalexTimeoutMs);
           let provider;
           const value = await withProviderFallback({
-            primary: () => openAlexFetcher({ apiKey: config.openalexApiKey, doi: bareDoi, limit, signal: openAlexTimeout }),
+            primary: openAlexPrimary(providers, (apiKey) => openAlexFetcher({ apiKey, doi: bareDoi, limit, signal: openAlexTimeout })),
             fallback: fetchFromSemanticScholar,
             isFallbackEligible: isOpenAlexFallbackEligible,
             onProviderUsed: (usedProvider) => {
@@ -319,20 +367,17 @@ async function handlePaperRecommendations(context, event, principal, supabase) {
     ? await cached.value
     : await (async () => {
       const config = getConfig();
-      const fetchFromSemanticScholar = async () => {
-        const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
-        if (!rateLimit.allowed) {
-          throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
-        }
+      const providers = { supabase, userId: principal?.userId, config, keys: await loadProviderKeys(supabase, principal?.userId) };
+      const fetchFromSemanticScholar = semanticScholarFetcher(providers, async (apiKey) => {
 
         const timeout = AbortSignal.timeout(config.semanticScholarTimeoutMs);
         return fetchSemanticScholarRecommendations({
-          apiKey: config.semanticScholarApiKey,
+          apiKey,
           seedPaperIds,
           limit,
           signal: timeout,
         });
-      };
+      });
 
       // OpenAlex has no seed-id format of its own to mix with Semantic
       // Scholar's -- only DOI:-prefixed seeds are addressable there (see
@@ -346,11 +391,11 @@ async function handlePaperRecommendations(context, event, principal, supabase) {
 
       try {
         return await getCachedSemanticScholarResponse(cacheKey, async () => {
-          if (!config.openalexApiKey || dois.length !== seedPaperIds.length) {
+          if (!openAlexAvailable(providers) || dois.length !== seedPaperIds.length) {
             return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
           }
 
-          const budget = await takeOpenAlexBudgetOrFallback(config, OPENALEX_RECOMMENDATIONS_COST_USD);
+          const budget = await takeOpenAlexBudgetUnlessOwn(providers, OPENALEX_RECOMMENDATIONS_COST_USD);
           if (!budget.allowed) {
             return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
           }
@@ -358,7 +403,7 @@ async function handlePaperRecommendations(context, event, principal, supabase) {
           const openAlexTimeout = AbortSignal.timeout(config.openalexTimeoutMs);
           let provider;
           const value = await withProviderFallback({
-            primary: () => fetchOpenAlexRecommendationsForSet({ apiKey: config.openalexApiKey, dois, limit, signal: openAlexTimeout }),
+            primary: openAlexPrimary(providers, (apiKey) => fetchOpenAlexRecommendationsForSet({ apiKey, dois, limit, signal: openAlexTimeout })),
             fallback: fetchFromSemanticScholar,
             isFallbackEligible: isOpenAlexFallbackEligible,
             onProviderUsed: (usedProvider) => {
@@ -431,28 +476,25 @@ async function handlePaperLookup(context, event, principal, supabase) {
     ? await cached.value
     : await (async () => {
       const config = getConfig();
-      const fetchFromSemanticScholar = async () => {
-        const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
-        if (!rateLimit.allowed) {
-          throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
-        }
+      const providers = { supabase, userId: principal?.userId, config, keys: await loadProviderKeys(supabase, principal?.userId) };
+      const fetchFromSemanticScholar = semanticScholarFetcher(providers, async (apiKey) => {
 
         const timeout = AbortSignal.timeout(config.semanticScholarTimeoutMs);
         return fetchSemanticScholarPaperLookup({
-          apiKey: config.semanticScholarApiKey,
+          apiKey,
           queryType,
           queryValue,
           signal: timeout,
         });
-      };
+      });
 
       try {
         return await getCachedSemanticScholarResponse(cacheKey, async () => {
-          if (!config.openalexApiKey) {
+          if (!openAlexAvailable(providers)) {
             return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
           }
 
-          const budget = await takeOpenAlexBudgetOrFallback(config, OPENALEX_SEARCH_COST_USD);
+          const budget = await takeOpenAlexBudgetUnlessOwn(providers, OPENALEX_SEARCH_COST_USD);
           if (!budget.allowed) {
             return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
           }
@@ -460,7 +502,7 @@ async function handlePaperLookup(context, event, principal, supabase) {
           const openAlexTimeout = AbortSignal.timeout(config.openalexTimeoutMs);
           let provider;
           const value = await withProviderFallback({
-            primary: () => fetchOpenAlexPaperIdByTitle({ apiKey: config.openalexApiKey, title: queryValue, signal: openAlexTimeout }),
+            primary: openAlexPrimary(providers, (apiKey) => fetchOpenAlexPaperIdByTitle({ apiKey, title: queryValue, signal: openAlexTimeout })),
             fallback: fetchFromSemanticScholar,
             isFallbackEligible: isOpenAlexFallbackEligible,
             onProviderUsed: (usedProvider) => {
@@ -524,21 +566,18 @@ async function handleSemanticScholarSearchRoute(context, event, principal, supab
     : await (async () => {
       const config = getConfig();
       const timeout = AbortSignal.timeout(config.semanticScholarTimeoutMs);
-      const fetchFromSemanticScholar = async () => {
-        const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
-        if (!rateLimit.allowed) {
-          throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
-        }
-        return fetchSemanticScholarSearch({ apiKey: config.semanticScholarApiKey, query, limit, signal: timeout });
-      };
+      const providers = { supabase, userId: principal?.userId, config, keys: await loadProviderKeys(supabase, principal?.userId) };
+      const fetchFromSemanticScholar = semanticScholarFetcher(providers, async (apiKey) => {
+        return fetchSemanticScholarSearch({ apiKey, query, limit, signal: timeout });
+      });
 
       try {
         return await getCachedSemanticScholarResponse(cacheKey, async () => {
-          if (!config.openalexApiKey) {
+          if (!openAlexAvailable(providers)) {
             return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
           }
 
-          const budget = await takeOpenAlexBudgetOrFallback(config, OPENALEX_SEARCH_COST_USD);
+          const budget = await takeOpenAlexBudgetUnlessOwn(providers, OPENALEX_SEARCH_COST_USD);
           if (!budget.allowed) {
             return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
           }
@@ -546,7 +585,7 @@ async function handleSemanticScholarSearchRoute(context, event, principal, supab
           const openAlexTimeout = AbortSignal.timeout(config.openalexTimeoutMs);
           let provider;
           const value = await withProviderFallback({
-            primary: () => fetchOpenAlexSearch({ apiKey: config.openalexApiKey, query, limit, signal: openAlexTimeout }),
+            primary: openAlexPrimary(providers, (apiKey) => fetchOpenAlexSearch({ apiKey, query, limit, signal: openAlexTimeout })),
             fallback: fetchFromSemanticScholar,
             isFallbackEligible: isOpenAlexFallbackEligible,
             onProviderUsed: (usedProvider) => {
@@ -616,24 +655,21 @@ async function handleSemanticScholarDoiMetadataRoute(context, event, principal, 
     ? await cached.value
     : await (async () => {
       const timeout = AbortSignal.timeout(config.semanticScholarTimeoutMs);
-      const fetchFromSemanticScholar = async () => {
-        const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
-        if (!rateLimit.allowed) {
-          throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
-        }
-        return fetchSemanticScholarDoiMetadata({ apiKey: config.semanticScholarApiKey, doi, signal: timeout });
-      };
+      const providers = { supabase, userId: principal?.userId, config, keys: await loadProviderKeys(supabase, principal?.userId) };
+      const fetchFromSemanticScholar = semanticScholarFetcher(providers, async (apiKey) => {
+        return fetchSemanticScholarDoiMetadata({ apiKey, doi, signal: timeout });
+      });
 
       try {
         return await getCachedSemanticScholarResponse(cacheKey, async () => {
-          if (!config.openalexApiKey) {
+          if (!openAlexAvailable(providers)) {
             return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
           }
 
           const openAlexTimeout = AbortSignal.timeout(config.openalexTimeoutMs);
           let provider;
           const value = await withProviderFallback({
-            primary: () => fetchOpenAlexDoiMetadata({ apiKey: config.openalexApiKey, doi, signal: openAlexTimeout }),
+            primary: openAlexPrimary(providers, (apiKey) => fetchOpenAlexDoiMetadata({ apiKey, doi, signal: openAlexTimeout })),
             fallback: fetchFromSemanticScholar,
             isFallbackEligible: isOpenAlexFallbackEligible,
             onProviderUsed: (usedProvider) => {

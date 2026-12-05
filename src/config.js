@@ -143,6 +143,8 @@ export function getConfig() {
     googleDriveRedirectUri: process.env.GOOGLE_DRIVE_REDIRECT_URI || null,
     googleDriveStateSecret: process.env.GOOGLE_DRIVE_STATE_SECRET || null,
     googleDriveTokenSecret: process.env.GOOGLE_DRIVE_TOKEN_SECRET || null,
+    // Encrypts users' own Semantic Scholar / OpenAlex keys (#31). Without it the feature is off.
+    providerKeySecret: process.env.PROVIDER_KEY_SECRET || null,
     googleDriveFolderName: process.env.GOOGLE_DRIVE_FOLDER_NAME || "refhub",
     googleDriveMaxUploadBytes: (() => {
       const n = Number(process.env.GOOGLE_DRIVE_MAX_UPLOAD_BYTES || 25 * 1024 * 1024);

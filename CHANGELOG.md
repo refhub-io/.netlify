@@ -10,6 +10,13 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 
 ### Added
 - `POST /api/v1/inbox` with `source_type: "bibtex"`: an entry that fails to save no longer discards the others (#40). The response is `201` with the created items in `data`, as before, and a new top-level `errors` array listing each failed entry by `index` and `source_ref`, with the safe `internal_error` message an unhandled error gets; the cause is logged, not returned. `errors` is left out when every entry saved, and a request where no entry saves fails as before. Additive: `data` keeps its shape. Before, the first failure ended the request with a 500, after the earlier entries had already been created.
+## [2.9.9] - 2026-12-05
+
+### Security
+- `vitest` 2 → 5 (development only), which clears the rest of the `npm audit` findings from 2.9.8: `vitest`, `vite`, `vite-node`, `esbuild`, `tinypool` (two critical, one high). `npm audit` now reports no vulnerabilities, development included. `vite` comes in as `vitest`'s peer (8.x); the old `vite` 5 is gone from the lockfile.
+
+### Changed
+- Tests no longer read a local `.env`. `vitest.config.js` sets the placeholders CI sets (`SUPABASE_URL=http://localhost`, dummy keys, audit logging off), and `src/config.js` skips loading `.env` under vitest. A developer's `.env` holds the production database's URL and service-role key, and the suite took any key it left unset from there: the API-key routes' tests depended on it for three values, and a test that deletes a key got the real one back. A local run now behaves like CI's. Nothing changes for the deployed functions.
 
 ## [2.9.8] - 2026-12-04
 

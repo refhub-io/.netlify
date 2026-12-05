@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.16.0] - 2026-12-05
+
+### Changed
+- **Vault admin, share and inbox routes query as the API key's owner, so the database's RLS decides them** (part of #49). That's 15 routes:
+  - creating, updating, archiving and deleting a vault, and changing its visibility;
+  - creating, updating and deleting shares;
+  - listing, creating, accepting, rejecting, merging, postponing and deleting inbox items.
+  
+  Accepting an inbox item calls the web app's three-argument `accept_inbox_item()`, which takes the user from the session; service-role callers keep the `p_user_id` version. On a private vault, someone with no access gets `404 vault_not_found` rather than `403`, as for the other RLS routes.
+
 ## [2.15.0] - 2026-12-05
 
 ### Changed

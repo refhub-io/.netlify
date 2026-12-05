@@ -114,6 +114,10 @@ export function getConfig() {
   return {
     supabaseUrl: readRequired("SUPABASE_URL"),
     supabaseServiceRoleKey: readRequired("SUPABASE_SERVICE_ROLE_KEY"),
+    // For querying as the API key's owner, so the database's RLS decides access (#49). Both are
+    // needed; without them every route keeps using the service role.
+    supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || null,
+    supabaseJwtSigningKey: process.env.SUPABASE_JWT_SIGNING_KEY || null,
     apiKeyPepper: readRequired("REFHUB_API_KEY_PEPPER"),
     appBaseUrl: process.env.REFHUB_APP_BASE_URL || null,
     semanticScholarApiKey: process.env.SEMANTIC_SCHOLAR_API_KEY || null,

@@ -179,6 +179,8 @@ REFHUB_API_MAX_BULK_ITEMS      ← defaults to 50
 REFHUB_API_MAX_BODY_BYTES      ← defaults to 52428800
 REFHUB_API_ALLOWED_ORIGINS     ← comma-separated browser origins; defaults to https://refhub.io plus localhost dev ports 3000, 5173, 8080, and 8081
 REFHUB_API_AUDIT_DISABLED      ← defaults to false
+SUPABASE_PUBLISHABLE_KEY       ← with SUPABASE_JWT_SIGNING_KEY: read routes query as the key's owner, under RLS
+SUPABASE_JWT_SIGNING_KEY       ← the private ES256 JWK imported into Supabase as its current signing key (secret)
 ```
 
 google drive (only when using drive storage flow):

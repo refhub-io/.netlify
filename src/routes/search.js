@@ -83,7 +83,7 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
     query = query.eq("publication_type", params.type);
   }
 
-  const { data, error, count } = await fetchPage(query.order(sortField, { ascending }), from, to);
+  const { data, error, count } = await fetchPage(query.order(sortField, { ascending }).order("id", { ascending: true }), from, to);
 
   if (error) throw error;
 
@@ -177,7 +177,8 @@ export async function handleGetVaultChanges(supabase, principal, context, vaultI
     .select(VAULT_PUBLICATION_SELECT)
     .eq("vault_id", vaultId)
     .gt("updated_at", sinceDate.toISOString())
-    .order("updated_at", { ascending: true });
+    .order("updated_at", { ascending: true })
+    .order("id", { ascending: true });
 
   if (error) throw error;
 

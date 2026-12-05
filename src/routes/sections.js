@@ -31,7 +31,8 @@ export async function handleListSections(supabase, principal, context, vaultId) 
     .from("vault_sections")
     .select(SECTION_SELECT)
     .eq("vault_id", vaultId)
-    .order("position", { ascending: true });
+    .order("position", { ascending: true })
+    .order("id", { ascending: true });
 
   if (error) throw error;
 

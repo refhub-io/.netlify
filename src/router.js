@@ -2,6 +2,7 @@
 // order. Each route declares the scope it needs, which the router checks before running the
 // route, or `scope: null` with the reason it needs none (tests/route-table.test.js enforces it).
 import { API_SCOPES, requireScope } from "./auth.js";
+import { getUserSupabase } from "./userJwt.js";
 import { errorResponse } from "./http.js";
 import { handleListGlobalAudit, handleListVaultAudit } from "./routes/audit.js";
 import { handleExportVault } from "./routes/export.js";
@@ -85,11 +86,11 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "doi-metadata") },
   { method: "POST", path: "/semantic-scholar/search", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "search") },
-  { method: "GET", path: "/vaults", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context }) => handleListVaults(supabase, principal, context) },
   { method: "POST", path: "/vaults", scope: API_SCOPES.ADMIN,
     run: ({ supabase, principal, context, event }) => handleCreateVault(supabase, principal, context, event) },
-  { method: "GET", path: "/vaults/:vaultId", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleReadVault(supabase, principal, context, params.vaultId) },
   { method: "PATCH", path: "/vaults/:vaultId", scope: API_SCOPES.ADMIN,
     run: ({ supabase, principal, context, event, params }) => handleUpdateVault(supabase, principal, context, params.vaultId, event) },
@@ -99,7 +100,7 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, params }) => handleArchiveVault(supabase, principal, context, params.vaultId) },
   { method: "PATCH", path: "/vaults/:vaultId/visibility", scope: API_SCOPES.ADMIN,
     run: ({ supabase, principal, context, event, params }) => handleUpdateVaultVisibility(supabase, principal, context, params.vaultId, event) },
-  { method: "GET", path: "/vaults/:vaultId/shares", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId/shares", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleListVaultShares(supabase, principal, context, params.vaultId) },
   { method: "POST", path: "/vaults/:vaultId/shares", scope: API_SCOPES.ADMIN,
     run: ({ supabase, principal, context, event, params }) => handleCreateVaultShare(supabase, principal, context, params.vaultId, event) },
@@ -107,7 +108,7 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event, params }) => handleUpdateVaultShare(supabase, principal, context, params.vaultId, params.shareId, event) },
   { method: "DELETE", path: "/vaults/:vaultId/shares/:shareId", scope: API_SCOPES.ADMIN,
     run: ({ supabase, principal, context, params }) => handleDeleteVaultShare(supabase, principal, context, params.vaultId, params.shareId) },
-  { method: "GET", path: "/vaults/:vaultId/tags", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId/tags", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleListTags(supabase, principal, context, params.vaultId) },
   { method: "POST", path: "/vaults/:vaultId/tags", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, event, params }) => handleCreateTag(supabase, principal, context, params.vaultId, event) },
@@ -119,7 +120,7 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event, params }) => handleUpdateTag(supabase, principal, context, params.vaultId, params.tagId, event) },
   { method: "DELETE", path: "/vaults/:vaultId/tags/:tagId", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, params }) => handleDeleteTag(supabase, principal, context, params.vaultId, params.tagId) },
-  { method: "GET", path: "/vaults/:vaultId/sections", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId/sections", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleListSections(supabase, principal, context, params.vaultId) },
   { method: "POST", path: "/vaults/:vaultId/sections", scope: API_SCOPES.ADMIN,
     run: ({ supabase, principal, context, event, params }) => handleCreateSection(supabase, principal, context, params.vaultId, event) },
@@ -127,7 +128,7 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event, params }) => handleUpdateSection(supabase, principal, context, params.vaultId, params.sectionId, event) },
   { method: "DELETE", path: "/vaults/:vaultId/sections/:sectionId", scope: API_SCOPES.ADMIN,
     run: ({ supabase, principal, context, params }) => handleDeleteSection(supabase, principal, context, params.vaultId, params.sectionId) },
-  { method: "GET", path: "/vaults/:vaultId/relations", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId/relations", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleListRelations(supabase, principal, context, params.vaultId, event) },
   { method: "POST", path: "/vaults/:vaultId/relations", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, event, params }) => handleCreateRelation(supabase, principal, context, params.vaultId, event) },
@@ -135,19 +136,19 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event, params }) => handleUpdateRelation(supabase, principal, context, params.vaultId, params.relationId, event) },
   { method: "DELETE", path: "/vaults/:vaultId/relations/:relationId", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, params }) => handleDeleteRelation(supabase, principal, context, params.vaultId, params.relationId) },
-  { method: "GET", path: "/vaults/:vaultId/items", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId/items", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleSearchItems(supabase, principal, context, params.vaultId, event) },
-  { method: "GET", path: "/vaults/:vaultId/search", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId/search", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleSearchItems(supabase, principal, context, params.vaultId, event) },
-  { method: "GET", path: "/vaults/:vaultId/stats", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId/stats", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleGetVaultStats(supabase, principal, context, params.vaultId) },
-  { method: "GET", path: "/vaults/:vaultId/changes", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId/changes", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleGetVaultChanges(supabase, principal, context, params.vaultId, event) },
   { method: "POST", path: "/vaults/:vaultId/items/upsert", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, event, params }) => handleBulkUpsertItems(supabase, principal, context, params.vaultId, event) },
   { method: "POST", path: "/vaults/:vaultId/items/import-preview", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event, params }) => handleImportPreview(supabase, principal, context, params.vaultId, event) },
-  { method: "GET", path: "/vaults/:vaultId/items/:itemId", scope: API_SCOPES.READ,
+  { method: "GET", path: "/vaults/:vaultId/items/:itemId", scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleGetItem(supabase, principal, context, params.vaultId, params.itemId) },
   { method: "DELETE", path: "/vaults/:vaultId/items/:itemId", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, params }) => handleDeleteItem(supabase, principal, context, params.vaultId, params.itemId) },
@@ -173,7 +174,7 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, params }) => handleGetItemPdfContent(supabase, principal, context, params.vaultId, params.itemId) },
   { method: "PATCH", path: "/vaults/:vaultId/items/:itemId", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, event, params }) => handleUpdateItem(supabase, principal, context, params.vaultId, params.itemId, event) },
-  { method: "GET", path: "/vaults/:vaultId/export", scope: API_SCOPES.EXPORT,
+  { method: "GET", path: "/vaults/:vaultId/export", scope: API_SCOPES.EXPORT, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleExportVault(supabase, principal, context, params.vaultId, event) },
   { method: "GET", path: "/extension/google-drive-status", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context }) => handleExtensionGoogleDriveStatus(supabase, principal, context) },
@@ -208,11 +209,18 @@ export function matchRoute(routes, method, segments) {
 }
 
 /** Runs the matched route after checking its scope, or answers 404 when nothing matched. */
+/**
+ * Runs a matched route. A route marked `rls: true` queries as the principal's user, so the
+ * database's RLS policies decide what it may read (#49); its handler gets that client as
+ * `supabase`. Every other route, and every route when the server isn't set up for it, gets the
+ * service role.
+ */
 export async function runRoute(match, { supabase, principal, context, event }) {
   if (!match) return errorResponse(404, "route_not_found", "Route not found", context.requestId);
   const { route, params } = match;
   if (route.scope && !requireScope(principal, route.scope)) {
     return errorResponse(403, "missing_scope", `Scope ${route.scope} is required`, context.requestId);
   }
-  return route.run({ supabase, principal, context, event, params });
+  const client = route.rls ? (getUserSupabase(principal) ?? supabase) : supabase;
+  return route.run({ supabase: client, principal, context, event, params });
 }

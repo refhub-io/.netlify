@@ -217,7 +217,7 @@ export async function handleListVaultShares(supabase, principal, context, vaultI
   if (access.permission !== "owner") {
     query = query.or(`shared_with_user_id.eq.${principal.userId},shared_by.eq.${principal.userId}`);
   }
-  const { data, error } = await query.order("created_at", { ascending: true });
+  const { data, error } = await query.order("created_at", { ascending: true }).order("id", { ascending: true });
 
   if (error) throw error;
 
@@ -334,7 +334,8 @@ export async function loadVaultContents(supabase, vaultId, userId) {
     .from("vault_publications")
     .select(VAULT_PUBLICATION_SELECT)
     .eq("vault_id", vaultId)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
 
   if (publicationsError) {
     throw publicationsError;
@@ -347,7 +348,8 @@ export async function loadVaultContents(supabase, vaultId, userId) {
     .from("tags")
     .select("*")
     .eq("vault_id", vaultId)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
 
   if (tagsError) {
     throw tagsError;
@@ -360,7 +362,8 @@ export async function loadVaultContents(supabase, vaultId, userId) {
     const publicationTagResult = await supabase
       .from("publication_tags")
       .select("*")
-      .in("vault_publication_id", publicationIds);
+      .in("vault_publication_id", publicationIds)
+      .order("id", { ascending: true });
 
     if (publicationTagResult.error) {
       throw publicationTagResult.error;
@@ -375,7 +378,9 @@ export async function loadVaultContents(supabase, vaultId, userId) {
         publicationIds
           .map((id) => `publication_id.eq.${id},related_publication_id.eq.${id}`)
           .join(","),
-      );
+      )
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
 
     if (relationsResult.error) {
       throw relationsResult.error;
@@ -397,7 +402,8 @@ export async function handleListVaults(supabase, principal, context) {
     .from("vaults")
     .select(VAULT_SELECT)
     .eq("user_id", principal.userId)
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .order("id", { ascending: true });
 
   if (ownedResult.error) {
     throw ownedResult.error;
@@ -419,7 +425,9 @@ export async function handleListVaults(supabase, principal, context) {
     const vaultResult = await supabase
       .from("vaults")
       .select(VAULT_SELECT)
-      .in("id", sharedVaultIds);
+      .in("id", sharedVaultIds)
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: true });
 
     if (vaultResult.error) {
       throw vaultResult.error;

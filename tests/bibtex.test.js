@@ -110,3 +110,44 @@ describe("parseBibtex", () => {
     expect(result.map((p) => p.title)).toEqual(["A", "B", "C"]);
   });
 });
+
+describe("parseBibtex: value forms and BibLaTeX names", () => {
+  it("reads year = 2026, {2026} and \"2026\" alike, with or without spaces", () => {
+    const entries = parseBibtex('@misc{a, title={A}, year = 2026}\n@misc{b, title={B}, year={2026}}\n@misc{c, title={C}, year="2026"}\n@misc{d,title={D},year=2026}');
+    expect(entries.map((e) => e.year)).toEqual([2026, 2026, 2026, 2026]);
+  });
+
+  it("keeps bare numbers in other fields too", () => {
+    const [e] = parseBibtex("@article{k, title = {T}, volume = 12, number = 3, pages = {1--10}}");
+    expect(e).toMatchObject({ volume: "12", issue: "3", number: "3", pages: "1--10" });
+  });
+
+  it("reads quoted values with braces inside, nested braces, and # concatenation", () => {
+    const [e] = parseBibtex('@article{k, title = "The {LaTeX} {C}ompanion", abstract = {We {study {nested}} things, here.}, note = "2nd " # "ed.", year = "2004"}');
+    expect(e.title).toBe("The LaTeX Companion");
+    expect(e.abstract).toBe("We study nested things, here.");
+    expect(e.year).toBe(2004);
+  });
+
+  it("takes the year from BibLaTeX's date and the journal from journaltitle", () => {
+    const [e] = parseBibtex("@article{k, title = {T}, date = {2022-05-01}, journaltitle = {Nature}}");
+    expect(e).toMatchObject({ year: 2022, journal: "Nature" });
+  });
+
+  it("links an arXiv eprint when there's no url, and never overrides one", () => {
+    const [a, b] = parseBibtex("@article{a, title={A}, eprint={2201.00001}, eprinttype={arxiv}}\n@article{b, title={B}, eprint={2201.00002}, archivePrefix={arXiv}, url={https://x.example}}");
+    expect(a.url).toBe("https://arxiv.org/abs/2201.00001");
+    expect(b.url).toBe("https://x.example");
+  });
+
+  it("lists the fields it has no place for, month macros included", () => {
+    const [e] = parseBibtex("@inproceedings{k, title = {T}, year = {2020}, address = {New York}, numpages = {12}, month = apr, note = {x}}");
+    expect(e.skipped_fields.sort()).toEqual(["address", "month", "note", "numpages"]);
+    expect(e.year).toBe(2020);
+  });
+
+  it("doesn't mistake an '=' inside a value for a new field", () => {
+    const [e] = parseBibtex("@article{k, title = {a = b, c = {d}}, year = 1999}");
+    expect(e).toMatchObject({ title: "a = b, c = d", year: 1999 });
+  });
+});

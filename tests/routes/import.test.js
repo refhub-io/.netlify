@@ -69,6 +69,22 @@ describe("handleImportBibtex", () => {
 
 // ─── insertVaultPublication (via handleImportUrl) ────────────────────────────
 
+describe("handleImportBibtex: what reaches the database", () => {
+  it("saves bare-number years and volumes, and lists fields refhub can't store", async () => {
+    const vault = makeMockVault();
+    const { supabase: base } = makeCapturingSupabaseMulti({ vaults: [{ data: vault, error: null }] }, []);
+    const { supabase, rpcCalls } = withRecordedRpc(base, { create_vault_publication_as: { data: { publication: { id: "vp1", title: "T" }, publication_tags: [] }, error: null } });
+    const event = makeEvent({ body: JSON.stringify({ content: "@article{k1, title = {T}, year = 2026, volume = 12, address = {Vienna}, month = may}" }) });
+
+    const res = await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
+
+    expect(res.statusCode).toBe(201);
+    expect(rpcCalls[0].args.p_data).toMatchObject({ title: "T", year: 2026, volume: "12" });
+    expect(rpcCalls[0].args.p_data).not.toHaveProperty("skipped_fields");
+    expect(parseBody(res).data.skipped_fields).toEqual([{ bibtex_key: "k1", title: "T", fields: ["address", "month"] }]);
+  });
+});
+
 describe("insertVaultPublication", () => {
   it("creates the paper in one database call, as the key's user", async () => {
     const vault = makeMockVault();

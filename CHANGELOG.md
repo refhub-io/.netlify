@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.0] - 2026-12-05
+
+### Fixed
+- **BibTeX import kept only braced or quoted values.** `year = 2026`, `volume = 12`, `number = 3`, and macros such as `month = apr`, were dropped. Imports from the CLI (`refhub import bibtex`), the API and inbox capture all lost them. `src/bibtex.js` now reads values braced, quoted or bare, joined with `#`, with nested braces and braces inside quotes. Month abbreviations become month names.
+- **BibLaTeX field names:** `date` gives the year when there's no `year`, `journaltitle` the journal when there's no `journal`, and an arXiv `eprint` (`eprinttype` or `archivePrefix`) the URL when there's no `url`.
+
+### Added
+- **The import response lists the fields refhub has no place for** (`address`, `month`, `note`, `numpages`, ...), per entry, instead of dropping them silently: `data.skipped_fields` on `POST /vaults/:id/import/bibtex` (`bibtex_key`, `title`, `fields`), and a top-level `skipped_fields` on BibTeX inbox capture (`index`, `source_ref`, `fields`). Inbox items no longer store the list in `parsed_fields`.
 ## [2.16.2] - 2026-12-05
 
 ### Fixed

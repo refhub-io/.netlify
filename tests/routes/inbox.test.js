@@ -117,6 +117,23 @@ describe("handleCreateInboxItem", () => {
     expect(parseBody(res)).not.toHaveProperty("errors");
   });
 
+  it("bibtex: lists fields refhub can't store, and never saves that list in the item", async () => {
+    const bibtex = "@inproceedings{k1,\n  title = {Paper One},\n  year = 2020,\n  address = {New York},\n  month = apr\n}";
+    const item1 = { id: "i1", status: "pending", source_type: "bibtex", source_ref: "k1" };
+    const { supabase, captured } = makeCapturingSupabaseMulti({ inbox_items: [{ data: item1, error: null }] }, ["inbox_items"]);
+
+    const res = await handleCreateInboxItem(supabase, makeApiKeyPrincipal(), CTX, makeEvent({
+      method: "POST",
+      body: JSON.stringify({ source_type: "bibtex", source_ref: bibtex }),
+    }));
+
+    expect(res.statusCode).toBe(201);
+    expect(parseBody(res).skipped_fields).toEqual([{ index: 0, source_ref: "k1", fields: ["address", "month"] }]);
+    const stored = captured.inbox_items.inserts[0].parsed_fields;
+    expect(stored).toMatchObject({ title: "Paper One", year: 2020 });
+    expect(stored).not.toHaveProperty("skipped_fields");
+  });
+
   it("bibtex: one entry failing to save doesn't discard the others; it's listed in errors (#40)", async () => {
     const bibtex = "@article{k1,\n  title = {Paper One}\n}\n@article{k2,\n  title = {Paper Two}\n}\n@article{k3,\n  title = {Paper Three}\n}";
     const item1 = { id: "i1", status: "pending", source_type: "bibtex", source_ref: "k1" };

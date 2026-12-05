@@ -1,19 +1,71 @@
 /**
  * BibTeX parser for the RefHub backend.
  *
- * Ported from refhub.io/src/lib/bibtex.ts (brace-balanced field extractor).
- * Exports a single function: parseBibtex(content) -> publication objects[].
+ * Kept in step with refhub.io/src/lib/bibtex.ts. Exports a single function:
+ * parseBibtex(content) -> publication objects[]. Field values may be braced, quoted or bare
+ * (year = 2026, {2026}, "2026"), joined with #; month macros (apr) become month names.
  */
 
-function parseField(content) {
-  let value = content.trim();
-  if (
-    (value.startsWith("{") && value.endsWith("}")) ||
-    (value.startsWith('"') && value.endsWith('"'))
-  ) {
-    value = value.slice(1, -1);
+const MONTHS = {
+  jan: "January", feb: "February", mar: "March", apr: "April", may: "May", jun: "June",
+  jul: "July", aug: "August", sep: "September", oct: "October", nov: "November", dec: "December",
+};
+
+/** Strips grouping braces ({LaTeX} -> LaTeX), however deeply nested, and trims. */
+function stripBraces(value) {
+  let out = value;
+  for (let previous = null; previous !== out;) {
+    previous = out;
+    out = out.replace(/\{([^{}]*)\}/g, "$1");
   }
-  return value.replace(/\{([^}]*)\}/g, "$1").trim();
+  return out.replace(/\s+/g, " ").trim();
+}
+
+const isSpace = (ch) => ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
+
+/**
+ * Reads one field value starting at `i`: any number of parts joined by `#`, each braced
+ * ({...}, nested braces allowed), quoted ("...", braces inside allowed) or bare (a number, or a
+ * macro such as a month abbreviation). Returns the value and the index after it.
+ */
+function readValue(text, start) {
+  const parts = [];
+  let i = start;
+  for (;;) {
+    while (i < text.length && isSpace(text[i])) i++;
+    const ch = text[i];
+    if (ch === "{") {
+      let depth = 1;
+      let j = i + 1;
+      while (j < text.length && depth > 0) {
+        if (text[j] === "{" && text[j - 1] !== "\\") depth++;
+        else if (text[j] === "}" && text[j - 1] !== "\\") depth--;
+        j++;
+      }
+      parts.push(text.slice(i + 1, j - 1));
+      i = j;
+    } else if (ch === '"') {
+      let depth = 0;
+      let j = i + 1;
+      while (j < text.length && !(text[j] === '"' && depth === 0 && text[j - 1] !== "\\")) {
+        if (text[j] === "{") depth++;
+        else if (text[j] === "}") depth--;
+        j++;
+      }
+      parts.push(text.slice(i + 1, j));
+      i = j + 1;
+    } else {
+      const bare = /^[^\s,#{}"]+/.exec(text.slice(i));
+      if (!bare) break;
+      const token = bare[0];
+      parts.push(MONTHS[token.toLowerCase()] ?? token);
+      i += token.length;
+    }
+    while (i < text.length && isSpace(text[i])) i++;
+    if (text[i] !== "#") break;
+    i++;
+  }
+  return { value: parts.join(""), end: i };
 }
 
 function parseBibtexEntry(entry) {
@@ -30,47 +82,40 @@ function parseBibtexEntry(entry) {
   const content = entry.slice(contentStart, contentEnd);
   const fields = {};
 
-  const fieldPattern = /(\w+)\s*=\s*(["{])/g;
-  let match;
-  const fieldStarts = [];
-
-  while ((match = fieldPattern.exec(content)) !== null) {
-    fieldStarts.push({
-      field: match[1].toLowerCase(),
-      pos: match.index + match[0].length - 1,
-      delimiter: match[2],
-    });
-  }
-
-  for (let i = 0; i < fieldStarts.length; i++) {
-    const { field, pos, delimiter } = fieldStarts[i];
-    const nextPos = i + 1 < fieldStarts.length ? fieldStarts[i + 1].pos : content.length;
-
-    let value = "";
-    let j = pos + 1;
-
-    if (delimiter === "{") {
-      let depth = 1;
-      while (j < nextPos && depth > 0) {
-        if (content[j] === "{") depth++;
-        else if (content[j] === "}") depth--;
-        if (depth > 0) value += content[j];
-        j++;
-      }
-    } else {
-      while (j < nextPos) {
-        if (content[j] === '"' && (j === pos + 1 || content[j - 1] !== "\\")) break;
-        value += content[j];
-        j++;
-      }
+  let i = 0;
+  while (i < content.length) {
+    while (i < content.length && (isSpace(content[i]) || content[i] === ",")) i++;
+    const name = /^[A-Za-z][\w:.+-]*/.exec(content.slice(i));
+    if (!name) break;
+    i += name[0].length;
+    while (i < content.length && isSpace(content[i])) i++;
+    if (content[i] !== "=") {
+      // Not a field: skip to the next comma.
+      const next = content.indexOf(",", i);
+      if (next === -1) break;
+      i = next;
+      continue;
     }
-
-    if (value.trim()) {
-      fields[field] = parseField(value);
-    }
+    const { value, end } = readValue(content, i + 1);
+    i = end;
+    const cleaned = stripBraces(value);
+    if (cleaned) fields[name[0].toLowerCase()] = cleaned;
   }
 
   return { type, key, fields };
+}
+
+// The BibTeX/BibLaTeX fields a paper can store; anything else is reported as skipped.
+const STORED_FIELDS = new Set([
+  "title", "author", "year", "date", "journal", "journaltitle", "volume", "number", "pages", "doi", "url",
+  "abstract", "booktitle", "chapter", "edition", "editor", "howpublished", "institution", "organization",
+  "publisher", "school", "series", "type", "eid", "isbn", "issn", "keywords", "eprint", "eprinttype", "archiveprefix",
+]);
+
+/** An arXiv eprint's abstract page, when the entry says it's one. */
+function arxivUrl(fields) {
+  const kind = (fields.eprinttype || fields.archiveprefix || "").toLowerCase();
+  return fields.eprint && kind === "arxiv" ? `https://arxiv.org/abs/${fields.eprint}` : undefined;
 }
 
 export function parseBibtex(bibtexContent) {
@@ -123,18 +168,20 @@ export function parseBibtex(bibtexContent) {
     const authors = fields.author ? fields.author.split(/\s+and\s+/i).map((a) => a.trim()) : [];
     const editor = fields.editor ? fields.editor.split(/\s+and\s+/i).map((e) => e.trim()) : [];
     const keywords = fields.keywords ? fields.keywords.split(",").map((k) => k.trim()).filter(Boolean) : [];
-    const year = fields.year ? parseInt(fields.year, 10) : undefined;
+    // year = 2026, {2026} and "2026" all read the same; BibLaTeX's date (2026-05-01) gives the year too.
+    const yearSource = fields.year ?? fields.date;
+    const year = yearSource ? parseInt(yearSource, 10) : undefined;
 
     publications.push({
       title: fields.title?.trim() || "Untitled",
       authors,
       year: year && !isNaN(year) ? year : undefined,
-      journal: fields.journal || undefined,
+      journal: fields.journal || fields.journaltitle || undefined,
       volume: fields.volume || undefined,
       issue: fields.number || undefined,
       pages: fields.pages || undefined,
       doi: fields.doi || undefined,
-      url: fields.url || undefined,
+      url: fields.url || arxivUrl(fields),
       abstract: fields.abstract || undefined,
       bibtex_key: key,
       publication_type: type,
@@ -154,6 +201,8 @@ export function parseBibtex(bibtexContent) {
       isbn: fields.isbn || undefined,
       issn: fields.issn || undefined,
       keywords: keywords.length > 0 ? keywords : undefined,
+      // Fields refhub has no place for (address, month, note, ...), reported back to the caller.
+      skipped_fields: Object.keys(fields).filter((name) => !STORED_FIELDS.has(name)),
     });
   }
 

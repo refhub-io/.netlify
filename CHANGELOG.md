@@ -9,7 +9,7 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 ## [2.12.1] - 2026-12-05
 
 ### Security
-Fixes from the security audit (#12); the report is `docs/SECURITY_AUDIT.md`.
+Fixes from the security audit (#12).
 - **Server-side fetches of client-supplied URLs** (a PDF's `source_url`, `/pdf-metadata`, Unpaywall results) go through `src/safeFetch.js`:
   - every hop, redirects included, is checked by the addresses its name resolves to, against private, loopback, link-local and reserved IPv4/IPv6 ranges (mapped and NAT64 forms included);
   - redirects are followed manually, at most 5, and the user's cookie is dropped when the origin changes;

@@ -624,7 +624,17 @@ curl -s \
 { "source_type": "manual", "source_ref": "My Paper", "parsed_fields": { "title": "My Paper" } }
 ```
 
-For `bibtex`, `source_ref` is the raw BibTeX text; a multi-entry string creates one inbox item per entry, and `data` in the response is an array in that case.
+For `bibtex`, `source_ref` is the raw BibTeX text; a multi-entry string creates one inbox item per entry, and `data` in the response is an array in that case. An entry that fails to save doesn't stop the others: the response is still `201`, `data` holds the items created, and an `errors` array lists each entry that failed, by its position in the BibTeX:
+
+```json
+{
+  "data": [{ "id": "…", "source_ref": "key1" }, { "id": "…", "source_ref": "key3" }],
+  "errors": [{ "index": 1, "source_ref": "key2", "error": { "code": "internal_error", "message": "Could not save this entry" } }],
+  "meta": { "request_id": "…" }
+}
+```
+
+`errors` is left out when every entry saved. If none saves, the request fails as a single entry does.
 
 ### Accept an inbox item into a vault
 

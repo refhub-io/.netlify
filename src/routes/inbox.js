@@ -134,13 +134,36 @@ export async function handleCreateInboxItem(supabase, principal, context, event)
     return errorResponse(400, "too_many_items", `BibTeX content contains ${entries.length} entries; maximum is ${maxBulkItems}`, context.requestId);
   }
 
+  // One entry that fails to save doesn't discard the others (#40). `data` stays the array of items
+  // created; the entries that failed are listed in `errors`, by their position in the BibTeX, with
+  // the same safe message an unhandled error gets (the cause is logged, not returned).
   const created = [];
-  for (const entry of entries) {
+  const errors = [];
+  let firstError = null;
+  for (const [index, entry] of entries.entries()) {
     const sourceRef = entry.bibtex_key || entry.title || "untitled";
-    created.push(await insertInboxItem(supabase, principal, "bibtex", sourceRef, entry));
+    try {
+      created.push(await insertInboxItem(supabase, principal, "bibtex", sourceRef, entry));
+    } catch (error) {
+      firstError ??= error;
+      console.error("Inbox BibTeX entry failed to save", {
+        requestId: context.requestId,
+        index,
+        code: error?.code,
+        message: error?.message,
+      });
+      errors.push({ index, source_ref: sourceRef, error: { code: "internal_error", message: "Could not save this entry" } });
+    }
   }
 
-  return json(201, { data: created, meta: { request_id: context.requestId } });
+  // Nothing saved: fail as a single entry always has.
+  if (created.length === 0) throw firstError;
+
+  return json(201, {
+    data: created,
+    ...(errors.length > 0 ? { errors } : {}),
+    meta: { request_id: context.requestId },
+  });
 }
 
 export async function handleAcceptInboxItem(supabase, principal, context, itemId, event) {

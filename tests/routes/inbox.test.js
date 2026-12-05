@@ -114,6 +114,49 @@ describe("handleCreateInboxItem", () => {
 
     expect(res.statusCode).toBe(201);
     expect(parseBody(res).data).toEqual([item1, item2]);
+    expect(parseBody(res)).not.toHaveProperty("errors");
+  });
+
+  it("bibtex: one entry failing to save doesn't discard the others; it's listed in errors (#40)", async () => {
+    const bibtex = "@article{k1,\n  title = {Paper One}\n}\n@article{k2,\n  title = {Paper Two}\n}\n@article{k3,\n  title = {Paper Three}\n}";
+    const item1 = { id: "i1", status: "pending", source_type: "bibtex", source_ref: "k1" };
+    const item3 = { id: "i3", status: "pending", source_type: "bibtex", source_ref: "k3" };
+    const supabase = makeMockSupabaseMulti({
+      inbox_items: [
+        { data: item1, error: null },
+        { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint \"secret_internal_name\"" } },
+        { data: item3, error: null },
+      ],
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await handleCreateInboxItem(supabase, makeApiKeyPrincipal(), CTX, makeEvent({
+      method: "POST",
+      body: JSON.stringify({ source_type: "bibtex", source_ref: bibtex }),
+    }));
+
+    expect(res.statusCode).toBe(201);
+    const body = parseBody(res);
+    expect(body.data).toEqual([item1, item3]);
+    expect(body.errors).toEqual([
+      { index: 1, source_ref: "k2", error: { code: "internal_error", message: "Could not save this entry" } },
+    ]);
+    // The database's message is logged for us, never returned to the caller.
+    expect(res.body).not.toContain("secret_internal_name");
+    expect(consoleError).toHaveBeenCalledWith("Inbox BibTeX entry failed to save", expect.objectContaining({ index: 1, code: "23505" }));
+    consoleError.mockRestore();
+  });
+
+  it("bibtex: fails as before when no entry saves", async () => {
+    const bibtex = "@article{k1,\n  title = {Paper One}\n}";
+    const supabase = makeMockSupabaseMulti({ inbox_items: [{ data: null, error: { code: "XX000", message: "boom" } }] });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(handleCreateInboxItem(supabase, makeApiKeyPrincipal(), CTX, makeEvent({
+      method: "POST",
+      body: JSON.stringify({ source_type: "bibtex", source_ref: bibtex }),
+    }))).rejects.toMatchObject({ code: "XX000" });
+    consoleError.mockRestore();
   });
 
   it("bibtex: 400 when no entries parse", async () => {

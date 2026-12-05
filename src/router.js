@@ -10,7 +10,7 @@ import { handleImportBibtex, handleImportDoi, handleImportUrl } from "./routes/i
 import { handleAcceptInboxItem, handleCreateInboxItem, handleDeleteInboxItem, handleListInboxItems, handleMergeInboxItem, handlePostponeInboxItem, handleRejectInboxItem } from "./routes/inbox.js";
 import { handleAddItems, handleBulkUpsertItems, handleDeleteItem, handleGetItem, handleImportPreview, handleUpdateItem } from "./routes/items.js";
 import { handleCreateApiKey, handleDeleteApiKey, handleListApiKeys, handleRevokeApiKey } from "./routes/keys.js";
-import { handleCompletePdfDriveUpload, handleCompletePublicationPdfDriveUpload, handleCreatePdfDriveSession, handleCreatePublicationPdfDriveSession, handlePdfMetadataRoute, handleUploadItemPdf } from "./routes/pdf.js";
+import { handleCompletePdfDriveUpload, handleCompletePublicationPdfDriveUpload, handleCreatePdfDriveSession, handleCreatePublicationPdfDriveSession, handleGetItemPdfContent, handlePdfMetadataRoute, handleUploadItemPdf } from "./routes/pdf.js";
 import { handleCreateRelation, handleDeleteRelation, handleListRelations, handleUpdateRelation } from "./routes/relations.js";
 import { handleGetVaultChanges, handleGetVaultStats, handleSearchItems } from "./routes/search.js";
 import { handleCreateSection, handleDeleteSection, handleListSections, handleUpdateSection } from "./routes/sections.js";
@@ -162,6 +162,8 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, params }) => handleCreatePdfDriveSession(supabase, principal, context, params.vaultId, params.itemId) },
   { method: "POST", path: "/vaults/:vaultId/items/:itemId/pdf/complete", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, event, params }) => handleCompletePdfDriveUpload(supabase, principal, context, event, params.vaultId, params.itemId) },
+  { method: "GET", path: "/vaults/:vaultId/items/:itemId/pdf/content", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, params }) => handleGetItemPdfContent(supabase, principal, context, params.vaultId, params.itemId) },
   { method: "PATCH", path: "/vaults/:vaultId/items/:itemId", scope: API_SCOPES.WRITE,
     run: ({ supabase, principal, context, event, params }) => handleUpdateItem(supabase, principal, context, params.vaultId, params.itemId, event) },
   { method: "GET", path: "/vaults/:vaultId/export", scope: API_SCOPES.EXPORT,

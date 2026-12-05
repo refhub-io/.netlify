@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.10.0] - 2026-12-05
+
+### Added
+- `POST /api/v1/inbox` with `source_type: "bibtex"`: an entry that fails to save no longer discards the others (#40). The response is `201` with the created items in `data`, as before, and a new top-level `errors` array listing each failed entry by `index` and `source_ref`, with the safe `internal_error` message an unhandled error gets; the cause is logged, not returned. `errors` is left out when every entry saved, and a request where no entry saves fails as before. Additive: `data` keeps its shape. Before, the first failure ended the request with a 500, after the earlier entries had already been created.
+
 ## [2.9.8] - 2026-12-04
 
 ### Security

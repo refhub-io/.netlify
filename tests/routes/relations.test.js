@@ -174,6 +174,23 @@ describe("handleUpdateRelation", () => {
     expect(res.statusCode).toBe(200);
     expect(parseBody(res).data.relation_type).toBe("extends");
   });
+
+  it("returns 403 when the database updates nothing (RLS refused it)", async () => {
+    const vault = makeMockVault();
+    const relation = { id: "r1", publication_id: "p1", related_publication_id: "p2", relation_type: "cites" };
+    const supabase = makeMockSupabaseMulti({
+      vaults: [{ data: vault, error: null }],
+      vault_shares: [{ data: null, error: null }],
+      publication_relations: [{ data: relation, error: null }, { data: null, error: null }],
+      vault_publications: [{ data: { id: "p1" }, error: null }],
+    });
+    const event = makeEvent({ body: JSON.stringify({ relation_type: "extends" }) });
+
+    const res = await handleUpdateRelation(supabase, makeApiKeyPrincipal(), CTX, vault.id, "r1", event);
+
+    expect(res.statusCode).toBe(403);
+    expect(parseBody(res).error.code).toBe("insufficient_vault_access");
+  });
 });
 
 // ─── handleDeleteRelation ────────────────────────────────────────────────────
@@ -199,7 +216,7 @@ describe("handleDeleteRelation", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      publication_relations: [{ data: relation, error: null }, { data: null, error: null }],
+      publication_relations: [{ data: relation, error: null }, { data: [{ id: "r1" }], error: null }],
       vault_publications: [{ data: { id: "p1" }, error: null }],
     });
     const principal = makeApiKeyPrincipal();
@@ -208,5 +225,21 @@ describe("handleDeleteRelation", () => {
 
     expect(res.statusCode).toBe(200);
     expect(parseBody(res).data.id).toBe("r1");
+  });
+
+  it("returns 403 when the database deletes nothing (RLS refused it)", async () => {
+    const vault = makeMockVault();
+    const relation = { id: "r1", publication_id: "p1" };
+    const supabase = makeMockSupabaseMulti({
+      vaults: [{ data: vault, error: null }],
+      vault_shares: [{ data: null, error: null }],
+      publication_relations: [{ data: relation, error: null }, { data: [], error: null }],
+      vault_publications: [{ data: { id: "p1" }, error: null }],
+    });
+
+    const res = await handleDeleteRelation(supabase, makeApiKeyPrincipal(), CTX, vault.id, "r1");
+
+    expect(res.statusCode).toBe(403);
+    expect(parseBody(res).error.code).toBe("insufficient_vault_access");
   });
 });

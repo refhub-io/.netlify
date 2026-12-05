@@ -191,9 +191,11 @@ export async function handleUpdateRelation(supabase, principal, context, vaultId
     .update({ relation_type: body.relation_type })
     .eq("id", relationId)
     .select(RELATION_SELECT)
-    .single();
+    .maybeSingle();
 
   if (error) throw error;
+  // The relation exists in this vault (checked above): no row back means the database refused it.
+  if (!updated) return errorResponse(403, "insufficient_vault_access", vaultAccessErrorMessage("insufficient_vault_access"), context.requestId);
 
   await touchVaultUpdatedAt(supabase, vaultId);
 
@@ -229,8 +231,10 @@ export async function handleDeleteRelation(supabase, principal, context, vaultId
   if (pubError) throw pubError;
   if (!pub) return errorResponse(404, "relation_not_found", "Relation not found in this vault", context.requestId);
 
-  const { error } = await supabase.from("publication_relations").delete().eq("id", relationId);
+  const { data: deleted, error } = await supabase.from("publication_relations").delete().eq("id", relationId).select("id");
   if (error) throw error;
+  // As for updates: the relation exists, so deleting nothing means the database refused it.
+  if (!deleted?.length) return errorResponse(403, "insufficient_vault_access", vaultAccessErrorMessage("insufficient_vault_access"), context.requestId);
 
   await touchVaultUpdatedAt(supabase, vaultId);
 

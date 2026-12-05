@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.14.0] - 2026-12-05
+
+### Changed
+- **Tag, section and relation writes query as the API key's owner, so the database's RLS decides them** (part of #49). That's 11 routes: create, update and delete for tags, sections and relations, plus tag attach and detach. They're marked `rls: true` in `src/router.js`, like the read routes in 2.13.0.
+  - **Needs refhub.io's migration `20261207000000_relations_editor_writes.sql` applied first.** It lets vault editors change and delete any of the vault's relations, as this API always has; without it, those requests are refused.
+  - On a private vault, someone with no access now gets `404 vault_not_found` rather than `403 insufficient_vault_access`, as for the read routes.
+
+### Fixed
+- **Changing or deleting a relation the database refuses now answers `403 insufficient_vault_access`.** An update used to fail with a 500 when no row came back, and a delete reported success while removing nothing.
+
 ## [2.13.0] - 2026-12-05
 
 ### Changed

@@ -15,6 +15,10 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 
 ### Fixed
 - **Changing or deleting a relation the database refuses now answers `403 insufficient_vault_access`.** An update used to fail with a 500 when no row came back, and a delete reported success while removing nothing.
+## [2.13.1] - 2026-12-05
+
+### Fixed
+- A `SUPABASE_JWT_SIGNING_KEY` value that isn't JSON now fails with "SUPABASE_JWT_SIGNING_KEY is not valid JSON". It used to surface `JSON.parse`'s own message, which quotes the start of the value, in the function logs, and without naming the variable. Part of #49.
 
 ## [2.13.0] - 2026-12-05
 

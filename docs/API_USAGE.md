@@ -568,6 +568,33 @@ curl -s \
 
 The JSON source-URL variant remains available on the same route when `Content-Type: application/json` is used. Raw PDF bodies are capped at the smallest of `REFHUB_API_MAX_BODY_BYTES`, `GOOGLE_DRIVE_MAX_UPLOAD_BYTES`, and the Netlify synchronous Function payload ceiling (6 MiB). Larger API-key clients should use the resumable Drive flow exposed at `/pdf/session` and `/pdf/complete`, which sends bytes directly from the client to Google Drive and then records the completed upload in RefHub.
 
+### Item-scoped PDF download
+
+Requires scope: `vaults:read` and viewer access to the vault. Downloads **your own** copy of the item's PDF, the file in your linked Google Drive, for this vault's copy of the paper or else the paper's own record. That's the same copy whose link item reads return as `drive_pdf_url`. Another member's PDF in a shared vault is in their Drive and isn't available to you.
+
+```bash
+curl -sL \
+  -H "Authorization: Bearer $RHK" \
+  -o paper.pdf \
+  https://refhub-api.netlify.app/api/v1/vaults/<VAULT_ID>/items/<ITEM_ID>/pdf/content
+```
+
+The route answers `302` with a link valid for one minute, and the file streams from there (`-L` follows it). The body also has the link, if your client doesn't follow redirects:
+
+```json
+{ "data": { "url": "/pdf-content/…", "expires_in": 60, "filename": "Attention Is All You Need.pdf", "size_bytes": 2215244 } }
+```
+
+No Google token is ever sent to the client: the API streams the file with your Drive link, server-side.
+
+| Status | Code | When |
+| --- | --- | --- |
+| `404` | `item_not_found` | No such item in the vault |
+| `404` | `pdf_not_found` | The item has no PDF in your Drive, or it was deleted or trashed there |
+| `409` | `google_drive_not_linked` | Your Google Drive isn't linked |
+| `413` | `pdf_too_large` | Over 20 MB, the most a download can stream; `details.drive_pdf_url` links to it in Drive |
+| `410` | `download_link_expired` | The link is older than a minute, or altered; request it again |
+
 ### Export a vault as JSON
 
 Requires scope: `vaults:export`

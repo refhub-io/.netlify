@@ -6,6 +6,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.11.0] - 2026-12-05
+
+### Added
+- `GET /api/v1/vaults/:vaultId/items/:itemId/pdf/content` (`vaults:read`, viewer access) downloads an item's Drive PDF (#26). It's the caller's own copy, the one whose link item reads return as `drive_pdf_url`: their Drive's file for this vault's copy of the paper, or else the paper's own record. The route answers `302` with a link valid for one minute, served by a new streaming function (`functions/pdf-content.mjs`, `/pdf-content/:ticket`) that sends the file with the caller's Drive link, server-side. Errors: `404 pdf_not_found`, `409 google_drive_not_linked`, `413 pdf_too_large` over 20 MB (Netlify's streamed-response limit; `details.drive_pdf_url` links to the file), and `410 download_link_expired`.
+- No Google token reaches the client. #26 proposed returning one minted from the file owner's Drive link, but the `drive.file` scope covers every file refhub made in that Drive, read and write. A token handed out for one PDF would have opened all of them, and in a shared vault they could belong to someone else.
+- The link is the user and file id, signed (HMAC-SHA256, with a key derived from `GOOGLE_DRIVE_STATE_SECRET` and kept separate from OAuth state) and checked in constant time.
+
 ## [2.10.0] - 2026-12-05
 
 ### Added

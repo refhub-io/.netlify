@@ -1,5 +1,16 @@
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
-import { createDriveResumableSession, extractPdfMetadataFromBuffer, fetchPdfSourceBuffer, recordBrowserDriveUpload, uploadPdfToGoogleDriveForUser } from "../google-drive.js";
+import {
+  MAX_STREAMED_PDF_BYTES,
+  PDF_CONTENT_TICKET_TTL_MS,
+  createDriveResumableSession,
+  createPdfContentTicket,
+  driveFileIdOf,
+  extractPdfMetadataFromBuffer,
+  fetchPdfSourceBuffer,
+  getDriveFileMetadataForUser,
+  recordBrowserDriveUpload,
+  uploadPdfToGoogleDriveForUser,
+} from "../google-drive.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
 
 // Raw application/pdf bodies are no longer accepted anywhere — client-held bytes
@@ -284,4 +295,88 @@ export async function handleCompletePdfDriveUpload(supabase, principal, context,
   });
 
   return json(200, { data: result, meta: { request_id: context.requestId } });
+}
+
+// ─── Download (#26) ──────────────────────────────────────────────────────────
+
+/**
+ * GET /vaults/:vaultId/items/:itemId/pdf/content: the item's Drive PDF, as a 302 to a signed link
+ * valid for one minute (served by functions/pdf-content.mjs, which streams the file). Clients that
+ * follow redirects (curl -L, fetch) get the bytes directly; the body also gives the link.
+ *
+ * It's the caller's own copy of the PDF, as everywhere else in the API (drive_pdf_url): the file in
+ * their linked Drive, for this vault's copy of the paper, or else the paper's own record.
+ */
+export async function handleGetItemPdfContent(supabase, principal, context, vaultId, itemId) {
+  const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
+  if (!access.ok) {
+    return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
+  }
+
+  const { data: item, error: itemError } = await supabase
+    .from("vault_publications")
+    .select("id, original_publication_id")
+    .eq("id", itemId)
+    .eq("vault_id", vaultId)
+    .maybeSingle();
+  if (itemError) throw itemError;
+  if (!item) return errorResponse(404, "item_not_found", "Vault item not found", context.requestId);
+
+  const assetQuery = () => supabase
+    .from("publication_pdf_assets")
+    .select("stored_file_id, stored_pdf_url")
+    .eq("user_id", principal.userId)
+    .eq("storage_provider", "google_drive")
+    .eq("status", "stored");
+  const { data: vaultAsset, error: vaultAssetError } = await assetQuery().eq("vault_publication_id", item.id).maybeSingle();
+  if (vaultAssetError) throw vaultAssetError;
+  let asset = vaultAsset;
+  if (!asset && item.original_publication_id) {
+    const { data: paperAsset, error: paperAssetError } = await assetQuery()
+      .eq("publication_id", item.original_publication_id)
+      .is("vault_publication_id", null)
+      .maybeSingle();
+    if (paperAssetError) throw paperAssetError;
+    asset = paperAsset;
+  }
+
+  const fileId = driveFileIdOf(asset);
+  if (!fileId) {
+    return errorResponse(404, "pdf_not_found", "This item has no PDF in your Google Drive", context.requestId);
+  }
+
+  let file;
+  try {
+    file = await getDriveFileMetadataForUser(supabase, principal.userId, fileId);
+  } catch (error) {
+    if (error?.code === "google_drive_not_linked") {
+      return errorResponse(409, "google_drive_not_linked", "Link Google Drive to download its PDFs", context.requestId);
+    }
+    if (error?.status === 404) {
+      return errorResponse(404, "pdf_not_found", "The PDF is no longer in your Google Drive", context.requestId);
+    }
+    throw error;
+  }
+  if (file?.trashed) {
+    return errorResponse(404, "pdf_not_found", "The PDF is in your Google Drive's trash", context.requestId);
+  }
+
+  const size = Number(file?.size ?? 0);
+  if (size > MAX_STREAMED_PDF_BYTES) {
+    return errorResponse(413, "pdf_too_large", `The PDF is ${size} bytes; downloads through the API are limited to ${MAX_STREAMED_PDF_BYTES}. Open it in Google Drive instead.`, context.requestId, {
+      size_bytes: size,
+      max_bytes: MAX_STREAMED_PDF_BYTES,
+      drive_pdf_url: asset.stored_pdf_url ?? null,
+    });
+  }
+
+  const url = `/pdf-content/${createPdfContentTicket({ userId: principal.userId, fileId, filename: file?.name ?? null })}`;
+  return {
+    statusCode: 302,
+    headers: { location: url, "cache-control": "no-store", "content-type": "application/json" },
+    body: JSON.stringify({
+      data: { url, expires_in: PDF_CONTENT_TICKET_TTL_MS / 1000, filename: file?.name ?? null, size_bytes: size || null },
+      meta: { request_id: context.requestId },
+    }),
+  };
 }

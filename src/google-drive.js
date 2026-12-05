@@ -1144,3 +1144,87 @@ export async function recordBrowserDriveUpload(supabase, {
     sourceUrl: sourceUrl || null,
   };
 }
+
+// ─── PDF download (#26) ──────────────────────────────────────────────────────
+//
+// A client downloads a Drive PDF through the API, never with a Google token of its own: the
+// drive.file scope covers every file refhub made in that Drive, read and write, not just one. The
+// API route checks access and hands back a short-lived, signed link for one file; the streaming
+// function (functions/pdf-content.mjs) checks the link and streams the bytes with the file owner's
+// token, which stays on the server.
+
+export const PDF_CONTENT_TICKET_TTL_MS = 60 * 1000;
+/** Netlify's limit on a streamed function response. */
+export const MAX_STREAMED_PDF_BYTES = 20 * 1024 * 1024;
+const DRIVE_FILE_ID = /^[A-Za-z0-9_-]{10,200}$/;
+
+function signPdfContentTicket(payload) {
+  const config = requireGoogleDriveConfig();
+  // Its own key, derived from the state secret, so a ticket can't pass as OAuth state or back.
+  return crypto
+    .createHmac("sha256", getKey(`pdf-content-ticket:${config.googleDriveStateSecret}`))
+    .update(payload)
+    .digest();
+}
+
+/** A signed link payload for one Drive file of one user, valid for PDF_CONTENT_TICKET_TTL_MS. */
+export function createPdfContentTicket({ userId, fileId, filename = null }, now = Date.now()) {
+  const payload = base64UrlEncode(JSON.stringify({ u: userId, f: fileId, n: filename, e: now + PDF_CONTENT_TICKET_TTL_MS }));
+  return `${payload}.${base64UrlEncode(signPdfContentTicket(payload))}`;
+}
+
+/** The ticket's file and user, or null if it's malformed, forged or expired. */
+export function verifyPdfContentTicket(ticket, now = Date.now()) {
+  if (typeof ticket !== "string" || ticket.length > 2000) return null;
+  const parts = ticket.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [payload, signature] = parts;
+  const expected = signPdfContentTicket(payload);
+  const given = base64UrlDecode(signature);
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
+  let data;
+  try {
+    data = JSON.parse(base64UrlDecode(payload).toString("utf8"));
+  } catch {
+    return null;
+  }
+  if (typeof data?.u !== "string" || typeof data?.f !== "string" || !DRIVE_FILE_ID.test(data.f)) return null;
+  if (typeof data.e !== "number" || data.e < now) return null;
+  return { userId: data.u, fileId: data.f, filename: typeof data.n === "string" ? data.n : null };
+}
+
+/** The Drive file id in a stored asset: its stored_file_id, or the id in its Drive URL. */
+export function driveFileIdOf(asset) {
+  const candidate = asset?.stored_file_id
+    || /\/file\/d\/([A-Za-z0-9_-]+)/.exec(asset?.stored_pdf_url ?? "")?.[1]
+    || /[?&]id=([A-Za-z0-9_-]+)/.exec(asset?.stored_pdf_url ?? "")?.[1]
+    || null;
+  return candidate && DRIVE_FILE_ID.test(candidate) ? candidate : null;
+}
+
+async function getDriveAccessTokenForUser(supabase, userId) {
+  requireGoogleDriveConfig();
+  const link = await getStoredLink(supabase, userId);
+  if (!link?.encrypted_refresh_token) {
+    const error = new Error("Google Drive isn't linked for this account.");
+    error.code = "google_drive_not_linked";
+    error.status = 409;
+    throw error;
+  }
+  const { accessToken } = await getFreshDriveAccess(link, supabase);
+  return accessToken;
+}
+
+/** The file's name, type, size and whether it's in the trash, read with the user's own token. */
+export async function getDriveFileMetadataForUser(supabase, userId, fileId) {
+  const accessToken = await getDriveAccessTokenForUser(supabase, userId);
+  return driveRequest(accessToken, `/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,trashed`);
+}
+
+/** Google's response for the file's content (alt=media), with a streaming body. */
+export async function openDriveFileForUser(supabase, userId, fileId) {
+  const accessToken = await getDriveAccessTokenForUser(supabase, userId);
+  return fetch(`${GOOGLE_DRIVE_API_URL}/files/${encodeURIComponent(fileId)}?alt=media`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}

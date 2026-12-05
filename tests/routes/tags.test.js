@@ -10,6 +10,7 @@ import {
 import {
   makeMockSupabase,
   makeMockSupabaseMulti,
+  makeCapturingSupabaseMulti,
   makeApiKeyPrincipal,
   makeContext,
   makeEvent,
@@ -60,6 +61,31 @@ describe("handleCreateTag", () => {
     const res = await handleCreateTag(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(400);
+  });
+
+  it("leaves the colour to the column default when none is given, and never writes null", async () => {
+    const vault = makeMockVault();
+    const { supabase, captured } = makeCapturingSupabaseMulti(
+      { vaults: [{ data: vault, error: null }], vault_shares: [{ data: null, error: null }], tags: [{ data: { id: "t1", name: "ML" }, error: null }] },
+      ["tags"],
+    );
+
+    await handleCreateTag(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ name: "ML" }) }));
+    await handleCreateTag(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ name: "ML", color: null }) }));
+
+    for (const row of captured.tags.inserts) expect(row).not.toHaveProperty("color");
+  });
+
+  it("clearing a colour on update resets it to the default instead of null", async () => {
+    const vault = makeMockVault();
+    const { supabase, captured } = makeCapturingSupabaseMulti(
+      { vaults: [{ data: vault, error: null }], vault_shares: [{ data: null, error: null }], tags: [{ data: { id: "t1", name: "ML" }, error: null }] },
+      ["tags"],
+    );
+
+    await handleUpdateTag(supabase, makeApiKeyPrincipal(), CTX, vault.id, "t1", makeEvent({ body: JSON.stringify({ color: null }) }));
+
+    expect(captured.tags.updates[0].color).toBe("#6366f1");
   });
 
   it("returns 201 with tag on success", async () => {

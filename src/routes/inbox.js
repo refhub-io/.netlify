@@ -140,8 +140,10 @@ export async function handleCreateInboxItem(supabase, principal, context, event)
   const created = [];
   const errors = [];
   let firstError = null;
-  for (const [index, entry] of entries.entries()) {
+  const skipped = [];
+  for (const [index, { skipped_fields: skippedFields, ...entry }] of entries.entries()) {
     const sourceRef = entry.bibtex_key || entry.title || "untitled";
+    if (skippedFields.length > 0) skipped.push({ index, source_ref: sourceRef, fields: skippedFields });
     try {
       created.push(await insertInboxItem(supabase, principal, "bibtex", sourceRef, entry));
     } catch (error) {
@@ -162,6 +164,8 @@ export async function handleCreateInboxItem(supabase, principal, context, event)
   return json(201, {
     data: created,
     ...(errors.length > 0 ? { errors } : {}),
+    // BibTeX fields refhub has no place for (address, month, note, ...), per entry.
+    ...(skipped.length > 0 ? { skipped_fields: skipped } : {}),
     meta: { request_id: context.requestId },
   });
 }

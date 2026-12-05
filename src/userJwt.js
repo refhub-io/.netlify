@@ -23,7 +23,13 @@ function signingKey() {
   const source = getConfig().supabaseJwtSigningKey;
   if (!source) return null;
   if (cachedKeySource === source) return cachedKey;
-  let jwk = JSON.parse(source);
+  let jwk;
+  try {
+    jwk = JSON.parse(source);
+  } catch {
+    // JSON.parse's own message quotes the start of the value: never let it reach the logs.
+    throw new Error("SUPABASE_JWT_SIGNING_KEY is not valid JSON");
+  }
   if (Array.isArray(jwk)) jwk = jwk[0];
   if (jwk?.kty !== "EC" || jwk?.crv !== "P-256" || !jwk?.d || !jwk?.kid) {
     throw new Error("SUPABASE_JWT_SIGNING_KEY must be a private EC P-256 JWK with a kid");

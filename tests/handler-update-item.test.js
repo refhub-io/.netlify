@@ -93,6 +93,19 @@ describe("PATCH /vaults/:vaultId/items/:itemId — bibliographic rollup", () => 
     expect(body.data.pdf_url).toBe("https://drive.example/view");
   });
 
+  it("answers 403 when the database refuses the update (42501, under RLS)", async () => {
+    const { supabase } = makeSupabaseWithRpc({ rpcError: { code: "42501", message: "you can't edit this paper" } });
+    vi.mocked(authenticateApiKey).mockResolvedValue({
+      supabase,
+      principal: makeApiKeyPrincipal({ scopes: ["vaults:write"], userId: "user-test" }),
+    });
+
+    const res = await handler(makePatchEvent({ title: "New Title" }));
+
+    expect(res.statusCode).toBe(403);
+    expect(parseBody(res).error.code).toBe("insufficient_vault_access");
+  });
+
   it("still applies fields the caller explicitly sends, via the RPC patch", async () => {
     const { supabase, rpc } = makeSupabaseWithRpc({
       refreshedItem: { ...EXISTING_ITEM, title: "New Title", version: 2 },

@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.1] - 2026-12-06
+
+### Fixed
+- **`GET /vaults` undercounted `item_count`** once a user's vaults held more than 1,000 papers between them. The route fetched one row per paper across all the vaults and counted them, but PostgREST returns at most 1,000 rows, so the counts summed to 1,000. A vault of 894 papers was listed with 282, while `GET /vaults/:id/items` reported 894. Each vault is now counted with its own `count: "exact", head: true` request, 8 at a time, so no rows are transferred.
+
 ## [2.17.0] - 2026-12-05
 
 ### Fixed

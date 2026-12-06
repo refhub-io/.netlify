@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ID_BATCH, PAGE_ROWS, fetchAllRows, fetchRelationsTouching, fetchRowsForIds } from "../src/routes/utils.js";
+import { ID_BATCH, PAGE_ROWS, countItemsPerVault, fetchAllRows, fetchRelationsTouching, fetchRowsForIds } from "../src/routes/utils.js";
 
 // A query builder over an in-memory table that behaves like PostgREST: .in() lists, .range()
 // pages, and a 1000-row cap. It records each request's id-list size.
@@ -49,5 +49,29 @@ describe("reading large vaults (900 papers, 11,000 tag links)", () => {
     const table = fakeTable(relations);
     const found = await fetchRelationsTouching(table, [1, 2, 3], "*");
     expect(found.map((r) => r.id)).toEqual(["r2", "r1"]);
+  });
+
+  it("countItemsPerVault counts each vault in full, however many papers they hold between them", async () => {
+    // 900 + 300 + 4 papers: more than one 1000-row response could carry.
+    const papers = [["big", 900], ["extra", 300], ["small", 4]].flatMap(([vault, n]) => Array.from({ length: n }, () => ({ vault_id: vault })));
+    const requests = [];
+    const supabase = {
+      from: () => ({
+        select: (_cols, options) => ({
+          eq: async (col, value) => {
+            requests.push(options);
+            return { count: papers.filter((p) => p[col] === value).length, data: null, error: null };
+          },
+        }),
+      }),
+    };
+    const counts = await countItemsPerVault(supabase, ["big", "extra", "small", "empty"]);
+    expect(Object.fromEntries(counts)).toEqual({ big: 900, extra: 300, small: 4, empty: 0 });
+    expect(requests.every((o) => o.count === "exact" && o.head === true)).toBe(true);
+  });
+
+  it("countItemsPerVault passes on a database error", async () => {
+    const supabase = { from: () => ({ select: () => ({ eq: async () => ({ count: null, error: { code: "57014" } }) }) }) };
+    await expect(countItemsPerVault(supabase, ["v"])).rejects.toMatchObject({ code: "57014" });
   });
 });

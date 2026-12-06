@@ -15,7 +15,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
-import { VAULT_PUBLICATION_SELECT, VAULT_SELECT, attachDrivePdfUrls, fetchAllRows, fetchRelationsTouching, fetchRowsForIds } from "./utils.js";
+import { VAULT_PUBLICATION_SELECT, VAULT_SELECT, attachDrivePdfUrls, countItemsPerVault, fetchAllRows, fetchRelationsTouching, fetchRowsForIds } from "./utils.js";
 
 const VALID_VISIBILITIES = ["private", "protected", "public"];
 const VALID_SHARE_ROLES = ["viewer", "editor"];
@@ -426,21 +426,7 @@ export async function handleListVaults(supabase, principal, context) {
     ? allVaults.filter((vault) => principal.restrictedVaultIds.has(vault.id))
     : allVaults;
 
-  const countsResult = allowedVaults.length
-    ? await supabase
-        .from("vault_publications")
-        .select("vault_id")
-        .in("vault_id", allowedVaults.map((vault) => vault.id))
-    : { data: [], error: null };
-
-  if (countsResult.error) {
-    throw countsResult.error;
-  }
-
-  const countByVaultId = new Map();
-  for (const row of countsResult.data || []) {
-    countByVaultId.set(row.vault_id, (countByVaultId.get(row.vault_id) || 0) + 1);
-  }
+  const countByVaultId = await countItemsPerVault(supabase, allowedVaults.map((vault) => vault.id));
 
   return json(200, {
     data: allowedVaults.map((vault) => ({

@@ -303,6 +303,28 @@ export async function fetchRowsForIds(ids, makeQuery) {
   return rows;
 }
 
+const COUNT_CONCURRENCY = 8;
+
+/**
+ * Each vault's paper count, as a Map of vault id to count: one `count: "exact", head: true`
+ * request per vault, a few at a time, so no rows are transferred. Counting fetched rows instead
+ * undercounts: PostgREST returns at most 1000 rows, so once a user's vaults held more than 1000
+ * papers between them, the vault list's item_count values summed to 1000.
+ */
+export async function countItemsPerVault(supabase, vaultIds) {
+  const counts = new Map();
+  for (let start = 0; start < vaultIds.length; start += COUNT_CONCURRENCY) {
+    const batch = vaultIds.slice(start, start + COUNT_CONCURRENCY);
+    const results = await Promise.all(batch.map((vaultId) =>
+      supabase.from("vault_publications").select("id", { count: "exact", head: true }).eq("vault_id", vaultId)));
+    results.forEach((result, index) => {
+      if (result.error) throw result.error;
+      counts.set(batch[index], result.count ?? 0);
+    });
+  }
+  return counts;
+}
+
 /**
  * The relations with any of `publicationIds` on either side, once each, ordered by created_at then
  * id. `refine(query)` adds filters (e.g. a relation type). Replaces an .or() of two conditions per

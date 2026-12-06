@@ -217,8 +217,11 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
 
   const created = [];
   const errors = [];
+  // BibTeX fields refhub has no place for (address, month, note, ...), per entry.
+  const skipped = [];
 
-  for (const item of entries) {
+  for (const { skipped_fields: skippedFields, ...item } of entries) {
+    if (skippedFields.length > 0) skipped.push({ bibtex_key: item.bibtex_key, title: item.title, fields: skippedFields });
     if (!item.title) {
       errors.push({ title: null, error: "Missing title" });
       continue;
@@ -238,7 +241,7 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
   }
 
   return json(201, {
-    data: { created, errors },
+    data: { created, errors, skipped_fields: skipped },
     meta: { request_id: context.requestId, vault_id: vaultId },
   });
 }

@@ -14,7 +14,7 @@ import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { getConfig } from "../config.js";
 import { parseBibtex } from "../bibtex.js";
-import { createVaultPublicationAs, entryErrorMessage, touchVaultUpdatedAt } from "./utils.js";
+import { createVaultPublicationAs, entryErrorMessage, touchVaultUpdatedAt, validateVaultTagIds } from "./utils.js";
 import { reconstructAbstractFromInvertedIndex } from "../openalex.js";
 
 // ---------------------------------------------------------------------------
@@ -202,6 +202,33 @@ async function insertVaultPublication(supabase, principal, vaultId, pubData) {
   return createVaultPublicationAs(supabase, vaultId, data, principal.userId);
 }
 
+/**
+ * The request's `tag_ids`, checked: absent is none; anything but an array of strings is null.
+ * @param {Record<string, any>} body
+ * @returns {string[] | null}
+ */
+function readTagIds(body) {
+  if (body.tag_ids === undefined || body.tag_ids === null) return [];
+  if (!Array.isArray(body.tag_ids) || !body.tag_ids.every((id) => typeof id === "string")) return null;
+  return [...new Set(body.tag_ids)];
+}
+
+/**
+ * Tags the imported vault copies. The tags were checked against the vault before anything was
+ * imported (validateVaultTagIds), so this only links them.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string[]} itemIds
+ * @param {string[]} tagIds
+ */
+async function tagImportedItems(supabase, itemIds, tagIds) {
+  if (itemIds.length === 0 || tagIds.length === 0) return;
+  const rows = itemIds.flatMap((itemId) => tagIds.map((tagId) => ({ vault_publication_id: itemId, publication_id: null, tag_id: tagId })));
+  const { error } = await supabase.from("publication_tags").insert(rows);
+  if (error && error.code !== "23505") throw error;
+}
+
+const INVALID_TAG_IDS_MESSAGE = "tag_ids must be an array of tag id strings";
+
 // ---------------------------------------------------------------------------
 // Route handlers
 // ---------------------------------------------------------------------------
@@ -229,6 +256,12 @@ export async function handleImportDoi(supabase, principal, context, vaultId, eve
     return errorResponse(400, "invalid_body", "Body must include a doi string", context.requestId);
   }
 
+  const requestedTagIds = readTagIds(body);
+  if (!requestedTagIds) {
+    return errorResponse(400, "invalid_body", INVALID_TAG_IDS_MESSAGE, context.requestId);
+  }
+  const tagIds = await validateVaultTagIds(supabase, vaultId, requestedTagIds);
+
   const doi = cleanDoi(body.doi);
   const metadata = await resolveDoiMetadata(doi);
 
@@ -238,6 +271,7 @@ export async function handleImportDoi(supabase, principal, context, vaultId, eve
 
   metadata.doi = doi;
   const vaultPub = await insertVaultPublication(supabase, principal, vaultId, metadata);
+  await tagImportedItems(supabase, [vaultPub.id], tagIds);
 
   await touchVaultUpdatedAt(supabase, vaultId);
 
@@ -266,12 +300,19 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
   }
 
   const body = parsed.value || {};
-  if (!body.content || typeof body.content !== "string") {
-    return errorResponse(400, "invalid_body", "Body must include a content string with BibTeX", context.requestId);
+  // `content` is the field; `bibtex` is accepted too, since refhub-cli and refhub-skill sent that.
+  const bibtex = typeof body.content === "string" && body.content ? body.content : body.bibtex;
+  if (!bibtex || typeof bibtex !== "string") {
+    return errorResponse(400, "invalid_body", "Body must include the BibTeX as a content string", context.requestId);
   }
+  const requestedTagIds = readTagIds(body);
+  if (!requestedTagIds) {
+    return errorResponse(400, "invalid_body", INVALID_TAG_IDS_MESSAGE, context.requestId);
+  }
+  const tagIds = await validateVaultTagIds(supabase, vaultId, requestedTagIds);
 
   const { maxBulkItems } = getConfig();
-  const entries = parseBibtex(body.content);
+  const entries = parseBibtex(bibtex);
 
   if (entries.length === 0) {
     return errorResponse(400, "invalid_bibtex", "No valid BibTeX entries found", context.requestId);
@@ -308,6 +349,7 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
   }
 
   if (created.length > 0) {
+    await tagImportedItems(supabase, created.map((item) => item.id), tagIds);
     await touchVaultUpdatedAt(supabase, vaultId);
   }
 
@@ -340,6 +382,11 @@ export async function handleImportUrl(supabase, principal, context, vaultId, eve
     return errorResponse(400, "invalid_body", "Body must include a url string", context.requestId);
   }
 
+  const requestedTagIds = readTagIds(body);
+  if (!requestedTagIds) {
+    return errorResponse(400, "invalid_body", INVALID_TAG_IDS_MESSAGE, context.requestId);
+  }
+
   let urlObj;
   try {
     urlObj = new URL(body.url);
@@ -356,7 +403,9 @@ export async function handleImportUrl(supabase, principal, context, vaultId, eve
     editor: [],
   };
 
+  const tagIds = await validateVaultTagIds(supabase, vaultId, requestedTagIds);
   const vaultPub = await insertVaultPublication(supabase, principal, vaultId, pubData);
+  await tagImportedItems(supabase, [vaultPub.id], tagIds);
   await touchVaultUpdatedAt(supabase, vaultId);
 
   return json(201, {

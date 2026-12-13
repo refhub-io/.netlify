@@ -220,7 +220,9 @@ export function withRecordedRpc(supabase, rpcResults = {}) {
       ...supabase,
       rpc: (fn, args) => {
         rpcCalls.push({ fn, args });
-        return Promise.resolve(rpcResults[fn] ?? DEFAULT_RATE_LIMIT_RPC_RESULT);
+        // A result may be a function of the call's arguments, for a different answer each call.
+        const result = rpcResults[fn];
+        return Promise.resolve((typeof result === "function" ? result(args) : result) ?? DEFAULT_RATE_LIMIT_RPC_RESULT);
       },
     },
     rpcCalls,

@@ -408,7 +408,7 @@ auth: supabase session jwt only unless noted.
 - `GET /api/v1/google-drive` — linked status, folder status, folder id/name.
 - `POST /api/v1/google-drive/connect` — returns a Google OAuth `authorization_url`; accepts optional `return_to`.
 - `GET /api/v1/google-drive/callback` — OAuth callback target, no bearer token; redirects back to the configured RefHub UI.
-- `POST /api/v1/google-drive/folder` — ensure/recreate the managed Drive folder.
+- `POST /api/v1/google-drive/folder` — ensure/recreate the managed Drive folder; `409 google_drive_not_linked` when the account has no Drive linked.
 - `DELETE /api/v1/google-drive` — disconnect stored Drive credentials and best-effort revoke the refresh token.
 - `GET /api/v1/extension/google-drive-status` — compact status shape for the browser extension/data route auth path.
 
@@ -543,6 +543,16 @@ scope: `vaults:write` · permission: editor. partial update. if `tag_ids` is pre
 bibliographic fields (everything in the publication field set except `notes`) are rolled up atomically to the canonical `publications` row and every sibling `vault_publications` copy of the same paper in other vaults — matching the RefHub frontend's own propagation rule. `notes` and `tag_ids` are vault-local and never propagate. The bibliographic rollup itself is all-or-nothing: on failure, none of its fields are applied anywhere and the response is `502 publication_rollup_failed` with the underlying database error in `details.postgres_message` — never a partial rollup reported as success. This atomicity guarantee covers only the rollup; `tag_ids` replacement is a separate step that runs after it and can succeed or fail independently (e.g. an invalid tag ID can leave a bibliographic change already applied while the tag update fails) — a request that touches both should check the response code rather than assume all-or-nothing across both concerns.
 
 `section_id`, `section_position`, `featured`, and `featured_note` are vault-local, curation-only fields (#196) — grouping and highlighting items for display on public vault pages. They are never part of the bibliographic rollup. Setting any of them requires **owner**-level access, not just editor — enforced by an explicit `resolveVaultAccess(..., "owner")` check in this handler (mirroring the `enforce_vault_section_owner_only` DB trigger that also guards these same four columns). An editor-only share attempting to set them gets `403 insufficient_vault_access` with the message "Only the vault owner can change section/featured state", even though the same editor could update bibliographic fields on the same request. Setting `section_id` to a section that doesn't belong to this vault returns `400 invalid_body`.
+
+### `POST /api/v1/vaults/:vaultId/import/doi` · `.../import/bibtex` · `.../import/url`
+
+Each creates papers in the vault (editor access, `vaults:write`) and returns 201.
+
+- `import/doi`: `{ "doi": "10.1038/nature14539", "tag_ids"?: [...] }`. The DOI's metadata comes from CrossRef, falling back to OpenAlex; `404 doi_not_found` when neither knows it.
+- `import/bibtex`: `{ "content": "@article{...}", "tag_ids"?: [...] }`, one or more entries. `bibtex` is accepted in place of `content` (older refhub-cli and refhub-skill versions send that); `content` wins when both are sent. Returns `{ created, errors, skipped_fields }`: an entry that fails is listed in `errors` while the rest are still created, and `skipped_fields` lists the BibTeX fields refhub has no place for.
+- `import/url`: `{ "url": "https://...", "title"?: "...", "tag_ids"?: [...] }`. Creates a `misc` paper titled with `title`, or the URL's host name.
+
+`tag_ids` tags every paper the request creates. Every tag must belong to the vault: an unknown one is `400 invalid_tag_ids`, and `tag_ids` that isn't an array of strings is `400 invalid_body`; both are checked before anything is imported.
 
 ### `GET /api/v1/vaults/:vaultId/sections` · `POST /api/v1/vaults/:vaultId/sections` · `PATCH .../sections/:sectionId` · `DELETE .../sections/:sectionId`
 

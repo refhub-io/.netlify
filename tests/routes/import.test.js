@@ -176,3 +176,100 @@ describe("handleImportUrl", () => {
     expect(res.statusCode).toBe(201);
   });
 });
+
+// ─── the request's BibTeX field and tag_ids ─────────────────────────────────
+
+const TAG_A = "11111111-1111-1111-1111-111111111111";
+const TAG_B = "22222222-2222-2222-2222-222222222222";
+
+/** A vault, its tags for validateVaultTagIds, and a recorded create RPC that hands out vp1, vp2, … */
+function importSupabase(tags = []) {
+  const vault = makeMockVault();
+  const { supabase: base, captured } = makeCapturingSupabaseMulti(
+    { vaults: [{ data: vault, error: null }], tags: [{ data: tags.map((id) => ({ id })), error: null }] },
+    ["publication_tags"],
+  );
+  let n = 0;
+  const { supabase, rpcCalls } = withRecordedRpc(base, {
+    create_vault_publication_as: () => ({ data: { publication: { id: `vp${++n}`, title: "T" }, publication_tags: [] }, error: null }),
+  });
+  return { vault, supabase, captured, rpcCalls };
+}
+
+describe("handleImportBibtex: the BibTeX field", () => {
+  it("accepts the BibTeX as `bibtex` as well as `content` (refhub-cli and refhub-skill send `bibtex`)", async () => {
+    const { vault, supabase, rpcCalls } = importSupabase();
+    const event = makeEvent({ body: JSON.stringify({ bibtex: "@article{k1, title = {From bibtex}, year = 2024}" }) });
+
+    const res = await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
+
+    expect(res.statusCode).toBe(201);
+    expect(rpcCalls[0].args.p_data).toMatchObject({ title: "From bibtex", year: 2024 });
+  });
+
+  it("prefers `content` when both are sent", async () => {
+    const { vault, supabase, rpcCalls } = importSupabase();
+    const event = makeEvent({ body: JSON.stringify({ content: "@misc{a, title = {Content}}", bibtex: "@misc{b, title = {Bibtex}}" }) });
+
+    await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
+
+    expect(rpcCalls.map((c) => c.args.p_data.title)).toEqual(["Content"]);
+  });
+});
+
+describe("import tag_ids", () => {
+  it("tags every paper a BibTeX import creates", async () => {
+    const { vault, supabase, captured } = importSupabase([TAG_A, TAG_B]);
+    const event = makeEvent({ body: JSON.stringify({ content: "@misc{a, title = {One}}\n@misc{b, title = {Two}}", tag_ids: [TAG_A, TAG_B] }) });
+
+    const res = await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
+
+    expect(res.statusCode).toBe(201);
+    expect(captured.publication_tags.inserts).toEqual([[
+      { vault_publication_id: "vp1", publication_id: null, tag_id: TAG_A },
+      { vault_publication_id: "vp1", publication_id: null, tag_id: TAG_B },
+      { vault_publication_id: "vp2", publication_id: null, tag_id: TAG_A },
+      { vault_publication_id: "vp2", publication_id: null, tag_id: TAG_B },
+    ]]);
+  });
+
+  it("tags a URL import", async () => {
+    const { vault, supabase, captured } = importSupabase([TAG_A]);
+    const event = makeEvent({ body: JSON.stringify({ url: "https://example.com/paper", tag_ids: [TAG_A, TAG_A] }) });
+
+    const res = await handleImportUrl(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
+
+    expect(res.statusCode).toBe(201);
+    expect(captured.publication_tags.inserts).toEqual([[{ vault_publication_id: "vp1", publication_id: null, tag_id: TAG_A }]]);
+  });
+
+  it("writes no tags when none are asked for", async () => {
+    const { vault, supabase, captured } = importSupabase();
+    const event = makeEvent({ body: JSON.stringify({ url: "https://example.com/paper" }) });
+
+    await handleImportUrl(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
+
+    expect(captured.publication_tags.inserts).toEqual([]);
+  });
+
+  it("rejects tag_ids that aren't an array of strings, before importing anything", async () => {
+    for (const tag_ids of ["abc", [1], { id: TAG_A }]) {
+      const { vault, supabase, rpcCalls } = importSupabase();
+      const event = makeEvent({ body: JSON.stringify({ url: "https://example.com/paper", tag_ids }) });
+
+      const res = await handleImportUrl(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
+
+      expect(res.statusCode).toBe(400);
+      expect(parseBody(res).error.code).toBe("invalid_body");
+      expect(rpcCalls).toEqual([]);
+    }
+  });
+
+  it("refuses a tag from another vault before importing anything", async () => {
+    const { vault, supabase, rpcCalls } = importSupabase([]);
+    const event = makeEvent({ body: JSON.stringify({ content: "@misc{a, title = {One}}", tag_ids: [TAG_A] }) });
+
+    await expect(handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, event)).rejects.toMatchObject({ code: "invalid_tag_ids" });
+    expect(rpcCalls).toEqual([]);
+  });
+});

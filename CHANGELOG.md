@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.11] - 2026-12-13
+
+### Fixed
+- **BibTeX import accepts the BibTeX as `bibtex`, as well as `content`.** refhub-cli's `import bibtex` and refhub-skill's docs send `{ bibtex }`, which the API answered with `400 invalid_body`, so the CLI command never worked. `content` stays the field, and wins when both are sent.
+- **The import routes apply `tag_ids`.** `import/doi`, `import/bibtex` and `import/url` accepted `tag_ids` (the CLI's `--tags`, the skill's docs) and silently ignored it. Each now tags every paper it creates, after checking the tags belong to the vault: an unknown tag is `400 invalid_tag_ids` and a `tag_ids` that isn't an array of strings `400 invalid_body`, both before anything is imported.
+- **`POST /google-drive/folder` answers `409 google_drive_not_linked`** for an account without Google Drive linked, instead of `500 internal_error`. The top-level error handler now maps `google_drive_not_linked` from any route to 409, as the PDF download route already did.
+
+### Changed
+- **The README documents the import routes' request bodies** (they were listed without them, which is how the CLI and skill drifted).
+
 ## [2.17.10] - 2026-12-13
 
 ### Changed

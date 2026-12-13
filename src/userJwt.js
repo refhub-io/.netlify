@@ -1,3 +1,4 @@
+// @ts-check
 // Querying as the API key's owner (#49): the API signs a short-lived access token for the user with
 // the project's ES256 signing key (SUPABASE_JWT_SIGNING_KEY, the private JWK imported into Supabase
 // as its current key), and queries with it and the publishable key, so the database's RLS policies
@@ -15,7 +16,9 @@ import { getConfig } from "./config.js";
 
 const TOKEN_TTL_SECONDS = 120; // a function runs for at most 60 s
 
+/** @type {{ kid: string; privateKey: crypto.KeyObject } | null} */
 let cachedKey = null;
+/** @type {string | null} */
 let cachedKeySource = null;
 
 /** The signing key from SUPABASE_JWT_SIGNING_KEY: a private EC P-256 JWK, or a one-element array of one. */
@@ -39,9 +42,13 @@ function signingKey() {
   return cachedKey;
 }
 
-const b64url = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const b64url = (/** @type {unknown} */ value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
 /** An ES256 access token for `userId`, valid for two minutes, marked as made for an API key. */
+/**
+ * @param {string} userId
+ * @param {{ apiKeyId?: string | null; now?: number }} [options]
+ */
 export function mintUserJwt(userId, { apiKeyId = null, now = Math.floor(Date.now() / 1000) } = {}) {
   const key = signingKey();
   if (!key) throw new Error("SUPABASE_JWT_SIGNING_KEY is not set");
@@ -70,11 +77,16 @@ export function userScopedQueriesAvailable() {
  * A Supabase client that queries as the principal's user, under RLS, or null when the server
  * isn't set up for it (callers then keep the service role).
  */
+/**
+ * @param {import('./types.js').Principal | null | undefined} principal
+ * @returns {import('./types.js').Supabase | null}
+ */
 export function getUserSupabase(principal) {
   if (!principal?.userId || !userScopedQueriesAvailable()) return null;
   const config = getConfig();
   const token = mintUserJwt(principal.userId, { apiKeyId: principal.keyId ?? null });
-  const client = createClient(config.supabaseUrl, config.supabasePublishableKey, {
+  // userScopedQueriesAvailable() checked the publishable key is set.
+  const client = createClient(config.supabaseUrl, /** @type {string} */ (config.supabasePublishableKey), {
     accessToken: async () => token,
     auth: { persistSession: false, autoRefreshToken: false },
   });

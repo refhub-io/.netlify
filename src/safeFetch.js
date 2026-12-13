@@ -1,3 +1,4 @@
+// @ts-check
 // Server-side fetches of URLs a client supplies (PDF sources), kept to the public internet (#12).
 // Every hop is checked: the URL and each redirect it leads to, by the addresses its hostname
 // resolves to, against private, loopback, link-local and other reserved ranges, IPv4 and IPv6. A
@@ -10,7 +11,7 @@ import dns from "node:dns/promises";
 import net from "node:net";
 
 const BLOCKED = new net.BlockList();
-for (const [address, prefix] of [
+for (const [address, prefix] of /** @type {[string, number][]} */ ([
   ["0.0.0.0", 8], // "this" network
   ["10.0.0.0", 8], // private
   ["100.64.0.0", 10], // carrier-grade NAT
@@ -24,8 +25,8 @@ for (const [address, prefix] of [
   ["198.51.100.0", 24], // documentation
   ["203.0.113.0", 24], // documentation
   ["224.0.0.0", 3], // multicast, reserved, broadcast
-]) BLOCKED.addSubnet(address, prefix, "ipv4");
-for (const [address, prefix] of [
+])) BLOCKED.addSubnet(address, prefix, "ipv4");
+for (const [address, prefix] of /** @type {[string, number][]} */ ([
   ["::", 128], // unspecified
   ["::1", 128], // loopback
   ["fc00::", 7], // unique local
@@ -33,9 +34,13 @@ for (const [address, prefix] of [
   ["ff00::", 8], // multicast
   ["2001:db8::", 32], // documentation
   ["100::", 64], // discard
-]) BLOCKED.addSubnet(address, prefix, "ipv6");
+])) BLOCKED.addSubnet(address, prefix, "ipv6");
 
 /** The IPv4 address an IPv6 one carries (IPv4-mapped ::ffff:a.b.c.d, or NAT64 64:ff9b::/96), if any. */
+/**
+ * @param {string} ipv6
+ * @returns {string | null}
+ */
 function embeddedIpv4(ipv6) {
   const lower = ipv6.toLowerCase();
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
@@ -50,6 +55,7 @@ function embeddedIpv4(ipv6) {
 }
 
 /** Whether an IP address is outside the public internet. */
+/** @param {string} address */
 export function isBlockedAddress(address) {
   const type = net.isIP(address);
   if (type === 4) return BLOCKED.check(address, "ipv4");
@@ -61,8 +67,9 @@ export function isBlockedAddress(address) {
   return true; // not an address at all
 }
 
+/** @param {string} message */
 function blocked(message) {
-  const error = new Error(message);
+  const error = /** @type {import('./types.js').CodedError} */ (new Error(message));
   error.code = "ssrf_blocked";
   return error;
 }
@@ -71,17 +78,25 @@ function blocked(message) {
  * Throws unless `url` is http(s) and every address its host resolves to is public. Returns the
  * parsed URL. `lookup` is injectable for tests.
  */
+/**
+ * @typedef {(host: string, options: { all: true; verbatim: boolean }) => Promise<{ address: string }[]>} Lookup
+ */
+/**
+ * @param {string} url
+ * @param {{ lookup?: Lookup }} [options]
+ * @returns {Promise<URL>}
+ */
 export async function assertPublicUrl(url, { lookup = dns.lookup } = {}) {
   let parsed;
   try {
     parsed = new URL(url);
   } catch {
-    const error = new Error("Invalid source URL.");
+    const error = /** @type {import('./types.js').CodedError} */ (new Error("Invalid source URL."));
     error.code = "invalid_source_url";
     throw error;
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    const error = new Error("Source URL must use http or https.");
+    const error = /** @type {import('./types.js').CodedError} */ (new Error("Source URL must use http or https."));
     error.code = "invalid_source_url";
     throw error;
   }
@@ -89,6 +104,7 @@ export async function assertPublicUrl(url, { lookup = dns.lookup } = {}) {
   if (!host || host === "localhost" || host.endsWith(".localhost")) {
     throw blocked("Source URL must not point to internal infrastructure.");
   }
+  /** @type {string[]} */
   let addresses;
   if (net.isIP(host)) {
     addresses = [host];
@@ -96,7 +112,7 @@ export async function assertPublicUrl(url, { lookup = dns.lookup } = {}) {
     try {
       addresses = (await lookup(host, { all: true, verbatim: true })).map((entry) => entry.address);
     } catch {
-      const error = new Error("Source URL's host could not be resolved.");
+      const error = /** @type {import('./types.js').CodedError} */ (new Error("Source URL's host could not be resolved."));
       error.code = "invalid_source_url";
       throw error;
     }
@@ -113,8 +129,15 @@ const MAX_REDIRECTS = 5;
  * fetch, but checking every hop with assertPublicUrl and following redirects itself (up to 5). A
  * redirect to another origin drops the Cookie header. The response carries `finalUrl`.
  */
+/**
+ * @param {string} url
+ * @param {Omit<RequestInit, 'headers'> & { headers?: Record<string, string> }} [init]
+ * @param {{ lookup?: Lookup; fetchImpl?: typeof fetch }} [options]
+ * @returns {Promise<Response & { finalUrl: string }>}
+ */
 export async function safeFetch(url, init = {}, { lookup, fetchImpl = fetch } = {}) {
   let current = url;
+  /** @type {Record<string, string>} */
   let headers = { ...(init.headers ?? {}) };
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     const checked = await assertPublicUrl(current, { lookup });
@@ -135,9 +158,15 @@ export async function safeFetch(url, init = {}, { lookup, fetchImpl = fetch } = 
 }
 
 /** The response body as a Buffer, failing as soon as it passes `maxBytes`. */
+/**
+ * @param {Response} response
+ * @param {number} maxBytes
+ * @returns {Promise<Buffer>}
+ */
 export async function readBodyCapped(response, maxBytes) {
   if (!response.body) return Buffer.alloc(0);
   const reader = response.body.getReader();
+  /** @type {Uint8Array[]} */
   const chunks = [];
   let total = 0;
   for (;;) {
@@ -154,6 +183,7 @@ export async function readBodyCapped(response, maxBytes) {
 }
 
 /** A URL for the logs: origin and path only, since query strings often carry signatures or tokens. */
+/** @param {string} url */
 export function redactUrl(url) {
   try {
     const parsed = new URL(url);

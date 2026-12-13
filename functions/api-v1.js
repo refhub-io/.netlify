@@ -1,3 +1,4 @@
+// @ts-check
 import {
   authenticateApiKey,
   authenticateManagementUser,
@@ -26,10 +27,12 @@ import {
 import { isLegacySemanticScholarRoute } from "../src/routes/semantic-scholar.js";
 import { API_KEY_ROUTES, SESSION_ROUTES, matchRoute, runRoute } from "../src/router.js";
 
+/** @param {import('../src/types.js').NetlifyEvent} event */
 function getSafeCorsHeaders(event) {
   try {
     return createCorsHeaders(event, getConfig().allowedOrigins);
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('../src/types.js').CodedError} */ (caught);
     console.error("RefHub API config error while building CORS headers", {
       code: error?.code,
       message: error?.message,
@@ -38,7 +41,12 @@ function getSafeCorsHeaders(event) {
   }
 }
 
-function toSafeErrorResponse(error, requestId) {
+/**
+ * @param {unknown} caught
+ * @param {string} requestId
+ */
+function toSafeErrorResponse(caught, requestId) {
+  const error = /** @type {import('../src/types.js').CodedError | null | undefined} */ (caught);
   if (error?.code === "google_drive_not_configured") {
     return errorResponse(
       error.status || 503,
@@ -57,14 +65,15 @@ function toSafeErrorResponse(error, requestId) {
     return errorResponse(error.status || 404, error.code, error.message, requestId, error.details);
   }
 
-  if (["semantic_scholar_rate_limited", "semantic_scholar_error", "semantic_scholar_timeout", "semantic_scholar_unreachable"]
-    .includes(error?.code)) {
+  if (error?.code && ["semantic_scholar_rate_limited", "semantic_scholar_error", "semantic_scholar_timeout", "semantic_scholar_unreachable"]
+    .includes(error.code)) {
     return errorResponse(error.status || 502, error.code, error.message, requestId, error.details);
   }
 
   return errorResponse(500, "internal_error", "Unexpected server error", requestId);
 }
 
+/** @param {string} code */
 function getAuthFailureMessage(code) {
   if (code === "missing_api_key") {
     return "API key is required";
@@ -82,6 +91,7 @@ function getAuthFailureMessage(code) {
   return "API key authentication failed";
 }
 
+/** @param {string} code */
 function getManagementAuthFailureMessage(code) {
   if (code === "missing_bearer_token") {
     return "Bearer token is required";
@@ -98,6 +108,13 @@ function getManagementAuthFailureMessage(code) {
   return "Bearer token authentication failed";
 }
 
+/**
+ * @param {import('../src/types.js').Supabase | null} supabase
+ * @param {import('../src/types.js').RequestContext} context
+ * @param {import('../src/types.js').Principal | null} principal
+ * @param {import('../src/types.js').NetlifyResponse} response
+ * @param {{ [key: string]: import('../src/types.js').Json | undefined }} [metadata] A JSON object (the column is non-null JSON).
+ */
 async function writeAuditLog(supabase, context, principal, response, metadata = {}) {
   const { auditDisabled } = getConfig();
   if (auditDisabled || !supabase || !principal || principal.authType !== "api_key") {
@@ -124,11 +141,18 @@ async function writeAuditLog(supabase, context, principal, response, metadata = 
   }
 }
 
+/**
+ * @param {import('../src/types.js').NetlifyEvent} event
+ * @returns {Promise<import('../src/types.js').NetlifyResponse>}
+ */
 export async function handler(event) {
   const context = createRequestContext(event);
   const corsHeaders = getSafeCorsHeaders(event);
+  /** @type {import('../src/types.js').Supabase | null} */
   let supabase = null;
+  /** @type {import('../src/types.js').Principal | null} */
   let principal = null;
+  /** @type {import('../src/types.js').NetlifyResponse} */
   let response;
 
   try {
@@ -218,13 +242,14 @@ export async function handler(event) {
 
       response = await runRoute(matchRoute(API_KEY_ROUTES, event.httpMethod, route), { supabase, principal, context, event });
     }
-  } catch (error) {
-    const isExpectedSemanticScholarError = [
+  } catch (caught) {
+    const error = /** @type {import('../src/types.js').CodedError | null | undefined} */ (caught);
+    const isExpectedSemanticScholarError = !!error?.code && [
       "semantic_scholar_rate_limited",
       "semantic_scholar_error",
       "semantic_scholar_timeout",
       "semantic_scholar_unreachable",
-    ].includes(error?.code);
+    ].includes(error.code);
     const logPayload = {
       requestId: context.requestId,
       path: context.path,
@@ -239,14 +264,15 @@ export async function handler(event) {
       console.error("Unhandled RefHub API error", logPayload);
     }
 
-    response = toSafeErrorResponse(error, context.requestId);
+    response = toSafeErrorResponse(caught, context.requestId);
   }
 
   try {
     await writeAuditLog(supabase, context, principal, response, {
       route: event.path || "/",
     });
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('../src/types.js').CodedError | null | undefined} */ (caught);
     console.error("Audit log write failed", {
       requestId: context.requestId,
       path: context.path,

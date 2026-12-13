@@ -1,6 +1,25 @@
+// @ts-check
 import crypto from "node:crypto";
 import { getConfig } from "./config.js";
 import { assertPublicUrl, readBodyCapped, redactUrl, safeFetch } from "./safeFetch.js";
+
+/** @typedef {import("./types.js").CodedError} CodedError */
+/** @typedef {import("./types.js").Supabase} Supabase */
+/** @typedef {import("./types.js").Row<'user_google_drive_links'>} DriveLink */
+/** @typedef {import("./types.js").Insert<'publication_pdf_assets'> & { storage_provider: string }} PdfAssetRecord */
+/**
+ * The API's config once requireGoogleDriveConfig() has checked the Google Drive settings are there.
+ * @typedef {ReturnType<typeof getConfig> & {
+ *   googleDriveClientId: string;
+ *   googleDriveClientSecret: string;
+ *   googleDriveRedirectUri: string;
+ *   googleDriveStateSecret: string;
+ *   googleDriveTokenSecret: string;
+ * }} GoogleDriveConfig
+ */
+/** Google's token endpoint response. @typedef {{ access_token: string; refresh_token?: string; scope?: string }} GoogleTokens */
+/** A Drive file or folder, with the fields asked for. @typedef {{ id: string; name: string; mimeType?: string; trashed?: boolean; size?: string; webViewLink?: string; webContentLink?: string }} DriveFile */
+/** What a Google Drive link looks like to clients. @typedef {ReturnType<typeof toDriveStatus>} DriveStatus */
 
 const GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const GOOGLE_DRIVE_FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
@@ -12,6 +31,7 @@ const GOOGLE_DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/file
 const OAUTH_STATE_MAX_AGE_MS = 15 * 60 * 1000;
 
 // SSRF protection: only allow http/https URLs pointing to public IP ranges.
+/** @returns {GoogleDriveConfig} */
 function requireGoogleDriveConfig() {
   const config = getConfig();
   const missingEnv = [];
@@ -23,7 +43,7 @@ function requireGoogleDriveConfig() {
   if (!config.googleDriveTokenSecret) missingEnv.push("GOOGLE_DRIVE_TOKEN_SECRET");
 
   if (missingEnv.length > 0) {
-    const error = new Error("Google Drive integration is not configured on the backend.");
+    const error = /** @type {CodedError} */ (new Error("Google Drive integration is not configured on the backend."));
     error.code = "google_drive_not_configured";
     error.status = 503;
     // Which variables are missing is for the logs, not for API clients (#12).
@@ -31,9 +51,10 @@ function requireGoogleDriveConfig() {
     throw error;
   }
 
-  return config;
+  return /** @type {GoogleDriveConfig} */ (config);
 }
 
+/** @param {string | Buffer} value */
 function base64UrlEncode(value) {
   return Buffer.from(value)
     .toString("base64")
@@ -42,16 +63,19 @@ function base64UrlEncode(value) {
     .replace(/=+$/g, "");
 }
 
+/** @param {string} value */
 function base64UrlDecode(value) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const padding = normalized.length % 4 === 0 ? "" : "=".repeat(4 - (normalized.length % 4));
   return Buffer.from(`${normalized}${padding}`, "base64");
 }
 
+/** @param {string} secret */
 function getKey(secret) {
   return crypto.createHash("sha256").update(secret, "utf8").digest();
 }
 
+/** @param {string} payload */
 function signStatePayload(payload) {
   const config = requireGoogleDriveConfig();
   return crypto
@@ -60,10 +84,12 @@ function signStatePayload(payload) {
     .digest();
 }
 
+/** @param {GoogleDriveConfig} config */
 function getDefaultReturnTo(config) {
   return `${config.appBaseUrl || config.allowedOrigins[0] || "https://refhub.io"}/profile-edit?tab=storage`;
 }
 
+/** @param {string | null | undefined} returnTo */
 function normalizeReturnTo(returnTo) {
   const config = requireGoogleDriveConfig();
   const fallback = getDefaultReturnTo(config);
@@ -82,6 +108,7 @@ function normalizeReturnTo(returnTo) {
   }
 }
 
+/** @param {string} secret */
 function encryptSecret(secret) {
   const config = requireGoogleDriveConfig();
   const iv = crypto.randomBytes(12);
@@ -92,10 +119,11 @@ function encryptSecret(secret) {
   return [iv, encrypted, tag].map((part) => base64UrlEncode(part)).join(".");
 }
 
+/** @param {string | null | undefined} value */
 function decryptSecret(value) {
   const [ivPart, encryptedPart, tagPart] = String(value || "").split(".");
   if (!ivPart || !encryptedPart || !tagPart) {
-    const error = new Error("Stored Google Drive token is invalid.");
+    const error = /** @type {CodedError} */ (new Error("Stored Google Drive token is invalid."));
     error.code = "invalid_google_drive_token";
     throw error;
   }
@@ -111,23 +139,33 @@ function decryptSecret(value) {
   return decrypted.toString("utf8");
 }
 
+/**
+ * Google's JSON response; each caller declares the shape it asked for.
+ * @param {string} url
+ * @param {RequestInit} init
+ * @param {string} requestLabel
+ * @returns {Promise<any>}
+ */
 async function fetchGoogleJson(url, init, requestLabel) {
   let response;
   try {
     response = await fetch(url, init);
-  } catch (cause) {
-    const error = new Error(`${requestLabel} network request failed: ${cause?.message || "fetch failed"}`);
+  } catch (caught) {
+    const cause = /** @type {Error | null} */ (caught);
+    const error = /** @type {CodedError} */ (new Error(`${requestLabel} network request failed: ${cause?.message || "fetch failed"}`));
     error.code = `${requestLabel}_network_error`;
     error.status = 502;
     error.cause = cause;
     throw error;
   }
-  const payload = await response.json().catch(() => null);
+  // OAuth endpoints answer an error as a string (`invalid_grant`), the Drive API as an object
+  // ({ code, message, ... }), so `error` is either.
+  const payload = /** @type {{ error?: any; error_description?: string } | null} */ (await response.json().catch(() => null));
 
   if (!response.ok) {
-    const error = new Error(
+    const error = /** @type {CodedError} */ (new Error(
       payload?.error_description || payload?.error?.message || `${requestLabel} failed (${response.status}).`,
-    );
+    ));
     error.code = payload?.error || `${requestLabel}_failed`;
     error.status = response.status;
     throw error;
@@ -136,6 +174,10 @@ async function fetchGoogleJson(url, init, requestLabel) {
   return payload;
 }
 
+/**
+ * @param {string} code
+ * @returns {Promise<GoogleTokens>}
+ */
 async function exchangeCodeForTokens(code) {
   const config = requireGoogleDriveConfig();
 
@@ -158,6 +200,10 @@ async function exchangeCodeForTokens(code) {
   );
 }
 
+/**
+ * @param {string} refreshToken
+ * @returns {Promise<GoogleTokens>}
+ */
 async function refreshAccessToken(refreshToken) {
   const config = requireGoogleDriveConfig();
 
@@ -179,6 +225,7 @@ async function refreshAccessToken(refreshToken) {
   );
 }
 
+/** @param {string} token */
 async function revokeGoogleToken(token) {
   if (!token) return;
 
@@ -191,13 +238,19 @@ async function revokeGoogleToken(token) {
   });
 
   if (!response.ok) {
-    const error = new Error(`Google token revoke failed (${response.status}).`);
+    const error = /** @type {CodedError} */ (new Error(`Google token revoke failed (${response.status}).`));
     error.code = "google_drive_revoke_failed";
     error.status = response.status;
     throw error;
   }
 }
 
+/**
+ * @param {string} accessToken
+ * @param {string} path
+ * @param {RequestInit} [init]
+ * @returns {Promise<any>}
+ */
 async function driveRequest(accessToken, path, init = {}) {
   const url = path.startsWith("http") ? path : `${GOOGLE_DRIVE_API_URL}${path}`;
   return fetchGoogleJson(
@@ -214,6 +267,11 @@ async function driveRequest(accessToken, path, init = {}) {
   );
 }
 
+/**
+ * @param {Supabase} supabase
+ * @param {string} userId
+ * @returns {Promise<DriveLink | null>}
+ */
 async function getStoredLink(supabase, userId) {
   const result = await supabase
     .from("user_google_drive_links")
@@ -228,6 +286,10 @@ async function getStoredLink(supabase, userId) {
   return result.data;
 }
 
+/**
+ * @param {Supabase} supabase
+ * @param {import('./types.js').Insert<'user_google_drive_links'>} row
+ */
 async function upsertStoredLink(supabase, row) {
   const result = await supabase
     .from("user_google_drive_links")
@@ -242,6 +304,7 @@ async function upsertStoredLink(supabase, row) {
   return result.data;
 }
 
+/** @param {DriveLink | null} link */
 function toDriveStatus(link) {
   if (!link) {
     return {
@@ -270,6 +333,7 @@ function toDriveStatus(link) {
   };
 }
 
+/** @param {string} folderName */
 function buildFolderSearchUrl(folderName) {
   const url = new URL(`${GOOGLE_DRIVE_API_URL}/files`);
   url.searchParams.set("q", `mimeType='${GOOGLE_DRIVE_FOLDER_MIME_TYPE}' and name='${folderName}' and trashed=false`);
@@ -279,6 +343,11 @@ function buildFolderSearchUrl(folderName) {
   return url.toString();
 }
 
+/**
+ * @param {string} accessToken
+ * @param {string} folderName
+ * @returns {Promise<DriveFile>}
+ */
 async function createFolder(accessToken, folderName) {
   return driveRequest(accessToken, "/files?fields=id,name", {
     method: "POST",
@@ -289,6 +358,10 @@ async function createFolder(accessToken, folderName) {
   });
 }
 
+/**
+ * @param {DriveLink} link
+ * @param {Supabase} supabase
+ */
 async function getFreshDriveAccess(link, supabase) {
   const refreshToken = decryptSecret(link.encrypted_refresh_token);
   const tokens = await refreshAccessToken(refreshToken);
@@ -314,15 +387,21 @@ async function getFreshDriveAccess(link, supabase) {
   };
 }
 
+/**
+ * @param {Supabase} supabase
+ * @param {string} userId
+ * @param {string} accessToken
+ */
 async function ensureGoogleDriveFolderWithAccessToken(supabase, userId, accessToken) {
   const link = await getStoredLink(supabase, userId);
   if (!link) {
-    const error = new Error("Google Drive is not linked for this account.");
+    const error = /** @type {CodedError} */ (new Error("Google Drive is not linked for this account."));
     error.code = "google_drive_not_linked";
     throw error;
   }
 
   const config = requireGoogleDriveConfig();
+  /** @type {DriveFile | null} */
   let folder = null;
 
   if (link.drive_folder_id) {
@@ -335,7 +414,8 @@ async function ensureGoogleDriveFolderWithAccessToken(supabase, userId, accessTo
       if (folder?.mimeType !== GOOGLE_DRIVE_FOLDER_MIME_TYPE || folder?.trashed) {
         folder = null;
       }
-    } catch (error) {
+    } catch (caught) {
+      const error = /** @type {import('./types.js').CodedError} */ (caught);
       if (error.status !== 404) {
         throw error;
       }
@@ -369,6 +449,7 @@ async function ensureGoogleDriveFolderWithAccessToken(supabase, userId, accessTo
   return toDriveStatus(updated);
 }
 
+/** @param {{ userId: string; returnTo?: string | null }} options */
 export function createGoogleDriveAuthorizationUrl({ userId, returnTo }) {
   const config = requireGoogleDriveConfig();
   const payload = JSON.stringify({
@@ -398,9 +479,13 @@ export function createGoogleDriveAuthorizationUrl({ userId, returnTo }) {
   };
 }
 
+/**
+ * @param {string | null | undefined} state
+ * @returns {{ userId: string; returnTo?: string; issuedAt: number; nonce: string }}
+ */
 function parseGoogleDriveState(state) {
   if (!state || !state.includes(".")) {
-    const error = new Error("Missing or invalid Google Drive OAuth state.");
+    const error = /** @type {CodedError} */ (new Error("Missing or invalid Google Drive OAuth state."));
     error.code = "invalid_google_drive_state";
     throw error;
   }
@@ -410,20 +495,20 @@ function parseGoogleDriveState(state) {
   const actual = base64UrlDecode(encodedSignature);
 
   if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
-    const error = new Error("Google Drive OAuth state verification failed.");
+    const error = /** @type {CodedError} */ (new Error("Google Drive OAuth state verification failed."));
     error.code = "invalid_google_drive_state";
     throw error;
   }
 
   const payload = JSON.parse(base64UrlDecode(encodedPayload).toString("utf8"));
   if (!payload?.userId || !payload?.issuedAt) {
-    const error = new Error("Google Drive OAuth state payload is incomplete.");
+    const error = /** @type {CodedError} */ (new Error("Google Drive OAuth state payload is incomplete."));
     error.code = "invalid_google_drive_state";
     throw error;
   }
 
   if (Date.now() - payload.issuedAt > OAUTH_STATE_MAX_AGE_MS) {
-    const error = new Error("Google Drive OAuth state has expired.");
+    const error = /** @type {CodedError} */ (new Error("Google Drive OAuth state has expired."));
     error.code = "expired_google_drive_state";
     throw error;
   }
@@ -431,14 +516,22 @@ function parseGoogleDriveState(state) {
   return payload;
 }
 
+/**
+ * @param {import('./types.js').Supabase} supabase
+ * @param {string} userId
+ */
 export async function getGoogleDriveStatus(supabase, userId) {
   return toDriveStatus(await getStoredLink(supabase, userId));
 }
 
+/**
+ * @param {import('./types.js').Supabase} supabase
+ * @param {string} userId
+ */
 export async function ensureGoogleDriveFolderForUser(supabase, userId) {
   const link = await getStoredLink(supabase, userId);
   if (!link) {
-    const error = new Error("Google Drive is not linked for this account.");
+    const error = /** @type {CodedError} */ (new Error("Google Drive is not linked for this account."));
     error.code = "google_drive_not_linked";
     throw error;
   }
@@ -447,6 +540,7 @@ export async function ensureGoogleDriveFolderForUser(supabase, userId) {
   return ensureGoogleDriveFolderWithAccessToken(supabase, userId, accessToken);
 }
 
+/** @param {string | null | undefined} origin */
 export function getAllowedBrowserOrigin(origin) {
   if (!origin || !getConfig().allowedOrigins.includes(origin)) {
     return null;
@@ -455,6 +549,10 @@ export function getAllowedBrowserOrigin(origin) {
   return origin;
 }
 
+/**
+ * @param {Supabase} supabase
+ * @param {{ state?: string | null; code?: string | null; error?: string | null }} callback
+ */
 export async function completeGoogleDriveLink(supabase, { state, code, error: oauthError }) {
   const payload = parseGoogleDriveState(state);
   const redirectUrl = new URL(normalizeReturnTo(payload.returnTo));
@@ -465,9 +563,10 @@ export async function completeGoogleDriveLink(supabase, { state, code, error: oa
     return { redirectUrl: redirectUrl.toString() };
   }
 
-  const tokenPayload = await exchangeCodeForTokens(code);
+  // The callback route answers 400 when there's neither a code nor an OAuth error.
+  const tokenPayload = await exchangeCodeForTokens(/** @type {string} */ (code));
   if (!tokenPayload.refresh_token) {
-    const error = new Error("Google did not return a refresh token; relink with consent.");
+    const error = /** @type {CodedError} */ (new Error("Google did not return a refresh token; relink with consent."));
     error.code = "missing_google_drive_refresh_token";
     throw error;
   }
@@ -488,7 +587,8 @@ export async function completeGoogleDriveLink(supabase, { state, code, error: oa
   try {
     await ensureGoogleDriveFolderWithAccessToken(supabase, payload.userId, tokenPayload.access_token);
     redirectUrl.searchParams.set("gdrive", "connected");
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('./types.js').CodedError} */ (caught);
     await upsertStoredLink(supabase, {
       user_id: payload.userId,
       google_drive_email: null,
@@ -509,6 +609,10 @@ export async function completeGoogleDriveLink(supabase, { state, code, error: oa
   return { redirectUrl: redirectUrl.toString() };
 }
 
+/**
+ * @param {import('./types.js').Supabase} supabase
+ * @param {string} userId
+ */
 export async function disconnectGoogleDriveForUser(supabase, userId) {
   const link = await getStoredLink(supabase, userId);
   if (!link) {
@@ -517,7 +621,8 @@ export async function disconnectGoogleDriveForUser(supabase, userId) {
 
   try {
     await revokeGoogleToken(decryptSecret(link.encrypted_refresh_token));
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('./types.js').CodedError} */ (caught);
     console.error("Google Drive token revoke failed", {
       userId,
       code: error.code,
@@ -533,6 +638,7 @@ export async function disconnectGoogleDriveForUser(supabase, userId) {
   return toDriveStatus(null);
 }
 
+/** @param {string} input */
 function sanitizeFileName(input) {
   return input
     .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, " ")
@@ -541,11 +647,23 @@ function sanitizeFileName(input) {
     .slice(0, 120);
 }
 
+/**
+ * @param {string | null | undefined} title
+ * @param {number | string | null | undefined} year
+ */
 function buildPdfName(title, year) {
   const base = sanitizeFileName(`${title || "refhub-paper"}${year ? ` ${year}` : ""}`);
   return `${base || "refhub-paper"}.pdf`;
 }
 
+/**
+ * @param {string} url
+ * @param {string} via
+ * @param {number} maxBytes
+ * @param {string | null | undefined} sourceUrl
+ * @param {Record<string, string>} [requestHeaders]
+ * @returns {Promise<Buffer>}
+ */
 async function fetchPdfBufferForDrive(url, via, maxBytes, sourceUrl, requestHeaders = {}) {
   console.log("[drive] fetching PDF server-side", { fetchUrl: redactUrl(url), via });
   // Use a browser-like User-Agent when forwarding session headers (cookies/referer).
@@ -597,6 +715,11 @@ async function fetchPdfBufferForDrive(url, via, maxBytes, sourceUrl, requestHead
   return pdfBuffer;
 }
 
+/**
+ * @param {string | null | undefined} cookieHeader
+ * @param {string | null | undefined} referer
+ * @returns {Record<string, string>}
+ */
 function buildSourceRequestHeaders(cookieHeader, referer) {
   return {
     ...(cookieHeader ? { cookie: cookieHeader } : {}),
@@ -604,6 +727,10 @@ function buildSourceRequestHeaders(cookieHeader, referer) {
   };
 }
 
+/**
+ * @param {string} html
+ * @param {string} baseUrl
+ */
 function resolvePdfUrlFromHtml(html, baseUrl) {
   const patterns = [
     /<iframe[^>]+src=["']([^"'#?]+\.pdf(?:\?[^"']*)?)["']/i,
@@ -629,6 +756,7 @@ function resolvePdfUrlFromHtml(html, baseUrl) {
 }
 
 
+/** @param {unknown} text */
 function extractDoiFromText(text) {
   const str = String(text || "");
   // Prefer the explicit "Digital Object Identifier" label which is the paper's own DOI
@@ -642,6 +770,7 @@ function extractDoiFromText(text) {
   return match ? match[0].replace(/[)>.,;]+$/, "").toLowerCase() : "";
 }
 
+/** @param {unknown} text */
 function guessTitleFromPdfText(text) {
   const lines = String(text || "")
     .split(/\r?\n/)
@@ -660,6 +789,7 @@ function guessTitleFromPdfText(text) {
   return candidates[0] || "";
 }
 
+/** @param {unknown} text */
 function extractAuthorsFromText(text) {
   const lines = String(text || "")
     .split(/\r?\n/)
@@ -686,6 +816,7 @@ function extractAuthorsFromText(text) {
   return [];
 }
 
+/** @param {unknown} text */
 function extractYearFromText(text) {
   const str = String(text || "");
   // Year embedded in DOI (e.g. 10.1109/TVCG.2024.3514858)
@@ -706,6 +837,7 @@ function extractYearFromText(text) {
   return null;
 }
 
+/** @param {unknown} text */
 function extractJournalFromText(text) {
   const lines = String(text || "").split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
 
@@ -723,6 +855,7 @@ function extractJournalFromText(text) {
   return "";
 }
 
+/** @param {Buffer} pdfBuffer */
 export async function extractPdfMetadataFromBuffer(pdfBuffer) {
   // Lazy dynamic import: esbuild compiles this function as CJS, so a module-level
   // import of the CJS pdf-parse package fails (import.meta.url is undefined at
@@ -749,6 +882,7 @@ export async function extractPdfMetadataFromBuffer(pdfBuffer) {
   };
 }
 
+/** @param {{ sourceUrl: string; cookieHeader?: string | null; referer?: string | null; maxBytes?: number }} options */
 export async function fetchPdfSourceBuffer({ sourceUrl, cookieHeader, referer, maxBytes }) {
   await assertPublicUrl(sourceUrl);
   return fetchPdfBufferForDrive(
@@ -760,6 +894,13 @@ export async function fetchPdfSourceBuffer({ sourceUrl, cookieHeader, referer, m
   );
 }
 
+/**
+ * @param {string} accessToken
+ * @param {string | null} folderId
+ * @param {string} filename
+ * @param {Buffer} pdfBuffer
+ * @returns {Promise<DriveFile>}
+ */
 async function uploadDriveFile(accessToken, folderId, filename, pdfBuffer) {
   const boundary = `refhub-${crypto.randomBytes(12).toString("hex")}`;
   const metadata = JSON.stringify({
@@ -787,6 +928,10 @@ async function uploadDriveFile(accessToken, folderId, filename, pdfBuffer) {
   );
 }
 
+/**
+ * @param {Supabase} supabase
+ * @param {PdfAssetRecord} record
+ */
 async function upsertPdfAssetRecord(supabase, record) {
   // Vault-level records have a full unique constraint on (vault_publication_id, storage_provider)
   // and can use the standard upsert path.
@@ -808,7 +953,8 @@ async function upsertPdfAssetRecord(supabase, record) {
   const { data: existing, error: selectError } = await supabase
     .from("publication_pdf_assets")
     .select("id")
-    .eq("publication_id", record.publication_id)
+    // Only publication-level records get here, and upsertPublicationLevelPdfAssetRecord() requires an id.
+    .eq("publication_id", /** @type {string} */ (record.publication_id))
     .eq("storage_provider", record.storage_provider)
     .is("vault_publication_id", null)
     .maybeSingle();
@@ -835,6 +981,10 @@ async function upsertPdfAssetRecord(supabase, record) {
   return data;
 }
 
+/**
+ * @param {Supabase} supabase
+ * @param {PdfAssetRecord} record
+ */
 async function upsertPublicationLevelPdfAssetRecord(supabase, record) {
   if (!record.publication_id) {
     return null;
@@ -846,6 +996,10 @@ async function upsertPublicationLevelPdfAssetRecord(supabase, record) {
   });
 }
 
+/**
+ * @param {Supabase} supabase
+ * @param {PdfAssetRecord} record
+ */
 async function upsertVaultAndPublicationPdfAssetRecords(supabase, record) {
   const vaultRecord = await upsertPdfAssetRecord(supabase, record);
   const publicationRecord = await upsertPublicationLevelPdfAssetRecord(supabase, record);
@@ -853,6 +1007,11 @@ async function upsertVaultAndPublicationPdfAssetRecords(supabase, record) {
   return { vaultRecord, publicationRecord };
 }
 
+/**
+ * @param {string | null | undefined} doi
+ * @param {string} fallbackUrl
+ * @returns {Promise<{ url: string; via: string }>}
+ */
 async function resolveOpenAccessPdfUrl(doi, fallbackUrl) {
   if (!doi) {
     return { url: fallbackUrl, via: "source" };
@@ -869,20 +1028,36 @@ async function resolveOpenAccessPdfUrl(doi, fallbackUrl) {
       return { url: fallbackUrl, via: "source" };
     }
 
-    const data = await response.json();
+    const data = /** @type {{ is_oa?: boolean; best_oa_location?: { url_for_pdf?: string; url_for_landing_page?: string } } | null} */ (await response.json());
     const oaUrl = data?.best_oa_location?.url_for_pdf || data?.best_oa_location?.url_for_landing_page;
     console.log("[drive] unpaywall result", { doi, isOa: data?.is_oa, oaUrl });
 
     if (oaUrl && oaUrl !== fallbackUrl) {
       return { url: oaUrl, via: "unpaywall" };
     }
-  } catch (err) {
+  } catch (caught) {
+    const err = /** @type {import('./types.js').CodedError} */ (caught);
     console.log("[drive] unpaywall error", { doi, message: err.message });
   }
 
   return { url: fallbackUrl, via: "source" };
 }
 
+/**
+ * @param {{
+ *   supabase: Supabase;
+ *   userId: string;
+ *   publicationId?: string | null;
+ *   vaultPublicationId?: string | null;
+ *   title?: string | null;
+ *   year?: number | string | null;
+ *   doi?: string | null;
+ *   sourceUrl: string;
+ *   cookieHeader?: string | null;
+ *   referer?: string | null;
+ *   pdfBuffer?: Buffer | null;
+ * }} options
+ */
 export async function uploadPdfToGoogleDriveForUser({
   supabase,
   userId,
@@ -926,6 +1101,7 @@ export async function uploadPdfToGoogleDriveForUser({
     const config = requireGoogleDriveConfig();
 
     let resolvedSourceUrl = sourceUrl;
+    /** @type {Buffer} */
     let pdfBuffer;
     if (suppliedBuffer) {
       // Extension fetched the PDF using the user's browser session (institutional access)
@@ -943,7 +1119,8 @@ export async function uploadPdfToGoogleDriveForUser({
       const sourceHeaders = buildSourceRequestHeaders(cookieHeader, referer);
       try {
         pdfBuffer = await fetchPdfBufferForDrive(fetchUrl, via, config.googleDriveMaxUploadBytes, sourceUrl, sourceHeaders);
-      } catch (error) {
+      } catch (caught) {
+        const error = /** @type {import('./types.js').CodedError} */ (caught);
         if (sourceUrl && sourceUrl !== fetchUrl) {
           console.log("[drive] source fetch retry after unpaywall failure", {
             sourceUrl: redactUrl(sourceUrl),
@@ -998,7 +1175,8 @@ export async function uploadPdfToGoogleDriveForUser({
       driveUrl,
       sourceUrl: resolvedSourceUrl,
     };
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('./types.js').CodedError} */ (caught);
     console.error("[drive] upload failed", { userId, sourceUrl, code: error.code, message: error.message });
 
     await upsertVaultAndPublicationPdfAssetRecords(supabase, {
@@ -1027,6 +1205,9 @@ export async function uploadPdfToGoogleDriveForUser({
  * Creates a Google Drive resumable upload session and returns the upload URL.
  * The caller will PUT the PDF bytes directly to that URL,
  * bypassing Netlify entirely — no body size limit, no IP-based CDN blocking.
+ * @param {Supabase} supabase
+ * @param {string} userId
+ * @param {{ title?: string | null; year?: number | string | null; origin?: string | null }} [file]
  */
 export async function createDriveResumableSession(supabase, userId, { title, year, origin } = {}) {
   const link = await getStoredLink(supabase, userId);
@@ -1038,13 +1219,14 @@ export async function createDriveResumableSession(supabase, userId, { title, yea
   const folder = await ensureGoogleDriveFolderForUser(supabase, userId);
   const filename = buildPdfName(title, year);
 
+  const allowedOrigin = getAllowedBrowserOrigin(origin);
   const response = await fetch(
     `${GOOGLE_DRIVE_UPLOAD_URL}?uploadType=resumable&fields=id,name,webViewLink,webContentLink`,
     {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        ...(getAllowedBrowserOrigin(origin) ? { Origin: origin } : {}),
+        ...(allowedOrigin ? { Origin: allowedOrigin } : {}),
         "Content-Type": "application/json",
         "X-Upload-Content-Type": "application/pdf",
       },
@@ -1057,7 +1239,7 @@ export async function createDriveResumableSession(supabase, userId, { title, yea
   );
 
   if (!response.ok) {
-    const err = new Error(`Drive resumable session creation failed (${response.status}).`);
+    const err = /** @type {CodedError} */ (new Error(`Drive resumable session creation failed (${response.status}).`));
     err.code = "drive_session_failed";
     throw err;
   }
@@ -1073,6 +1255,8 @@ export async function createDriveResumableSession(supabase, userId, { title, yea
 /**
  * Records a browser-completed Drive upload in the database.
  * Called after the client has PUT the bytes directly to the Drive upload URL.
+ * @param {Supabase} supabase
+ * @param {{ userId: string; publicationId?: string | null; vaultPublicationId?: string | null; fileId: string; webViewLink?: string | null; sourceUrl?: string | null }} upload
  */
 export async function recordBrowserDriveUpload(supabase, {
   userId,
@@ -1117,6 +1301,7 @@ export const PDF_CONTENT_TICKET_TTL_MS = 60 * 1000;
 export const MAX_STREAMED_PDF_BYTES = 20 * 1024 * 1024;
 const DRIVE_FILE_ID = /^[A-Za-z0-9_-]{10,200}$/;
 
+/** @param {string} payload */
 function signPdfContentTicket(payload) {
   const config = requireGoogleDriveConfig();
   // Its own key, derived from the state secret, so a ticket can't pass as OAuth state or back.
@@ -1136,7 +1321,12 @@ export function createPdfContentTicket({ userId, fileId, filename = null }, now 
   return `${payload}.${base64UrlEncode(signPdfContentTicket(payload))}`;
 }
 
-/** The ticket's file and user, or null if it's malformed, forged or expired. */
+/**
+ * The ticket's file and user, or null if it's malformed, forged or expired.
+ * @param {unknown} ticket
+ * @param {number} [now]
+ * @returns {{ userId: string; fileId: string; filename: string | null } | null}
+ */
 export function verifyPdfContentTicket(ticket, now = Date.now()) {
   if (typeof ticket !== "string" || ticket.length > 2000) return null;
   const parts = ticket.split(".");
@@ -1156,7 +1346,10 @@ export function verifyPdfContentTicket(ticket, now = Date.now()) {
   return { userId: data.u, fileId: data.f, filename: typeof data.n === "string" ? data.n : null };
 }
 
-/** The Drive file id in a stored asset: its stored_file_id, or the id in its Drive URL. */
+/**
+ * The Drive file id in a stored asset: its stored_file_id, or the id in its Drive URL.
+ * @param {{ stored_file_id?: string | null; stored_pdf_url?: string | null } | null | undefined} asset
+ */
 export function driveFileIdOf(asset) {
   const candidate = asset?.stored_file_id
     || /\/file\/d\/([A-Za-z0-9_-]+)/.exec(asset?.stored_pdf_url ?? "")?.[1]
@@ -1165,11 +1358,15 @@ export function driveFileIdOf(asset) {
   return candidate && DRIVE_FILE_ID.test(candidate) ? candidate : null;
 }
 
+/**
+ * @param {import('./types.js').Supabase} supabase
+ * @param {string} userId
+ */
 async function getDriveAccessTokenForUser(supabase, userId) {
   requireGoogleDriveConfig();
   const link = await getStoredLink(supabase, userId);
   if (!link?.encrypted_refresh_token) {
-    const error = new Error("Google Drive isn't linked for this account.");
+    const error = /** @type {CodedError} */ (new Error("Google Drive isn't linked for this account."));
     error.code = "google_drive_not_linked";
     error.status = 409;
     throw error;
@@ -1190,7 +1387,12 @@ export async function getDriveFileMetadataForUser(supabase, userId, fileId) {
   return driveRequest(accessToken, `/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,trashed`);
 }
 
-/** Google's response for the file's content (alt=media), with a streaming body. */
+/**
+ * Google's response for the file's content (alt=media), with a streaming body.
+ * @param {Supabase} supabase
+ * @param {string} userId
+ * @param {string} fileId
+ */
 export async function openDriveFileForUser(supabase, userId, fileId) {
   const accessToken = await getDriveAccessTokenForUser(supabase, userId);
   return fetch(`${GOOGLE_DRIVE_API_URL}/files/${encodeURIComponent(fileId)}?alt=media`, {

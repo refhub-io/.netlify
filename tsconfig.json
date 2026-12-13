@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*.js", "src/**/*.mjs", "src/generated/*.ts", "functions/**/*.js", "functions/**/*.mjs"]
+  "include": ["src/**/*.js", "src/**/*.mjs", "src/generated/*.ts", "src/declarations/*.d.ts", "functions/**/*.js", "functions/**/*.mjs"]
 }

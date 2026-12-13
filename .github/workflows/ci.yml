@@ -36,5 +36,27 @@ jobs:
       - name: Syntax check
         run: npm run check
 
+      # The files that opt in with `// @ts-check`, against the JSDoc types in src/types.js.
+      - name: Typecheck
+        run: npm run typecheck
+
       - name: Test
         run: npm test
+
+  # src/generated/database.ts is a copy of refhub.io's generated database types (refhub-io/refhub.io#267).
+  # Not a required check: a refhub.io migration would otherwise block every API pull request until
+  # the copy is synced. Red here means: run `npm run types:sync` and commit.
+  db-types:
+    name: Database types
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compare with refhub.io's generated types
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/refhub-io/refhub.io/main/src/integrations/supabase/types.ts -o "$RUNNER_TEMP/types.ts"
+          if ! diff --ignore-all-space --ignore-blank-lines src/generated/database.ts "$RUNNER_TEMP/types.ts"; then
+            echo "::error file=src/generated/database.ts::This copy differs from refhub.io's generated database types. Run 'npm run types:sync' and commit the result."
+            exit 1
+          fi

@@ -9,6 +9,8 @@ export default defineConfig({
       SUPABASE_SERVICE_ROLE_KEY: "dummy",
       REFHUB_API_KEY_PEPPER: "dummy",
       REFHUB_API_AUDIT_DISABLED: "true",
+      // Off, like the audit log: tests/rate-limit.test.js sets the mode it tests.
+      REFHUB_API_RATE_LIMIT_MODE: "off",
     },
   },
 });

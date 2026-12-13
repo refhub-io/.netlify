@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.15] - 2026-12-14
+
+### Added
+- **Per-key and per-user rate limits** (#70), in log-only mode to start. Each request counts against its API key (or, on session routes, its user) and cost class in a one-minute window: heavy (imports, exports, `items/upsert`, PDF transfers, `pdf-metadata`) 20, other writes 120, other reads 600. Over the limit, `REFHUB_API_RATE_LIMIT_MODE=enforce` answers `429 rate_limit_exceeded` with `Retry-After` and `retry_after_seconds`, `limit`, `window_seconds` and `cost_class` in `error.details`; `log`, the default, only logs what would have been refused, to tune the limits against real traffic first; `off` skips the check. A failing check lets the request through. The counters are refhub.io's `take_api_rate_limit` (refhub-io/refhub.io 2.19.34); until that migration is applied, every check fails open. `docs/API_USAGE.md` documents the limits; the limits are off under the test suite, like the audit log.
+
+### Fixed
+- The README called `SEMANTIC_SCHOLAR_RATE_LIMIT_MAX_REQUESTS` a per-user cap; it's one cap on the shared key, across all users.
+
 ## [2.17.12] - 2026-12-13
 
 ### Fixed

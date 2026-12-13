@@ -25,6 +25,7 @@ import {
 } from "../src/routes/pdf.js";
 import { isLegacySemanticScholarRoute } from "../src/routes/semantic-scholar.js";
 import { API_KEY_ROUTES, SESSION_ROUTES, matchRoute, runRoute } from "../src/router.js";
+import { checkRateLimit } from "../src/rateLimit.js";
 
 /** @param {import('../src/types.js').NetlifyEvent} event */
 function getSafeCorsHeaders(event) {
@@ -229,7 +230,8 @@ export async function handler(event) {
       supabase = authResult.supabase;
       principal = authResult.principal;
 
-      response = await runRoute(matchRoute(SESSION_ROUTES, event.httpMethod, route), { supabase, principal, context, event });
+      response = await checkRateLimit(principal, event.httpMethod, route, context.requestId)
+        ?? await runRoute(matchRoute(SESSION_ROUTES, event.httpMethod, route), { supabase, principal, context, event });
     } else {
       const authResult = await authenticateApiKey(event);
       if (authResult.error) {
@@ -244,7 +246,8 @@ export async function handler(event) {
       supabase = authResult.supabase;
       principal = authResult.principal;
 
-      response = await runRoute(matchRoute(API_KEY_ROUTES, event.httpMethod, route), { supabase, principal, context, event });
+      response = await checkRateLimit(principal, event.httpMethod, route, context.requestId)
+        ?? await runRoute(matchRoute(API_KEY_ROUTES, event.httpMethod, route), { supabase, principal, context, event });
     }
   } catch (caught) {
     const error = /** @type {import('../src/types.js').CodedError | null | undefined} */ (caught);

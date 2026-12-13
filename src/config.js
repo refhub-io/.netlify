@@ -119,6 +119,15 @@ function readPositiveNumber(name, defaultValue) {
   return value;
 }
 
+/** The API rate limits' mode (#70): "log" (the default), "enforce" or "off". */
+function readRateLimitMode() {
+  const raw = process.env.REFHUB_API_RATE_LIMIT_MODE || "log";
+  if (raw !== "log" && raw !== "enforce" && raw !== "off") {
+    throw new Error("REFHUB_API_RATE_LIMIT_MODE must be log, enforce or off");
+  }
+  return /** @type {"log" | "enforce" | "off"} */ (raw);
+}
+
 export function getConfig() {
   ensureLocalEnvLoaded();
 
@@ -132,6 +141,14 @@ export function getConfig() {
     apiKeyPepper: readRequired("REFHUB_API_KEY_PEPPER"),
     appBaseUrl: process.env.REFHUB_APP_BASE_URL || null,
     semanticScholarApiKey: process.env.SEMANTIC_SCHOLAR_API_KEY || null,
+    // Per API key or user, per cost class, per window (#70).
+    apiRateLimitMode: readRateLimitMode(),
+    apiRateLimitWindowMs: readPositiveInteger("REFHUB_API_RATE_LIMIT_WINDOW_MS", 60 * 1000),
+    apiRateLimits: {
+      read: readPositiveInteger("REFHUB_API_RATE_LIMIT_READ", 600),
+      write: readPositiveInteger("REFHUB_API_RATE_LIMIT_WRITE", 120),
+      heavy: readPositiveInteger("REFHUB_API_RATE_LIMIT_HEAVY", 20),
+    },
     semanticScholarRateLimitMaxRequests: readPositiveInteger(
       "SEMANTIC_SCHOLAR_RATE_LIMIT_MAX_REQUESTS",
       DEFAULT_SEMANTIC_SCHOLAR_RATE_LIMIT_MAX_REQUESTS,

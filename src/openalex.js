@@ -1,3 +1,26 @@
+// @ts-check
+/**
+ * The parts of an OpenAlex work this reads: one work, or (from /works) a page of them.
+ * @typedef {{
+ *   id?: string;
+ *   doi?: string;
+ *   title?: string;
+ *   type?: string;
+ *   publication_year?: number;
+ *   primary_location?: { source?: { display_name?: string } };
+ *   cited_by_count?: number;
+ *   open_access?: { oa_url?: string };
+ *   best_oa_location?: { pdf_url?: string };
+ *   authorships?: OpenAlexAuthorship[];
+ *   abstract_inverted_index?: Record<string, number[]>;
+ *   referenced_works?: string[];
+ *   related_works?: string[];
+ *   results?: OpenAlexWork[];
+ * }} OpenAlexWork
+ */
+/** @typedef {{ author?: { id?: string; display_name?: string } }} OpenAlexAuthorship */
+/** @typedef {{ code: string; message: string; status: number; details?: unknown }} OpenAlexErrorSpec */
+
 const OPENALEX_BASE_URL = "https://api.openalex.org";
 
 const OPENALEX_HYDRATE_FIELDS = [
@@ -13,7 +36,9 @@ const OPENALEX_HYDRATE_FIELDS = [
   "abstract_inverted_index",
 ];
 
+/** @param {Record<string, number[]>} invertedIndex */
 export function reconstructAbstractFromInvertedIndex(invertedIndex) {
+  /** @type {[string, number][]} */
   const words = [];
   for (const [word, positions] of Object.entries(invertedIndex)) {
     for (const pos of positions) words.push([word, pos]);
@@ -22,18 +47,29 @@ export function reconstructAbstractFromInvertedIndex(invertedIndex) {
   return words.map((w) => w[0]).join(" ");
 }
 
+/**
+ * @param {string} code
+ * @param {string} message
+ * @param {number} status
+ * @param {unknown} [details]
+ */
 function createOpenAlexError(code, message, status, details = undefined) {
-  const error = new Error(message);
+  const error = /** @type {import('./types.js').CodedError} */ (new Error(message));
   error.code = code;
   error.status = status;
   error.details = details;
   return error;
 }
 
+/**
+ * @param {URL} url
+ * @param {RequestInit} [init]
+ */
 async function requestOpenAlex(url, init = {}) {
   try {
     return await fetch(url, init);
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('./types.js').CodedError} */ (caught);
     if (error?.name === "TimeoutError" || error?.name === "AbortError") {
       throw createOpenAlexError("openalex_timeout", "OpenAlex request timed out", 504);
     }
@@ -42,9 +78,13 @@ async function requestOpenAlex(url, init = {}) {
   }
 }
 
+/**
+ * @param {Response} response
+ * @returns {Promise<OpenAlexWork>}
+ */
 async function parseOpenAlexJson(response) {
   try {
-    return await response.json();
+    return /** @type {OpenAlexWork} */ (await response.json());
   } catch {
     // A JSON.parse failure here (e.g. malformed/truncated body) has no
     // openalex_* code, so isOpenAlexFallbackEligible would treat it as
@@ -54,6 +94,10 @@ async function parseOpenAlexJson(response) {
   }
 }
 
+/**
+ * @param {Response} response
+ * @param {{ notFoundError?: OpenAlexErrorSpec; requestError?: OpenAlexErrorSpec }} [errors]
+ */
 function assertSuccessfulOpenAlexResponse(response, { notFoundError, requestError } = {}) {
   if (response.status === 404 && notFoundError) {
     throw createOpenAlexError(
@@ -78,6 +122,10 @@ function assertSuccessfulOpenAlexResponse(response, { notFoundError, requestErro
   return true;
 }
 
+/**
+ * @param {URL} url
+ * @param {string | null | undefined} apiKey
+ */
 function withApiKey(url, apiKey) {
   if (apiKey) {
     url.searchParams.set("api_key", apiKey);
@@ -85,14 +133,23 @@ function withApiKey(url, apiKey) {
   return url;
 }
 
+/**
+ * @template {string | undefined} T
+ * @param {T} id
+ * @returns {T}
+ */
 function stripOpenAlexIdPrefix(id) {
-  return typeof id === "string" ? id.replace(/^https:\/\/openalex\.org\//, "") : id;
+  return /** @type {T} */ (typeof id === "string" ? id.replace(/^https:\/\/openalex\.org\//, "") : id);
 }
 
+/**
+ * @param {string | undefined} doi
+ */
 function stripDoiUrlPrefix(doi) {
   return typeof doi === "string" ? doi.replace(/^https?:\/\/doi\.org\//i, "") : doi;
 }
 
+/** @param {string | undefined} type */
 function classifyOpenAlexType(type) {
   if (type === "book" || type === "book-chapter" || type === "book-section") return "book";
   if (type === "conference-paper" || type === "conference-abstract") return "inproceedings";
@@ -101,12 +158,17 @@ function classifyOpenAlexType(type) {
   return "article";
 }
 
+/** @param {OpenAlexAuthorship} authorship */
 function normalizeAuthorship(authorship) {
   const author = authorship?.author;
   if (!author?.display_name) return null;
   return { author_id: stripOpenAlexIdPrefix(author.id) || null, name: author.display_name };
 }
 
+/**
+ * @param {OpenAlexWork} work
+ * @returns {import('./types.js').ProviderPaper}
+ */
 export function normalizePaperFromWork(work) {
   return {
     paper_id: stripOpenAlexIdPrefix(work.id) || null,
@@ -121,11 +183,15 @@ export function normalizePaperFromWork(work) {
     citation_count: work.cited_by_count ?? null,
     open_access_pdf_url: work.open_access?.oa_url || work.best_oa_location?.pdf_url || null,
     authors: Array.isArray(work.authorships)
-      ? work.authorships.map(normalizeAuthorship).filter(Boolean)
+      ? work.authorships.map(normalizeAuthorship).filter((a) => a !== null)
       : [],
   };
 }
 
+/**
+ * @param {{ apiKey?: string | null; doi: string; signal?: AbortSignal }} options
+ * @returns {Promise<import('./types.js').ProviderDoiMetadata>}
+ */
 export async function fetchOpenAlexDoiMetadata({ apiKey, doi, signal }) {
   const url = withApiKey(new URL(`${OPENALEX_BASE_URL}/works/doi:${encodeURIComponent(doi)}`), apiKey);
 
@@ -157,6 +223,10 @@ export async function fetchOpenAlexDoiMetadata({ apiKey, doi, signal }) {
   };
 }
 
+/**
+ * @param {{ apiKey?: string | null; doi: string; limit: number; signal?: AbortSignal }} options
+ * @returns {Promise<import('./types.js').ProviderPaper[]>}
+ */
 export async function fetchOpenAlexReferences({ apiKey, doi, limit, signal }) {
   const workUrl = withApiKey(new URL(`${OPENALEX_BASE_URL}/works/doi:${encodeURIComponent(doi)}`), apiKey);
   const workResponse = await requestOpenAlex(workUrl, {
@@ -200,6 +270,10 @@ export async function fetchOpenAlexReferences({ apiKey, doi, limit, signal }) {
   return results.map(normalizePaperFromWork).slice(0, limit);
 }
 
+/**
+ * @param {{ apiKey?: string | null; doi: string; limit: number; signal?: AbortSignal }} options
+ * @returns {Promise<import('./types.js').ProviderPaper[]>}
+ */
 export async function fetchOpenAlexCitations({ apiKey, doi, limit, signal }) {
   const workUrl = withApiKey(new URL(`${OPENALEX_BASE_URL}/works/doi:${encodeURIComponent(doi)}`), apiKey);
   const workResponse = await requestOpenAlex(workUrl, {
@@ -235,6 +309,10 @@ export async function fetchOpenAlexCitations({ apiKey, doi, limit, signal }) {
 
 export const OPENALEX_CITATIONS_COST_USD = 0.0001;
 
+/**
+ * @param {{ apiKey?: string | null; query: string; limit: number; signal?: AbortSignal }} options
+ * @returns {Promise<import('./types.js').ProviderPaper[]>}
+ */
 export async function fetchOpenAlexSearch({ apiKey, query, limit, signal }) {
   const url = withApiKey(new URL(`${OPENALEX_BASE_URL}/works`), apiKey);
   url.searchParams.set("search", query);
@@ -263,6 +341,10 @@ export const OPENALEX_SEARCH_COST_USD = 0.001;
 // routes (references/citations/recommendations) key off the DOI: pseudo-id
 // convention shared by both providers -- see the doiMatch regex in
 // src/routes/semantic-scholar.js.
+/**
+ * @param {{ apiKey?: string | null; title: string; signal?: AbortSignal }} options
+ * @returns {Promise<string>}
+ */
 export async function fetchOpenAlexPaperIdByTitle({ apiKey, title, signal }) {
   const results = await fetchOpenAlexSearch({ apiKey, query: title, limit: 1, signal });
   const doi = results[0]?.external_ids?.DOI;
@@ -287,6 +369,10 @@ export const OPENALEX_RECOMMENDATIONS_COST_USD = 0.0005;
 // work ids OpenAlex itself considers related), unioned and deduplicated
 // across every seed, then hydrated in one batched list request -- the same
 // shape fetchOpenAlexReferences/fetchOpenAlexCitations already use.
+/**
+ * @param {{ apiKey?: string | null; dois: string[]; limit: number; signal?: AbortSignal }} options
+ * @returns {Promise<import('./types.js').ProviderPaper[]>}
+ */
 export async function fetchOpenAlexRecommendationsForSet({ apiKey, dois, limit, signal }) {
   const outcomes = await Promise.all(
     dois.map(async (doi) => {
@@ -348,6 +434,11 @@ export async function fetchOpenAlexRecommendationsForSet({ apiKey, dois, limit, 
 
 const OPENALEX_BUDGET_BUCKET_KEY = "global";
 
+/**
+ * @param {import('./types.js').Supabase} supabase
+ * @param {{ openalexDailyBudgetUsd: number }} config
+ * @param {number} costUsd
+ */
 export async function takeOpenAlexBudget(supabase, config, costUsd) {
   const { data, error } = await supabase.rpc("take_openalex_budget", {
     p_bucket_key: OPENALEX_BUDGET_BUCKET_KEY,

@@ -1,3 +1,31 @@
+// @ts-check
+/**
+ * The parts of a Semantic Scholar paper this reads.
+ * @typedef {{
+ *   paperId?: string;
+ *   externalIds?: Record<string, string>;
+ *   url?: string;
+ *   title?: string;
+ *   abstract?: string;
+ *   year?: number;
+ *   venue?: string;
+ *   publicationVenue?: { name?: string };
+ *   publicationTypes?: string[];
+ *   authors?: ({ authorId?: string; name?: string } | null)[];
+ *   citationCount?: number;
+ *   openAccessPdf?: { url?: string };
+ * }} SemanticScholarPaper
+ */
+/** @typedef {{ code: string; message: string; status: number; details?: unknown }} SemanticScholarErrorSpec */
+/** A request body as parsed from JSON: nothing in it is checked yet. @typedef {Record<string, any> | null | undefined} JsonBody */
+/**
+ * A request body checked: an error code and message, or the values to use.
+ * @template {string} Code
+ * @template Value
+ * @typedef {{ error: Code; message: string; value?: undefined } | { error?: undefined; message?: undefined; value: Value }} Normalized
+ */
+/** Semantic Scholar's request settings, from the API's config. @typedef {{ semanticScholarRateLimitMaxRequests: number; semanticScholarRateLimitWindowMs: number }} SemanticScholarConfig */
+
 const DEFAULT_PAPER_LIST_LIMIT = 10;
 const MAX_PAPER_LIST_LIMIT = 25;
 const DEFAULT_SEARCH_LIMIT = 10;
@@ -24,6 +52,10 @@ const SEMANTIC_SCHOLAR_PAPER_FIELDS = [
 // in Postgres instead of an in-process counter.
 const SEMANTIC_SCHOLAR_RATE_LIMIT_BUCKET_KEY = "global";
 
+/**
+ * @param {import('./types.js').Supabase} supabase
+ * @param {SemanticScholarConfig} config
+ */
 export async function takeSemanticScholarRateLimit(supabase, config) {
   const { data, error } = await supabase.rpc("take_semantic_scholar_rate_limit", {
     p_bucket_key: SEMANTIC_SCHOLAR_RATE_LIMIT_BUCKET_KEY,
@@ -56,6 +88,10 @@ export async function takeSemanticScholarRateLimit(supabase, config) {
 // valid boolean, just this field is off) must never surface as the literal
 // string "null" -- fall back to the full rate-limit window as a safe,
 // conservative retry hint instead.
+/**
+ * @param {unknown} value
+ * @param {SemanticScholarConfig} config
+ */
 function normalizeRetryAfterSeconds(value, config) {
   const numeric = Number(value);
   if (Number.isFinite(numeric) && numeric >= 0) {
@@ -65,14 +101,21 @@ function normalizeRetryAfterSeconds(value, config) {
   return Math.max(1, Math.ceil(config.semanticScholarRateLimitWindowMs / 1000));
 }
 
+/**
+ * @param {string} code
+ * @param {string} message
+ * @param {number} status
+ * @param {unknown} [details]
+ */
 function createSemanticScholarError(code, message, status, details = undefined) {
-  const error = new Error(message);
+  const error = /** @type {import('./types.js').CodedError} */ (new Error(message));
   error.code = code;
   error.status = status;
   error.details = details;
   return error;
 }
 
+/** @param {string | null} value */
 function parseRetryAfterSeconds(value) {
   if (typeof value !== "string" || !value.trim()) {
     return null;
@@ -92,6 +135,7 @@ function parseRetryAfterSeconds(value) {
   return diffMs > 0 ? Math.max(1, Math.ceil(diffMs / 1000)) : 0;
 }
 
+/** @param {Response} response */
 function getUpstreamErrorDetails(response) {
   const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
   return retryAfterSeconds == null
@@ -101,10 +145,15 @@ function getUpstreamErrorDetails(response) {
     };
 }
 
+/**
+ * @param {URL} url
+ * @param {RequestInit} [init]
+ */
 async function requestSemanticScholar(url, init = {}) {
   try {
     return await fetch(url, init);
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('./types.js').CodedError} */ (caught);
     if (error?.name === "TimeoutError" || error?.name === "AbortError") {
       throw createSemanticScholarError(
         "semantic_scholar_timeout",
@@ -121,6 +170,10 @@ async function requestSemanticScholar(url, init = {}) {
   }
 }
 
+/**
+ * @param {Response} response
+ * @param {SemanticScholarErrorSpec | null} notFoundError
+ */
 function assertSuccessfulSemanticScholarResponse(response, notFoundError) {
   if (response.status === 404) {
     if (notFoundError === null) {
@@ -158,6 +211,7 @@ function assertSuccessfulSemanticScholarResponse(response, notFoundError) {
   return true;
 }
 
+/** @param {{ authorId?: string; name?: string } | null} author */
 function normalizeAuthor(author) {
   if (!author || typeof author !== "object") {
     return null;
@@ -169,6 +223,10 @@ function normalizeAuthor(author) {
   };
 }
 
+/**
+ * @param {SemanticScholarPaper} paper
+ * @returns {import('./types.js').ProviderPaper}
+ */
 function normalizePaper(paper) {
   return {
     paper_id: paper.paperId || null,
@@ -180,18 +238,27 @@ function normalizePaper(paper) {
     url: paper.url || null,
     citation_count: paper.citationCount ?? null,
     open_access_pdf_url: paper.openAccessPdf?.url || null,
-    authors: Array.isArray(paper.authors) ? paper.authors.map(normalizeAuthor).filter(Boolean) : [],
+    authors: Array.isArray(paper.authors) ? paper.authors.map(normalizeAuthor).filter((a) => a !== null) : [],
   };
 }
 
+/**
+ * @param {import('./types.js').ProviderPaper[]} papers
+ * @param {number} limit
+ */
 function limitNormalizedPapers(papers, limit) {
   return papers.slice(0, limit);
 }
 
+/** @param {unknown} value */
 export function isRefHubApiKeyValue(value) {
   return typeof value === "string" && /^rhk_[^_]+_[^_]+$/.test(value.trim());
 }
 
+/**
+ * @param {JsonBody} body
+ * @returns {Normalized<"invalid_paper_id" | "invalid_limit", { seedPaperId: string; limit: number }>}
+ */
 export function normalizePaperListRequest(body) {
   const seedPaperId = typeof body?.paper_id === "string" ? body.paper_id.trim() : "";
   if (!seedPaperId) {
@@ -239,6 +306,10 @@ const MAX_RECOMMENDATION_SEED_IDS = 20;
 // papers in one request (positivePaperIds is an array) and returns a single
 // combined list -- so a vault's whole "find related papers" pass can be one
 // upstream call instead of one per paper.
+/**
+ * @param {JsonBody} body
+ * @returns {Normalized<"invalid_paper_id" | "invalid_limit", { seedPaperIds: string[]; limit: number }>}
+ */
 export function normalizeRecommendationsRequest(body) {
   const rawIds = Array.isArray(body?.paper_ids)
     ? body.paper_ids
@@ -254,7 +325,7 @@ export function normalizeRecommendationsRequest(body) {
   }
 
   const seedPaperIds = [
-    ...new Set(rawIds.map((id) => (typeof id === "string" ? id.trim() : "")).filter(Boolean)),
+    ...new Set(rawIds.map((/** @type {unknown} */ id) => (typeof id === "string" ? id.trim() : "")).filter(Boolean)),
   ];
 
   if (seedPaperIds.length === 0) {
@@ -286,6 +357,10 @@ export function normalizeRecommendationsRequest(body) {
   return { value: { seedPaperIds, limit: rawLimit } };
 }
 
+/**
+ * @param {JsonBody} body
+ * @returns {Normalized<"invalid_lookup_request", { queryType: "doi" | "title"; queryValue: string }>}
+ */
 export function normalizePaperLookupRequest(body) {
   const doi = typeof body?.doi === "string" ? body.doi.trim() : "";
   const title = typeof body?.title === "string" ? body.title.trim() : "";
@@ -321,6 +396,10 @@ export function normalizePaperLookupRequest(body) {
   };
 }
 
+/**
+ * @param {JsonBody} body
+ * @returns {Normalized<"invalid_doi", { doi: string }>}
+ */
 export function normalizeSemanticScholarDoiRequest(body) {
   const doi = typeof body?.doi === "string" ? body.doi.trim() : "";
 
@@ -336,6 +415,10 @@ export function normalizeSemanticScholarDoiRequest(body) {
   };
 }
 
+/**
+ * @param {JsonBody} body
+ * @returns {Normalized<"invalid_query" | "invalid_limit", { query: string; limit: number }>}
+ */
 export function normalizeSemanticScholarSearchRequest(body) {
   const query = typeof body?.query === "string" ? body.query.trim() : "";
 
@@ -371,6 +454,10 @@ export function normalizeSemanticScholarSearchRequest(body) {
   };
 }
 
+/**
+ * @param {{ apiKey?: string | null; seedPaperId: string; limit: number; signal?: AbortSignal; url: URL; responseItemsPath: string[]; paperKey: string }} options
+ * @returns {Promise<import('./types.js').ProviderPaper[]>}
+ */
 async function fetchSemanticScholarPaperList({
   apiKey,
   seedPaperId,
@@ -383,6 +470,7 @@ async function fetchSemanticScholarPaperList({
   url.searchParams.set("fields", SEMANTIC_SCHOLAR_PAPER_FIELDS.join(","));
   url.searchParams.set("limit", String(limit));
 
+  /** @type {Record<string, string>} */
   const headers = {
     accept: "application/json",
   };
@@ -404,22 +492,28 @@ async function fetchSemanticScholarPaperList({
   });
 
   const payload = await response.json();
-  const responseItems = responseItemsPath.reduce((value, key) => value?.[key], payload);
+  /** @type {any} */
+  const responseItems = responseItemsPath.reduce((/** @type {any} */ value, key) => value?.[key], payload);
   const items = Array.isArray(responseItems) ? responseItems : [];
 
   return limitNormalizedPapers(
     items
-    .map((item) => item?.[paperKey])
-    .filter((paper) => paper && typeof paper === "object")
+    .map((/** @type {any} */ item) => item?.[paperKey])
+    .filter((/** @type {unknown} */ paper) => paper && typeof paper === "object")
     .map(normalizePaper),
     limit,
   );
 }
 
+/**
+ * @param {{ apiKey?: string | null; seedPaperIds: string[]; limit: number; signal?: AbortSignal }} options
+ * @returns {Promise<import('./types.js').ProviderPaper[]>}
+ */
 export async function fetchSemanticScholarRecommendations({ apiKey, seedPaperIds, limit, signal }) {
   const url = new URL("https://api.semanticscholar.org/recommendations/v1/papers");
   url.searchParams.set("fields", SEMANTIC_SCHOLAR_PAPER_FIELDS.join(","));
 
+  /** @type {Record<string, string>} */
   const headers = {
     "content-type": "application/json",
     accept: "application/json",
@@ -445,12 +539,16 @@ export async function fetchSemanticScholarRecommendations({ apiKey, seedPaperIds
     details: { paper_ids: seedPaperIds },
   });
 
-  const payload = await response.json();
+  const payload = /** @type {{ recommendedPapers?: SemanticScholarPaper[] } | null} */ (await response.json());
   const recommendedPapers = Array.isArray(payload?.recommendedPapers) ? payload.recommendedPapers : [];
 
   return limitNormalizedPapers(recommendedPapers.map(normalizePaper), limit);
 }
 
+/**
+ * @param {{ apiKey?: string | null; seedPaperId: string; limit: number; signal?: AbortSignal }} options
+ * @returns {Promise<import('./types.js').ProviderPaper[]>}
+ */
 export async function fetchSemanticScholarReferences({ apiKey, seedPaperId, limit, signal }) {
   const encodedPaperId = encodeURIComponent(seedPaperId);
   const url = new URL(`https://api.semanticscholar.org/graph/v1/paper/${encodedPaperId}/references`);
@@ -466,6 +564,10 @@ export async function fetchSemanticScholarReferences({ apiKey, seedPaperId, limi
   });
 }
 
+/**
+ * @param {{ apiKey?: string | null; seedPaperId: string; limit: number; signal?: AbortSignal }} options
+ * @returns {Promise<import('./types.js').ProviderPaper[]>}
+ */
 export async function fetchSemanticScholarCitations({ apiKey, seedPaperId, limit, signal }) {
   const encodedPaperId = encodeURIComponent(seedPaperId);
   const url = new URL(`https://api.semanticscholar.org/graph/v1/paper/${encodedPaperId}/citations`);
@@ -481,7 +583,12 @@ export async function fetchSemanticScholarCitations({ apiKey, seedPaperId, limit
   });
 }
 
+/**
+ * @param {{ apiKey?: string | null; queryType: string; queryValue: string; signal?: AbortSignal }} options
+ * @returns {Promise<string | null>}
+ */
 export async function fetchSemanticScholarPaperLookup({ apiKey, queryType, queryValue, signal }) {
+  /** @type {Record<string, string>} */
   const headers = {
     accept: "application/json",
   };
@@ -517,7 +624,7 @@ export async function fetchSemanticScholarPaperLookup({ apiKey, queryType, query
     status: 404,
   });
 
-  const payload = await response.json();
+  const payload = /** @type {{ paperId?: unknown; data?: { paperId?: unknown }[] } | null} */ (await response.json());
   const paperId =
     queryType === "doi"
       ? payload?.paperId
@@ -528,7 +635,12 @@ export async function fetchSemanticScholarPaperLookup({ apiKey, queryType, query
   return typeof paperId === "string" && paperId.trim() ? paperId : null;
 }
 
+/**
+ * @param {{ apiKey?: string | null; query: string; limit: number; signal?: AbortSignal }} options
+ * @returns {Promise<import('./types.js').ProviderPaper[]>}
+ */
 export async function fetchSemanticScholarSearch({ apiKey, query, limit, signal }) {
+  /** @type {Record<string, string>} */
   const headers = {
     accept: "application/json",
   };
@@ -554,12 +666,17 @@ export async function fetchSemanticScholarSearch({ apiKey, query, limit, signal 
     status: 502,
   });
 
-  const payload = await response.json();
+  const payload = /** @type {{ data?: SemanticScholarPaper[] } | null} */ (await response.json());
   const papers = Array.isArray(payload?.data) ? payload.data : [];
   return limitNormalizedPapers(papers.map(normalizePaper), limit);
 }
 
+/**
+ * @param {{ apiKey?: string | null; doi: string; signal?: AbortSignal }} options
+ * @returns {Promise<import('./types.js').ProviderDoiMetadata | null>}
+ */
 export async function fetchSemanticScholarDoiMetadata({ apiKey, doi, signal }) {
+  /** @type {Record<string, string>} */
   const headers = {
     accept: "application/json",
   };
@@ -590,7 +707,7 @@ export async function fetchSemanticScholarDoiMetadata({ apiKey, doi, signal }) {
     status: 404,
   });
 
-  const work = await response.json();
+  const work = /** @type {SemanticScholarPaper | null} */ (await response.json());
   const authors = Array.isArray(work?.authors)
     ? work.authors.map((author) => author?.name || "Unknown Author")
     : [];

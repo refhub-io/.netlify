@@ -7,10 +7,7 @@ import { join } from "node:path";
 
 const PENDING = new Set([
   "src/google-drive.js",
-  "src/openalex.js",
   "src/router.js",
-  "src/routes/semantic-scholar.js",
-  "src/semantic-scholar.js",
 ]);
 
 function listFiles(dir) {

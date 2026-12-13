@@ -1,3 +1,4 @@
+// @ts-check
 import { getSupabaseAdmin } from "../auth.js";
 import { getConfig } from "../config.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
@@ -30,10 +31,29 @@ import {
   takeSemanticScholarRateLimit,
 } from "../semantic-scholar.js";
 
+/**
+ * What a paper route caches: its result and the provider that served it. The routes share one
+ * cache and their results differ (papers, a paper id, DOI metadata), and a rate-limited request
+ * carries a 429 response as its value, so `value` is left open.
+ * @typedef {{ value: any; provider: string | null | undefined }} ProviderOutcome
+ */
+/** @typedef {{ value?: ProviderOutcome; promise?: Promise<ProviderOutcome>; expiresAt: number; staleUntil: number }} CacheEntry */
+/**
+ * One request's providers: who's asking, the API's config and the user's own keys.
+ * @typedef {{
+ *   supabase: import('../types.js').Supabase;
+ *   userId: string;
+ *   config: ReturnType<typeof getConfig>;
+ *   keys: Record<import('../providerKeys.js').Provider, import('../providerKeys.js').OwnKey | null>;
+ * }} Providers
+ */
+/** A provider call given an API key (the user's own, the shared one, or none). @template T @typedef {(apiKey: string | null | undefined) => Promise<T>} KeyedFetch */
+
 const SEMANTIC_SCHOLAR_CACHE_TTL_MS = 60 * 1000;
 
 const SEMANTIC_SCHOLAR_CACHE_STALE_TTL_MS = 10 * 60 * 1000;
 
+/** @type {Map<string, CacheEntry>} */
 const semanticScholarResponseCache = new Map();
 
 const OPENALEX_FALLBACK_ELIGIBLE_CODES = new Set([
@@ -77,6 +97,12 @@ function pruneSemanticScholarState(now = Date.now()) {
 // because of the key, the request carries on as if the user had none.
 
 /** A Semantic Scholar call: with the user's key, else rate-limited on the shared key. */
+/**
+ * @template T
+ * @param {Providers} providers
+ * @param {KeyedFetch<T>} fetchWithKey
+ * @returns {() => Promise<T>}
+ */
 function semanticScholarFetcher({ supabase, userId, config, keys }, fetchWithKey) {
   return () => withOwnKeyOr({
     supabase,
@@ -94,11 +120,16 @@ function semanticScholarFetcher({ supabase, userId, config, keys }, fetchWithKey
   });
 }
 
+/** @param {Providers} providers */
 function openAlexAvailable({ config, keys }) {
   return Boolean(keys.openalex?.key || config.openalexApiKey);
 }
 
 /** The shared OpenAlex budget, which a user's own key doesn't draw on. */
+/**
+ * @param {Providers} providers
+ * @param {number} cost
+ */
 async function takeOpenAlexBudgetUnlessOwn({ config, keys }, cost) {
   if (keys.openalex?.key) return { allowed: true, spentUsd: null };
   return takeOpenAlexBudgetOrFallback(config, cost);
@@ -108,6 +139,10 @@ async function takeOpenAlexBudgetUnlessOwn({ config, keys }, cost) {
  * The OpenAlex call for withProviderFallback: with the user's key, else the shared one. A user's
  * key that fails because of the key falls through to Semantic Scholar, as a failing shared
  * OpenAlex call does.
+ * @template T
+ * @param {Providers} providers
+ * @param {KeyedFetch<T>} fetchWithKey
+ * @returns {() => Promise<T>}
  */
 function openAlexPrimary({ supabase, userId, config, keys }, fetchWithKey) {
   if (!keys.openalex?.key) return () => fetchWithKey(config.openalexApiKey);
@@ -121,13 +156,20 @@ function openAlexPrimary({ supabase, userId, config, keys }, fetchWithKey) {
   });
 }
 
+/** @typedef {Error & { code: "local_paper_rate_limited"; retryAfterSeconds: number | null }} LocalRateLimitError */
+
+/** @param {number | null} retryAfterSeconds */
 function createLocalPaperRateLimitError(retryAfterSeconds) {
-  const error = new Error("Too many paper-metadata requests; please retry shortly");
+  const error = /** @type {LocalRateLimitError} */ (new Error("Too many paper-metadata requests; please retry shortly"));
   error.code = "local_paper_rate_limited";
   error.retryAfterSeconds = retryAfterSeconds;
   return error;
 }
 
+/**
+ * @param {Error & { retryAfterSeconds?: number | null }} error
+ * @param {string} requestId
+ */
 function buildLocalPaperRateLimitResponse(error, requestId) {
   return json(
     429,
@@ -149,6 +191,10 @@ function buildLocalPaperRateLimitResponse(error, requestId) {
   );
 }
 
+/**
+ * @param {string} cacheKey
+ * @returns {{ hit: true; value: ProviderOutcome | Promise<ProviderOutcome> } | { hit: false; value: null }}
+ */
 function getCachedSemanticScholarValue(cacheKey, now = Date.now()) {
   pruneSemanticScholarState(now);
 
@@ -164,6 +210,10 @@ function getCachedSemanticScholarValue(cacheKey, now = Date.now()) {
   return { hit: false, value: null };
 }
 
+/**
+ * @param {string} cacheKey
+ * @returns {{ hit: true; value: ProviderOutcome } | { hit: false; value: null }}
+ */
 function getStaleSemanticScholarValue(cacheKey, now = Date.now()) {
   pruneSemanticScholarState(now);
 
@@ -175,6 +225,11 @@ function getStaleSemanticScholarValue(cacheKey, now = Date.now()) {
   return { hit: false, value: null };
 }
 
+/**
+ * @param {string} cacheKey
+ * @param {() => Promise<ProviderOutcome>} fetcher
+ * @returns {Promise<ProviderOutcome>}
+ */
 async function getCachedSemanticScholarResponse(cacheKey, fetcher, now = Date.now()) {
   pruneSemanticScholarState(now);
 
@@ -211,18 +266,24 @@ async function getCachedSemanticScholarResponse(cacheKey, fetcher, now = Date.no
   return promise;
 }
 
+/** @param {unknown} error */
 function isOpenAlexFallbackEligible(error) {
-  return OPENALEX_FALLBACK_ELIGIBLE_CODES.has(error?.code);
+  return OPENALEX_FALLBACK_ELIGIBLE_CODES.has(/** @type {import('../types.js').CodedError | null} */ (error)?.code ?? "");
 }
 
 // take_openalex_budget can throw for reasons unrelated to the budget itself
 // (RPC missing because the migration hasn't been applied yet, a transient
 // Postgres error, etc.). None of those should turn into a 500 -- they should
 // no-op back to Semantic-Scholar-only, same as a real "budget exceeded".
+/**
+ * @param {ReturnType<typeof getConfig>} config
+ * @param {number} cost
+ */
 async function takeOpenAlexBudgetOrFallback(config, cost) {
   try {
     return await takeOpenAlexBudget(getSupabaseAdmin(), config, cost);
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('../types.js').CodedError} */ (caught);
     console.error("OpenAlex budget check failed; falling back to Semantic Scholar", {
       code: error?.code,
       message: error?.message,
@@ -231,6 +292,14 @@ async function takeOpenAlexBudgetOrFallback(config, cost) {
   }
 }
 
+/**
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').Supabase} supabase
+ * @param {"references" | "citations"} routeName
+ * @param {typeof fetchSemanticScholarReferences} fetcher
+ */
 async function handleSemanticScholarPaperRoute(context, event, principal, supabase, routeName, fetcher) {
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
@@ -289,7 +358,8 @@ async function handleSemanticScholarPaperRoute(context, event, principal, supaba
           });
           return { value, provider };
         });
-      } catch (error) {
+      } catch (caught) {
+        const error = /** @type {import('../types.js').CodedError} */ (caught);
         if (error?.code === "local_paper_rate_limited") {
           return { value: buildLocalPaperRateLimitResponse(error, context.requestId), provider: null };
         }
@@ -314,6 +384,9 @@ async function handleSemanticScholarPaperRoute(context, event, principal, supaba
   });
 }
 
+/**
+ * @param {string[]} route
+ */
 export function isLegacySemanticScholarRoute(route) {
   return route.length === 1 && [
     "recommendations",
@@ -325,6 +398,9 @@ export function isLegacySemanticScholarRoute(route) {
   ].includes(route[0]);
 }
 
+/**
+ * @param {string[]} route
+ */
 export function isApiKeySemanticScholarRoute(route) {
   return route.length === 2 && route[0] === "semantic-scholar" && [
     "recommendations",
@@ -338,6 +414,13 @@ export function isApiKeySemanticScholarRoute(route) {
   ].includes(route[1]);
 }
 
+/**
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} routeName
+ */
 export async function handleSemanticScholarRoute(context, event, principal, supabase, routeName) {
   const canonicalRoute = routeName === "related" ? "recommendations" : routeName === "cited-by" ? "citations" : routeName;
   if (canonicalRoute === "recommendations") return handlePaperRecommendations(context, event, principal, supabase);
@@ -349,6 +432,12 @@ export async function handleSemanticScholarRoute(context, event, principal, supa
   return errorResponse(404, "route_not_found", "Route not found", context.requestId);
 }
 
+/**
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').Supabase} supabase
+ */
 async function handlePaperRecommendations(context, event, principal, supabase) {
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
@@ -387,7 +476,7 @@ async function handlePaperRecommendations(context, event, principal, supabase) {
       // sends the whole batch straight to Semantic Scholar, same as before.
       const dois = seedPaperIds
         .map((seedPaperId) => /^DOI:(.+)$/i.exec(seedPaperId)?.[1])
-        .filter(Boolean);
+        .filter((doi) => doi !== undefined);
 
       try {
         return await getCachedSemanticScholarResponse(cacheKey, async () => {
@@ -412,7 +501,8 @@ async function handlePaperRecommendations(context, event, principal, supabase) {
           });
           return { value, provider };
         });
-      } catch (error) {
+      } catch (caught) {
+        const error = /** @type {import('../types.js').CodedError} */ (caught);
         if (error?.code === "local_paper_rate_limited") {
           return { value: buildLocalPaperRateLimitResponse(error, context.requestId), provider: null };
         }
@@ -437,14 +527,32 @@ async function handlePaperRecommendations(context, event, principal, supabase) {
   });
 }
 
+/**
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').Supabase} supabase
+ */
 async function handlePaperReferences(context, event, principal, supabase) {
   return handleSemanticScholarPaperRoute(context, event, principal, supabase, "references", fetchSemanticScholarReferences);
 }
 
+/**
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').Supabase} supabase
+ */
 async function handlePaperCitations(context, event, principal, supabase) {
   return handleSemanticScholarPaperRoute(context, event, principal, supabase, "citations", fetchSemanticScholarCitations);
 }
 
+/**
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').Supabase} supabase
+ */
 async function handlePaperLookup(context, event, principal, supabase) {
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
@@ -511,7 +619,8 @@ async function handlePaperLookup(context, event, principal, supabase) {
           });
           return { value, provider };
         });
-      } catch (error) {
+      } catch (caught) {
+        const error = /** @type {import('../types.js').CodedError} */ (caught);
         if (error?.code === "local_paper_rate_limited") {
           return { value: buildLocalPaperRateLimitResponse(error, context.requestId), provider: null };
         }
@@ -543,6 +652,12 @@ async function handlePaperLookup(context, event, principal, supabase) {
   });
 }
 
+/**
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').Supabase} supabase
+ */
 async function handleSemanticScholarSearchRoute(context, event, principal, supabase) {
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
@@ -594,7 +709,8 @@ async function handleSemanticScholarSearchRoute(context, event, principal, supab
           });
           return { value, provider };
         });
-      } catch (error) {
+      } catch (caught) {
+        const error = /** @type {import('../types.js').CodedError} */ (caught);
         if (error?.code === "local_paper_rate_limited") {
           return { value: buildLocalPaperRateLimitResponse(error, context.requestId), provider: null };
         }
@@ -625,6 +741,12 @@ async function handleSemanticScholarSearchRoute(context, event, principal, supab
   });
 }
 
+/**
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').Supabase} supabase
+ */
 async function handleSemanticScholarDoiMetadataRoute(context, event, principal, supabase) {
   // This route is disabled only when neither provider is configured at all.
   // SEMANTIC_SCHOLAR_API_KEY is not required on its own -- it just raises
@@ -678,7 +800,8 @@ async function handleSemanticScholarDoiMetadataRoute(context, event, principal, 
           });
           return { value, provider };
         });
-      } catch (error) {
+      } catch (caught) {
+        const error = /** @type {import('../types.js').CodedError} */ (caught);
         if (error?.code === "local_paper_rate_limited") {
           return { value: buildLocalPaperRateLimitResponse(error, context.requestId), provider: null };
         }

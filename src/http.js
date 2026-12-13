@@ -1,9 +1,15 @@
+// @ts-check
 import crypto from "node:crypto";
 
 const CORS_ALLOWED_METHODS = "GET,POST,PATCH,DELETE,OPTIONS";
 const CORS_ALLOWED_HEADERS = "Authorization, Content-Type, X-Api-Key";
 
+/**
+ * @param {Record<string, string | undefined>} [headers]
+ * @returns {Record<string, string | undefined>}
+ */
 function normalizeHeaders(headers = {}) {
+  /** @type {Record<string, string | undefined>} */
   const normalized = {};
 
   for (const [key, value] of Object.entries(headers)) {
@@ -13,6 +19,10 @@ function normalizeHeaders(headers = {}) {
   return normalized;
 }
 
+/**
+ * @param {string | undefined} currentValue
+ * @param {string | undefined} nextValue
+ */
 function appendVary(currentValue, nextValue) {
   const values = new Set(
     `${currentValue || ""},${nextValue || ""}`
@@ -24,6 +34,10 @@ function appendVary(currentValue, nextValue) {
   return [...values].join(", ");
 }
 
+/**
+ * @param {import('./types.js').NetlifyEvent} event
+ * @returns {import('./types.js').RequestContext}
+ */
 export function createRequestContext(event) {
   const headers = normalizeHeaders(event.headers);
 
@@ -41,6 +55,12 @@ export function createRequestContext(event) {
   };
 }
 
+/**
+ * @param {number} statusCode
+ * @param {unknown} body
+ * @param {Record<string, string>} [extraHeaders]
+ * @returns {import('./types.js').NetlifyResponse}
+ */
 export function json(statusCode, body, extraHeaders = {}) {
   return {
     statusCode,
@@ -53,6 +73,12 @@ export function json(statusCode, body, extraHeaders = {}) {
   };
 }
 
+/**
+ * @param {number} statusCode
+ * @param {string} body
+ * @param {Record<string, string>} [extraHeaders]
+ * @returns {import('./types.js').NetlifyResponse}
+ */
 export function text(statusCode, body, extraHeaders = {}) {
   return {
     statusCode,
@@ -65,6 +91,14 @@ export function text(statusCode, body, extraHeaders = {}) {
   };
 }
 
+/**
+ * @param {number} statusCode
+ * @param {string} code
+ * @param {string} message
+ * @param {string} requestId
+ * @param {unknown} [details]
+ * @returns {import('./types.js').NetlifyResponse}
+ */
 export function errorResponse(statusCode, code, message, requestId, details = undefined) {
   return json(statusCode, {
     error: {
@@ -78,6 +112,10 @@ export function errorResponse(statusCode, code, message, requestId, details = un
   });
 }
 
+/**
+ * @param {import('./types.js').NetlifyEvent} event
+ * @returns {{ ok: true; value: any } | { ok: false; error: 'invalid_json' }}
+ */
 export function parseJsonBody(event) {
   if (!event.body) {
     return { ok: true, value: null };
@@ -90,6 +128,7 @@ export function parseJsonBody(event) {
   }
 }
 
+/** @param {import('./types.js').NetlifyEvent} event */
 export function getRequestBodySize(event) {
   if (!event.body) {
     return 0;
@@ -98,6 +137,7 @@ export function getRequestBodySize(event) {
   return Buffer.byteLength(event.body, event.isBase64Encoded ? "base64" : "utf8");
 }
 
+/** @param {string} path */
 export function getRouteSegments(path) {
   const normalized = path.replace(/^\/+/, "");
   const withoutPrefix = normalized.startsWith("api/v1/")
@@ -109,6 +149,11 @@ export function getRouteSegments(path) {
   return withoutPrefix.split("/").filter(Boolean);
 }
 
+/**
+ * @param {import('./types.js').NetlifyEvent} event
+ * @param {string[]} [allowedOrigins]
+ * @returns {Record<string, string>}
+ */
 export function createCorsHeaders(event, allowedOrigins = []) {
   const headers = normalizeHeaders(event.headers);
   const origin = headers.origin;
@@ -135,6 +180,11 @@ export function createCorsHeaders(event, allowedOrigins = []) {
   };
 }
 
+/**
+ * @param {import('./types.js').NetlifyResponse} response
+ * @param {Record<string, string> | null | undefined} corsHeaders
+ * @returns {import('./types.js').NetlifyResponse}
+ */
 export function withCors(response, corsHeaders) {
   if (!corsHeaders || Object.keys(corsHeaders).length === 0) {
     return response;

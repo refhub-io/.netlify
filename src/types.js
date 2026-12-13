@@ -61,6 +61,68 @@
  *   | 'suggested_tag_ids' | 'duplicate_of_publication_id' | 'filed_publication_id' | 'sort_order' | 'created_at' | 'updated_at'>} InboxItem
  */
 
-/** An Error carrying the API's error code (`invalid_tag_ids`, a Postgres code…). @typedef {Error & { code?: string }} CodedError */
+/**
+ * An error carrying the API's error code (`invalid_tag_ids`, a Postgres code…), and for the ones that
+ * become responses, their status and details.
+ * @typedef {Error & { code?: string; status?: number; details?: unknown }} CodedError
+ */
+
+/**
+ * A Netlify function event, as functions/api-v1.js receives it.
+ * @typedef {{
+ *   path?: string;
+ *   httpMethod?: string;
+ *   headers?: Record<string, string | undefined>;
+ *   body?: string | null;
+ *   isBase64Encoded?: boolean;
+ *   queryStringParameters?: Record<string, string | undefined> | null;
+ *   rawUrl?: string;
+ * }} NetlifyEvent
+ */
+
+/**
+ * What a route returns to Netlify.
+ * @typedef {{ statusCode: number; headers?: Record<string, string>; body?: string; isBase64Encoded?: boolean }} NetlifyResponse
+ */
+
+/**
+ * The request's id, timing and origin, from http.js's createRequestContext().
+ * @typedef {{
+ *   requestId: string;
+ *   startedAt: number;
+ *   path: string;
+ *   method: string;
+ *   ipAddress: string | null;
+ *   userAgent: string | null;
+ *   origin: string | null;
+ * }} RequestContext
+ */
+
+/**
+ * A caller authenticated with an API key: its owner, scopes, and the vaults it's limited to (null: all).
+ * @typedef {{
+ *   authType: 'api_key';
+ *   keyId: string;
+ *   userId: string;
+ *   label: string | null;
+ *   scopes: Set<string>;
+ *   restrictedVaultIds: Set<string> | null;
+ * }} ApiKeyPrincipal
+ */
+
+/**
+ * A signed-in user calling a management route with their session token. Has every scope.
+ * @typedef {{ authType: 'management_user'; userId: string; email: string | null; keyId?: undefined; restrictedVaultIds?: undefined }} ManagementPrincipal
+ */
+
+/** @typedef {ApiKeyPrincipal | ManagementPrincipal} Principal */
+
+/** A vault permission, weakest to strongest. @typedef {'viewer' | 'editor' | 'owner'} VaultPermission */
+
+/**
+ * resolveVaultAccess()'s answer: the vault and the caller's permission, or why not.
+ * @typedef {{ ok: true; vault: Vault; permission: VaultPermission }
+ *   | { ok: false; status: number; code: 'vault_not_allowed' | 'vault_lookup_failed' | 'vault_not_found' | 'insufficient_vault_access' | 'vault_archived' }} VaultAccess
+ */
 
 export {};

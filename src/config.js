@@ -1,3 +1,4 @@
+// @ts-check
 import fs from "node:fs";
 import path from "node:path";
 
@@ -13,6 +14,7 @@ const LOCAL_ENV_FILES = [".env.local", ".env"];
 
 let localEnvLoaded = false;
 
+/** @param {string} rawValue */
 function parseEnvValue(rawValue) {
   const trimmed = rawValue.trim();
   if (!trimmed) {
@@ -29,6 +31,7 @@ function parseEnvValue(rawValue) {
   return trimmed.replace(/\s+#.*$/, "");
 }
 
+/** @param {string} filePath */
 function loadEnvFile(filePath) {
   const source = fs.readFileSync(filePath, "utf8");
   for (const line of source.split(/\r?\n/)) {
@@ -71,6 +74,7 @@ function ensureLocalEnvLoaded() {
   localEnvLoaded = true;
 }
 
+/** @param {string} name */
 function readRequired(name) {
   const value = process.env[name];
   if (!value) {
@@ -80,6 +84,10 @@ function readRequired(name) {
   return value;
 }
 
+/**
+ * @param {string} name
+ * @param {number} defaultValue
+ */
 function readPositiveInteger(name, defaultValue) {
   const raw = process.env[name];
   if (raw === undefined || raw === null || raw === "") {
@@ -94,6 +102,10 @@ function readPositiveInteger(name, defaultValue) {
   return value;
 }
 
+/**
+ * @param {string} name
+ * @param {number} defaultValue
+ */
 function readPositiveNumber(name, defaultValue) {
   const raw = process.env[name];
   if (raw === undefined || raw === null || raw === "") {

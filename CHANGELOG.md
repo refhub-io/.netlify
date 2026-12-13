@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.3] - 2026-12-13
+
+### Changed
+- **The API's foundations are type-checked** (refhub-io/refhub.io#267): the function entry point (`functions/api-v1.js`), `http.js`, `config.js`, `auth.js`, `userJwt.js`, `safeFetch.js`, `providerKeys.js` and `providerFallback.js` now start with `// @ts-check`, with JSDoc for every function. `src/types.js` adds the request and auth types they share: the Netlify event and response, the request context, the API-key and signed-in callers (`Principal`), vault permissions and `resolveVaultAccess()`'s answer.
+  - The auth functions' failures are typed by their error codes, so a route's `if (auth.error) return …` narrows to the authenticated caller.
+  - The Supabase client is typed by the schema here too: the audit log insert is checked against `api_request_audit_logs`.
+  - No behavior changes. The code edits only name caught errors (`caught`) and cast them for the checker, and spell out two guards that behaved the same (`!!error?.code && […].includes(error.code)`).
+
 ## [2.17.2] - 2026-12-13
 
 ### Added

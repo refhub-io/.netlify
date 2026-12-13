@@ -1,3 +1,4 @@
+// @ts-check
 // Users' own Semantic Scholar and OpenAlex API keys (#31). A user's key is used for their discovery
 // requests instead of refhub's shared one, without the shared rate limit or budget; when it fails
 // (rejected, or its own limit reached) the request carries on along the shared path, as before,
@@ -8,16 +9,21 @@
 import crypto from "node:crypto";
 import { getConfig } from "./config.js";
 
+/** @typedef {"semantic_scholar" | "openalex"} Provider */
+/** A user's key for a provider, and whether it last worked. @typedef {{ key: string; status: string }} OwnKey */
+
+/** @type {Provider[]} */
 export const PROVIDERS = ["semantic_scholar", "openalex"];
 const MIN_KEY_LENGTH = 8;
 const MAX_KEY_LENGTH = 512;
 
-const keyFrom = (secret) => crypto.createHash("sha256").update(`provider-keys:${secret}`, "utf8").digest();
+const keyFrom = (/** @type {string | null} */ secret) => crypto.createHash("sha256").update(`provider-keys:${secret}`, "utf8").digest();
 
 export function providerKeysAvailable() {
   return Boolean(getConfig().providerKeySecret);
 }
 
+/** @param {string} plaintext */
 export function encryptProviderKey(plaintext) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", keyFrom(getConfig().providerKeySecret), iv);
@@ -25,6 +31,7 @@ export function encryptProviderKey(plaintext) {
   return [iv, encrypted, cipher.getAuthTag()].map((part) => part.toString("base64url")).join(".");
 }
 
+/** @param {string | null | undefined} value */
 export function decryptProviderKey(value) {
   const [iv, encrypted, tag] = String(value ?? "").split(".");
   if (!iv || !encrypted || !tag) throw new Error("stored provider key is malformed");
@@ -34,6 +41,7 @@ export function decryptProviderKey(value) {
 }
 
 /** A pasted key, trimmed, or null when it can't be one. */
+/** @param {unknown} value */
 export function normalizeProviderKey(value) {
   if (typeof value !== "string") return null;
   const key = value.trim();
@@ -41,13 +49,19 @@ export function normalizeProviderKey(value) {
   return key;
 }
 
-export const keyHint = (key) => key.slice(-4);
+export const keyHint = (/** @type {string} */ key) => key.slice(-4);
 
 /**
  * The user's usable keys, by provider: { key, status } or null. Never throws: a problem reading or
  * decrypting them only means the shared keys are used, and is logged.
  */
+/**
+ * @param {import('./types.js').Supabase} supabase
+ * @param {string | null | undefined} userId
+ * @returns {Promise<Record<Provider, OwnKey | null>>}
+ */
 export async function loadProviderKeys(supabase, userId) {
+  /** @type {Record<Provider, OwnKey | null>} */
   const none = { semantic_scholar: null, openalex: null };
   if (!userId || !providerKeysAvailable()) return none;
   try {
@@ -58,27 +72,38 @@ export async function loadProviderKeys(supabase, userId) {
     if (error) throw error;
     const keys = { ...none };
     for (const row of data ?? []) {
-      if (!PROVIDERS.includes(row.provider)) continue;
+      const provider = /** @type {Provider} */ (row.provider);
+      if (!PROVIDERS.includes(provider)) continue;
       try {
-        keys[row.provider] = { key: decryptProviderKey(row.encrypted_key), status: row.status };
+        keys[provider] = { key: decryptProviderKey(row.encrypted_key), status: row.status };
       } catch (decryptError) {
-        console.error("Provider key could not be decrypted; using the shared key", { provider: row.provider, message: decryptError.message });
+        console.error("Provider key could not be decrypted; using the shared key", { provider: row.provider, message: /** @type {Error} */ (decryptError).message });
       }
     }
     return keys;
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('./types.js').CodedError | null | undefined} */ (caught);
     console.error("Provider keys could not be loaded; using the shared keys", { code: error?.code, message: error?.message });
     return none;
   }
 }
 
 /** Whether an error means the user's own key was the problem: rejected, or at its own limit. */
-export function isOwnKeyProblem(error) {
+/** @param {unknown} caught */
+export function isOwnKeyProblem(caught) {
+  const error = /** @type {(Omit<import('./types.js').CodedError, "details"> & { details?: { upstream_status?: unknown } }) | null | undefined} */ (caught);
   if (error?.code === "semantic_scholar_rate_limited") return true;
   const upstream = Number(error?.details?.upstream_status);
   return upstream === 401 || upstream === 403 || upstream === 429;
 }
 
+/**
+ * @param {import('./types.js').Supabase} supabase
+ * @param {string} userId
+ * @param {Provider} provider
+ * @param {string} status
+ * @param {string | null} lastError
+ */
 async function setKeyStatus(supabase, userId, provider, status, lastError) {
   const { error } = await supabase
     .from("user_provider_keys")
@@ -93,14 +118,27 @@ async function setKeyStatus(supabase, userId, provider, status, lastError) {
  * the own key fails because of the key, it's marked failing and `shared()` runs instead; a key that
  * was failing and works again is marked ok.
  */
+/**
+ * @template T
+ * @param {{
+ *   supabase: import('./types.js').Supabase;
+ *   userId: string;
+ *   provider: Provider;
+ *   own: OwnKey | null | undefined;
+ *   run: (key: string) => Promise<T>;
+ *   shared: () => Promise<T>;
+ * }} options
+ * @returns {Promise<T>}
+ */
 export async function withOwnKeyOr({ supabase, userId, provider, own, run, shared }) {
   if (!own?.key) return shared();
   try {
     const result = await run(own.key);
     if (own.status === "failing") await setKeyStatus(supabase, userId, provider, "ok", null);
     return result;
-  } catch (error) {
-    if (!isOwnKeyProblem(error)) throw error;
+  } catch (caught) {
+    if (!isOwnKeyProblem(caught)) throw caught;
+    const error = /** @type {(Omit<import('./types.js').CodedError, "details"> & { details?: { upstream_status?: unknown } }) | null | undefined} */ (caught);
     const upstream = error?.details?.upstream_status ?? error?.status ?? null;
     await setKeyStatus(supabase, userId, provider, "failing", upstream === 429 || error?.code === "semantic_scholar_rate_limited"
       ? "rate_limited"
@@ -115,6 +153,11 @@ const TEST_DOI = "10.48550/arXiv.1706.03762";
  * Checks a key with one cheap request to the provider. "rejected" (401/403) means it isn't a key
  * the provider accepts; "unverified" means the provider couldn't be asked (network, 5xx). A 429 is
  * accepted: the key authenticated, its quota is just busy.
+ */
+/**
+ * @param {Provider} provider
+ * @param {string} key
+ * @returns {Promise<"ok" | "rejected" | "unverified">}
  */
 export async function verifyProviderKey(provider, key) {
   const request = provider === "semantic_scholar"

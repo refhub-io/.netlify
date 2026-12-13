@@ -1,5 +1,19 @@
+// @ts-check
+/**
+ * Tries OpenAlex, then Semantic Scholar when OpenAlex's failure allows it.
+ * @template T
+ * @param {{
+ *   primary: () => Promise<T>;
+ *   fallback: () => Promise<T>;
+ *   isFallbackEligible: (error: unknown) => boolean;
+ *   onProviderUsed?: (provider: 'openalex' | 'semantic_scholar') => void;
+ * }} options
+ * @returns {Promise<T>}
+ */
 export async function withProviderFallback({ primary, fallback, isFallbackEligible, onProviderUsed }) {
+  /** @type {T} */
   let value;
+  /** @type {'openalex' | 'semantic_scholar'} */
   let usedProvider;
 
   try {

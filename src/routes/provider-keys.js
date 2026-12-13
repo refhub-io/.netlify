@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Users' own Semantic Scholar / OpenAlex keys (#31). Session only (signed-in users, from the web
  * app); API keys can't read or change them.
@@ -11,26 +12,32 @@ import {
   PROVIDERS,
   encryptProviderKey,
   keyHint,
+  isProvider,
   normalizeProviderKey,
   providerKeysAvailable,
   verifyProviderKey,
 } from "../providerKeys.js";
 
-const notConfigured = (context) =>
+const notConfigured = (/** @type {import('../types.js').RequestContext} */ context) =>
   errorResponse(503, "provider_keys_not_configured", "Using your own provider keys isn't set up on this server", context.requestId);
 
-const unknownProvider = (context) =>
+const unknownProvider = (/** @type {import('../types.js').RequestContext} */ context) =>
   errorResponse(404, "unknown_provider", `Provider must be one of ${PROVIDERS.join(", ")}`, context.requestId);
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} userId
+ */
 async function listKeys(supabase, userId) {
   const { data, error } = await supabase
     .from("user_provider_keys")
     .select("provider, key_hint, status, last_error, last_used_at, updated_at")
     .eq("user_id", userId);
   if (error) throw error;
+  /** @type {Record<string, { hint: string; status: string; last_error: string | null; last_used_at: string | null; updated_at: string } | null>} */
   const keys = Object.fromEntries(PROVIDERS.map((p) => [p, null]));
   for (const row of data ?? []) {
-    if (!PROVIDERS.includes(row.provider)) continue;
+    if (!isProvider(row.provider)) continue;
     keys[row.provider] = {
       hint: row.key_hint,
       status: row.status,
@@ -42,6 +49,11 @@ async function listKeys(supabase, userId) {
   return keys;
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ */
 export async function handleListProviderKeys(supabase, principal, context) {
   if (!providerKeysAvailable()) {
     return json(200, { data: { available: false, keys: Object.fromEntries(PROVIDERS.map((p) => [p, null])) }, meta: { request_id: context.requestId } });
@@ -49,8 +61,15 @@ export async function handleListProviderKeys(supabase, principal, context) {
   return json(200, { data: { available: true, keys: await listKeys(supabase, principal.userId) }, meta: { request_id: context.requestId } });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} provider
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleSetProviderKey(supabase, principal, context, provider, event) {
-  if (!PROVIDERS.includes(provider)) return unknownProvider(context);
+  if (!isProvider(provider)) return unknownProvider(context);
   if (!providerKeysAvailable()) return notConfigured(context);
   const parsed = parseJsonBody(event);
   if (!parsed.ok) return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
@@ -77,8 +96,14 @@ export async function handleSetProviderKey(supabase, principal, context, provide
   return json(200, { data: { provider, ...(await listKeys(supabase, principal.userId))[provider] }, meta: { request_id: context.requestId } });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} provider
+ */
 export async function handleDeleteProviderKey(supabase, principal, context, provider) {
-  if (!PROVIDERS.includes(provider)) return unknownProvider(context);
+  if (!isProvider(provider)) return unknownProvider(context);
   const { error } = await supabase.from("user_provider_keys").delete().eq("user_id", principal.userId).eq("provider", provider);
   if (error) throw error;
   return json(200, { data: { provider, deleted: true }, meta: { request_id: context.requestId } });

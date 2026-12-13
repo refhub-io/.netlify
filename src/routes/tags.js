@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * V2 tag route handlers.
  *
@@ -22,6 +23,12 @@ const DEFAULT_TAG_COLOR = "#6366f1";
 
 const TAG_SELECT = "id, name, color, parent_id, depth, created_at";
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ */
 export async function handleListTags(supabase, principal, context, vaultId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
@@ -43,6 +50,13 @@ export async function handleListTags(supabase, principal, context, vaultId) {
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleCreateTag(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -80,6 +94,14 @@ export async function handleCreateTag(supabase, principal, context, vaultId, eve
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} tagId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleUpdateTag(supabase, principal, context, vaultId, tagId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -127,6 +149,13 @@ export async function handleUpdateTag(supabase, principal, context, vaultId, tag
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} tagId
+ */
 export async function handleDeleteTag(supabase, principal, context, vaultId, tagId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -144,6 +173,13 @@ export async function handleDeleteTag(supabase, principal, context, vaultId, tag
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleAttachTags(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -195,6 +231,13 @@ export async function handleAttachTags(supabase, principal, context, vaultId, ev
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleDetachTags(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {

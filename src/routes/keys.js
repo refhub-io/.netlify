@@ -1,3 +1,4 @@
+// @ts-check
 import { API_SCOPES, createApiKeySecret, hashManagedApiKey, isValidApiKeyScope } from "../auth.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
 
@@ -5,6 +6,10 @@ import { errorResponse, json, parseJsonBody } from "../http.js";
 const API_KEY_SELECT =
   "id, owner_user_id, label, description, key_prefix, scopes, expires_at, revoked_at, last_used_at, created_at, api_key_vaults(vault_id)";
 
+/**
+ * @param {Pick<import('../types.js').Row<'api_keys'>, 'id' | 'label' | 'description' | 'key_prefix' | 'scopes' | 'expires_at' | 'revoked_at' | 'last_used_at' | 'created_at'>
+ *   & { api_key_vaults?: { vault_id: string }[] | null }} record
+ */
 function serializeApiKeyRecord(record) {
   return {
     id: record.id,
@@ -20,6 +25,10 @@ function serializeApiKeyRecord(record) {
   };
 }
 
+/**
+ * @param {unknown} scopes
+ * @returns {{ value: string[]; error?: undefined; message?: undefined } | { error: 'invalid_scopes'; message: string; value?: undefined }}
+ */
 function normalizeRequestedScopes(scopes) {
   if (!Array.isArray(scopes) || scopes.length === 0) {
     return { error: "invalid_scopes", message: "Body must include a non-empty scopes array" };
@@ -38,6 +47,10 @@ function normalizeRequestedScopes(scopes) {
   return { value: normalized };
 }
 
+/**
+ * @param {unknown} expiresAt
+ * @returns {{ value: string | null; error?: undefined; message?: undefined } | { error: 'invalid_expires_at'; message: string; value?: undefined }}
+ */
 function normalizeExpiresAt(expiresAt) {
   if (expiresAt === undefined || expiresAt === null || expiresAt === "") {
     return { value: null };
@@ -59,6 +72,13 @@ function normalizeExpiresAt(expiresAt) {
   return { value: parsed.toISOString() };
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} userId
+ * @param {string[]} requestedVaultIds
+ * @returns {Promise<{ value: string[]; error?: undefined; message?: undefined; details?: undefined }
+ *   | { error: 'invalid_vault_ids'; message: string; details: string[]; value?: undefined }>}
+ */
 async function resolveManagedVaultIds(supabase, userId, requestedVaultIds) {
   const uniqueVaultIds = [...new Set(requestedVaultIds)];
   if (uniqueVaultIds.length === 0) {
@@ -102,6 +122,11 @@ async function resolveManagedVaultIds(supabase, userId, requestedVaultIds) {
   return { value: uniqueVaultIds };
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} keyId
+ * @param {string} ownerUserId
+ */
 async function fetchManagedApiKey(supabase, keyId, ownerUserId) {
   const result = await supabase
     .from("api_keys")
@@ -117,6 +142,11 @@ async function fetchManagedApiKey(supabase, keyId, ownerUserId) {
   return result.data;
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ */
 export async function handleListApiKeys(supabase, principal, context) {
   const result = await supabase
     .from("api_keys")
@@ -136,6 +166,12 @@ export async function handleListApiKeys(supabase, principal, context) {
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleCreateApiKey(supabase, principal, context, event) {
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
@@ -167,7 +203,7 @@ export async function handleCreateApiKey(supabase, principal, context, event) {
   }
 
   const requestedVaultIds = body.vault_ids || [];
-  if (requestedVaultIds.some((vaultId) => typeof vaultId !== "string" || !vaultId)) {
+  if (requestedVaultIds.some((/** @type {unknown} */ vaultId) => typeof vaultId !== "string" || !vaultId)) {
     return errorResponse(400, "invalid_vault_ids", "vault_ids must contain non-empty strings", context.requestId);
   }
 
@@ -256,6 +292,12 @@ export async function handleCreateApiKey(supabase, principal, context, event) {
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} keyId
+ */
 export async function handleRevokeApiKey(supabase, principal, context, keyId) {
   const existingKey = await fetchManagedApiKey(supabase, keyId, principal.userId);
   if (!existingKey) {
@@ -287,6 +329,12 @@ export async function handleRevokeApiKey(supabase, principal, context, keyId) {
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} keyId
+ */
 export async function handleDeleteApiKey(supabase, principal, context, keyId) {
   const existingKey = await fetchManagedApiKey(supabase, keyId, principal.userId);
   if (!existingKey) {

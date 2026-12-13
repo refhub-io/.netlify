@@ -14,6 +14,9 @@ import { getConfig } from "./config.js";
 
 /** @type {Provider[]} */
 export const PROVIDERS = ["semantic_scholar", "openalex"];
+
+/** @param {unknown} value @returns {value is Provider} */
+export const isProvider = (value) => PROVIDERS.includes(/** @type {Provider} */ (value));
 const MIN_KEY_LENGTH = 8;
 const MAX_KEY_LENGTH = 512;
 

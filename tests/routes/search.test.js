@@ -178,3 +178,39 @@ describe("handleGetVaultChanges", () => {
     expect(parseBody(res).meta.since).toBeTruthy();
   });
 });
+
+// A tag filter reads vault-copy links only: a link to a library paper has no vault_publication_id,
+// and a null in `id=in.(…)` isn't a valid uuid (refhub-io/refhub.io#267).
+describe("handleSearchItems tag filter", () => {
+  function recordingSupabase(results) {
+    const calls = [];
+    const chain = (table) => {
+      const result = results[table]?.shift() ?? { data: null, error: null };
+      const proxy = new Proxy({}, {
+        get(_, prop) {
+          if (prop === "then") return (fn) => Promise.resolve(result).then(fn);
+          if (prop === "maybeSingle" || prop === "single") return () => Promise.resolve(result);
+          return (...args) => { calls.push({ table, method: prop, args }); return proxy; };
+        },
+      });
+      return proxy;
+    };
+    return { supabase: { from: (table) => chain(table) }, calls };
+  }
+
+  it("asks for vault-copy links only, and never filters by a null id", async () => {
+    const vault = makeMockVault();
+    const { supabase, calls } = recordingSupabase({
+      vaults: [{ data: vault, error: null }],
+      vault_shares: [{ data: null, error: null }],
+      publication_tags: [{ data: [{ vault_publication_id: null }, { vault_publication_id: "pub1" }], error: null }],
+      vault_publications: [{ data: [{ id: "pub1", title: "Tagged" }], error: null, count: 1 }],
+    });
+
+    const res = await handleSearchItems(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { tag: "tag-1" } }));
+
+    expect(res.statusCode).toBe(200);
+    expect(calls).toContainEqual({ table: "publication_tags", method: "not", args: ["vault_publication_id", "is", null] });
+    expect(calls).toContainEqual({ table: "vault_publications", method: "in", args: ["id", ["pub1"]] });
+  });
+});

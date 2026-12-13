@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.4] - 2026-12-13
+
+### Fixed
+- **Searching a vault by tag reads only vault-copy tag links** (refhub-io/refhub.io#267). `GET /vaults/:id/search?tag=…` collected `vault_publication_id` from every link with the tag; a link to a library paper has none, so a `null` went into the `id=in.(…)` filter, which isn't a valid uuid. It now asks for vault-copy links only (`vault_publication_id is not null`), which is all a vault's papers can carry.
+
+### Changed
+- **The smaller routes are type-checked**: `routes/audit.js`, `export.js`, `search.js`, `sections.js`, `tags.js`, `relations.js`, `provider-keys.js`, `google-drive.js` and `keys.js` start with `// @ts-check`, with JSDoc for every handler and helper. `providerKeys.js` gains `isProvider()`, a type guard over `PROVIDERS` with the same check the routes made. The API key helpers declare their `{ value } | { error, message }` results, so a handler's `if (result.error) return …` narrows. Apart from the search fix, no behavior changes.
+
 ## [2.17.3] - 2026-12-13
 
 ### Changed

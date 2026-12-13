@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * V2 publication-relation route handlers.
  *
@@ -22,6 +23,9 @@ const RELATION_SELECT = "id, publication_id, related_publication_id, relation_ty
 // constraint (refhub.io migration). "related" is the default for new relations.
 export const RELATION_TYPES = ["cites", "extends", "builds_on", "contradicts", "reviews", "related"];
 
+/**
+ * @param {string} requestId
+ */
 function invalidRelationType(requestId) {
   return errorResponse(
     400,
@@ -32,6 +36,13 @@ function invalidRelationType(requestId) {
   );
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleListRelations(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
@@ -65,6 +76,13 @@ export async function handleListRelations(supabase, principal, context, vaultId,
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleCreateRelation(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -137,6 +155,14 @@ export async function handleCreateRelation(supabase, principal, context, vaultId
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} relationId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleUpdateRelation(supabase, principal, context, vaultId, relationId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -195,6 +221,13 @@ export async function handleUpdateRelation(supabase, principal, context, vaultId
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} relationId
+ */
 export async function handleDeleteRelation(supabase, principal, context, vaultId, relationId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {

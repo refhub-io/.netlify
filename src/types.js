@@ -68,6 +68,28 @@
  */
 
 /**
+ * A paper as the discovery routes return it, from Semantic Scholar or OpenAlex alike (refhub-cli's
+ * SemanticScholarPaper).
+ * @typedef {{
+ *   paper_id: string | null;
+ *   external_ids?: Record<string, string | undefined>;
+ *   title?: string | null;
+ *   abstract?: string | null;
+ *   year?: number | null;
+ *   venue?: string | null;
+ *   url?: string | null;
+ *   citation_count?: number | null;
+ *   open_access_pdf_url?: string | null;
+ *   authors?: { author_id: string | null; name: string | null }[];
+ * }} ProviderPaper
+ */
+
+/**
+ * A DOI's metadata from a provider, for creating a paper.
+ * @typedef {{ title: string; authors: string[]; year?: number; journal?: string; doi: string; url: string; abstract?: string; type: string }} ProviderDoiMetadata
+ */
+
+/**
  * An error carrying the API's error code (`invalid_tag_ids`, a Postgres code…), and for the ones that
  * become responses, their status and details.
  * @typedef {Error & { code?: string; status?: number; details?: unknown }} CodedError

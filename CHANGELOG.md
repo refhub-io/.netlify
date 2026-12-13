@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.7] - 2026-12-13
+
+### Changed
+- **The paper providers are type-checked** (refhub-io/refhub.io#267): `openalex.js`, `semantic-scholar.js` and `routes/semantic-scholar.js` start with `// @ts-check`. Both providers' responses are typed for the fields they read (`OpenAlexWork`, `SemanticScholarPaper`), and both normalize to one `ProviderPaper` (`src/types.js`), with `ProviderDoiMetadata` for DOI metadata. A checked request body is a `Normalized` result with literal error codes, so a route can't use the values without first handling the error. No behavior changes.
+
 ## [2.17.6] - 2026-12-13
 
 ### Changed

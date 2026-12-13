@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.18.0] - 2026-12-14
+
+### Changed
+- **Imports don't duplicate a paper the vault already has.** The rule is the web app's (refhub.io's `dupeDetection.ts`): the same DOI, without its `https://doi.org/` or `doi:` prefix and ignoring case, is the same paper; for a BibTeX entry without a DOI, the same BibTeX key. `import/doi` answers `409 duplicate_doi` with the existing paper's `item_id` and `title` in `error.details`, before looking the DOI up. `import/bibtex` skips such entries, and repeats within the file, and lists them in the new `data.duplicates` (`{ bibtex_key, title, doi, item_id }`), so importing a file twice is safe. `import/url` doesn't check.
+- **Search by DOI ignores case and the prefix.** `?doi=` was an exact, case-sensitive match on the stored value, so `10.1038/NATURE14539` or `https://doi.org/...` found nothing. LIKE's wildcards in a DOI are escaped (DOIs often contain `_`); a DOI containing `*` stays an exact match.
+- **DOI clean-up takes any case of prefix**, `DOI:` and `https://www.doi.org/` included, for imports and inbox captures (`stripDoiPrefix`, shared).
+- **The README documents vault search's parameters and the import duplicate rule.**
+
 ## [2.17.12] - 2026-12-13
 
 ### Fixed

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * V2 inbox route handlers.
  *
@@ -28,6 +29,12 @@ import { parsePagination } from "./utils.js";
 const INBOX_ITEM_SELECT =
   "id, status, source_type, source_ref, parsed_fields, suggested_vault_id, suggested_tag_ids, duplicate_of_publication_id, filed_publication_id, sort_order, created_at, updated_at";
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleListInboxItems(supabase, principal, context, event) {
   const { page, perPage, from, to } = parsePagination(event?.queryStringParameters, { defaultPerPage: 50, maxPerPage: 200 });
 
@@ -49,11 +56,19 @@ export async function handleListInboxItems(supabase, principal, context, event) 
   });
 }
 
+/** @param {import('./import.js').DoiMetadata} metadata */
 function doiMetadataToParsedFields(metadata) {
   const { type, ...rest } = metadata;
   return { ...rest, publication_type: type || "article" };
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {string} sourceType
+ * @param {string} sourceRef
+ * @param {{ [key: string]: import('../types.js').Json | undefined }} parsedFields A JSON object (the column is non-null JSON).
+ */
 async function insertInboxItem(supabase, principal, sourceType, sourceRef, parsedFields) {
   const { data, error } = await supabase
     .from("inbox_items")
@@ -71,6 +86,12 @@ async function insertInboxItem(supabase, principal, sourceType, sourceRef, parse
   return data;
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleCreateInboxItem(supabase, principal, context, event) {
   const parsed = parseJsonBody(event);
   if (!parsed.ok) {
@@ -146,7 +167,8 @@ export async function handleCreateInboxItem(supabase, principal, context, event)
     if (skippedFields.length > 0) skipped.push({ index, source_ref: sourceRef, fields: skippedFields });
     try {
       created.push(await insertInboxItem(supabase, principal, "bibtex", sourceRef, entry));
-    } catch (error) {
+    } catch (caught) {
+      const error = /** @type {import('../types.js').CodedError} */ (caught);
       firstError ??= error;
       console.error("Inbox BibTeX entry failed to save", {
         requestId: context.requestId,
@@ -170,6 +192,13 @@ export async function handleCreateInboxItem(supabase, principal, context, event)
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} itemId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleAcceptInboxItem(supabase, principal, context, itemId, event) {
   const parsed = parseJsonBody(event);
   if (!parsed.ok) {
@@ -215,8 +244,15 @@ export async function handleAcceptInboxItem(supabase, principal, context, itemId
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {string} itemId
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} [selectCols]
+ */
 async function fetchOwnPendingItem(supabase, principal, itemId, context, selectCols = "id, status") {
-  const { data: item, error } = await supabase
+  const { data, error } = await supabase
     .from("inbox_items")
     .select(selectCols)
     .eq("id", itemId)
@@ -224,6 +260,8 @@ async function fetchOwnPendingItem(supabase, principal, itemId, context, selectC
     .maybeSingle();
 
   if (error) throw error;
+  // The columns vary by caller (selectCols), so the row's type is stated here.
+  const item = /** @type {{ id: string; status: string; duplicate_of_publication_id?: string | null } | null} */ (/** @type {unknown} */ (data));
   if (!item) return { errorResponse: errorResponse(404, "inbox_item_not_found", "Inbox item not found", context.requestId) };
   if (item.status !== "pending") {
     return { errorResponse: errorResponse(409, "item_not_pending", "Inbox item is not pending", context.requestId) };
@@ -231,6 +269,12 @@ async function fetchOwnPendingItem(supabase, principal, itemId, context, selectC
   return { item };
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} itemId
+ */
 export async function handleRejectInboxItem(supabase, principal, context, itemId) {
   const found = await fetchOwnPendingItem(supabase, principal, itemId, context);
   if (found.errorResponse) return found.errorResponse;
@@ -254,6 +298,12 @@ export async function handleRejectInboxItem(supabase, principal, context, itemId
   return json(200, { data: { id: data.id }, meta: { request_id: context.requestId } });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} itemId
+ */
 export async function handlePostponeInboxItem(supabase, principal, context, itemId) {
   const found = await fetchOwnPendingItem(supabase, principal, itemId, context);
   if (found.errorResponse) return found.errorResponse;
@@ -283,6 +333,12 @@ export async function handlePostponeInboxItem(supabase, principal, context, item
   return json(200, { data, meta: { request_id: context.requestId } });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} itemId
+ */
 export async function handleMergeInboxItem(supabase, principal, context, itemId) {
   const found = await fetchOwnPendingItem(supabase, principal, itemId, context, "id, status, duplicate_of_publication_id");
   if (found.errorResponse) return found.errorResponse;
@@ -306,6 +362,12 @@ export async function handleMergeInboxItem(supabase, principal, context, itemId)
   return json(200, { data, meta: { request_id: context.requestId } });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} itemId
+ */
 export async function handleDeleteInboxItem(supabase, principal, context, itemId) {
   const { data, error } = await supabase
     .from("inbox_items")

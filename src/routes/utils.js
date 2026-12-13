@@ -9,57 +9,21 @@
 export const VAULT_SELECT =
   "id, user_id, name, description, color, public_slug, category, abstract, created_at, updated_at, visibility, archived_at";
 
-export const PUBLICATION_FIELDS = [
-  "title",
-  "authors",
-  "year",
-  "journal",
-  "volume",
-  "issue",
-  "pages",
-  "doi",
-  "url",
-  "abstract",
-  "pdf_url",
-  "bibtex_key",
-  "publication_type",
-  "notes",
-  "booktitle",
-  "chapter",
-  "edition",
-  "editor",
-  "howpublished",
-  "institution",
-  "number",
-  "organization",
-  "publisher",
-  "school",
-  "series",
-  "type",
-  "eid",
-  "isbn",
-  "issn",
-  "keywords",
-  "reading_state",
-  "important",
-];
+// The column lists are literal strings, so Supabase's types parse them: each select is checked
+// against the schema, and its rows come back typed. The field arrays are derived from them.
 
-export const VAULT_PUBLICATION_FIELDS = [
-  "id",
-  "vault_id",
-  "original_publication_id",
-  "created_by",
-  "version",
-  "created_at",
-  "updated_at",
-  "section_id",
-  "section_position",
-  "featured",
-  "featured_note",
-  ...PUBLICATION_FIELDS,
-];
+/** A paper's bibliographic columns. */
+export const PUBLICATION_SELECT =
+  "title, authors, year, journal, volume, issue, pages, doi, url, abstract, pdf_url, bibtex_key, publication_type, notes, booktitle, chapter, edition, editor, howpublished, institution, number, organization, publisher, school, series, type, eid, isbn, issn, keywords, reading_state, important";
 
-export const VAULT_PUBLICATION_SELECT = VAULT_PUBLICATION_FIELDS.join(", ");
+export const PUBLICATION_FIELDS = PUBLICATION_SELECT.split(", ");
+
+/** A vault copy's own columns, then its bibliographic ones. */
+export const VAULT_PUBLICATION_SELECT = /** @type {const} */ (
+  `id, vault_id, original_publication_id, created_by, version, created_at, updated_at, section_id, section_position, featured, featured_note, ${PUBLICATION_SELECT}`
+);
+
+export const VAULT_PUBLICATION_FIELDS = VAULT_PUBLICATION_SELECT.split(", ");
 
 /**
  * Pick only the allowed publication fields from an arbitrary input object.
@@ -271,7 +235,7 @@ export async function createVaultPublicationAs(supabase, vaultId, data, actorUse
  * for the named user. Returns `{ error }`.
  * @param {import('../types.js').Supabase} supabase
  * @param {{ itemId: string; vaultId: string; patch: import('../types.js').PaperFields; actorUserId: string }} options
- * @returns {Promise<{ error: unknown }>}
+ * @returns {Promise<{ error: import('@supabase/supabase-js').PostgrestError | null }>}
  */
 export async function updateVaultPublicationAs(supabase, { itemId, vaultId, patch, actorUserId }) {
   if (supabase.actsAsUser) {

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * V2 vault lifecycle route handlers.
  *
@@ -26,6 +27,12 @@ const SHARE_SELECT = "id, shared_with_email, shared_with_user_id, shared_with_na
 // Vault CRUD
 // ---------------------------------------------------------------------------
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleCreateVault(supabase, principal, context, event) {
   const parsed = parseJsonBody(event);
   if (!parsed.ok) {
@@ -43,6 +50,7 @@ export async function handleCreateVault(supabase, principal, context, event) {
     return errorResponse(400, "invalid_body", "public_slug is required for public visibility", context.requestId);
   }
 
+  /** @type {import('../types.js').Insert<'vaults'>} */
   const row = {
     user_id: principal.userId,
     name: body.name.trim(),
@@ -66,6 +74,13 @@ export async function handleCreateVault(supabase, principal, context, event) {
   return json(201, { data: vault, meta: { request_id: context.requestId } });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleUpdateVault(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
@@ -107,6 +122,12 @@ export async function handleUpdateVault(supabase, principal, context, vaultId, e
   return json(200, { data: vault, meta: { request_id: context.requestId } });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ */
 export async function handleDeleteVault(supabase, principal, context, vaultId) {
   // allowArchived: an archived vault is otherwise permanently read-only, but
   // the owner can still delete it outright -- this is the one deliberate
@@ -126,6 +147,12 @@ export async function handleDeleteVault(supabase, principal, context, vaultId) {
 // Archive
 // ---------------------------------------------------------------------------
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ */
 export async function handleArchiveVault(supabase, principal, context, vaultId) {
   // No allowArchived here: an already-archived vault correctly 409s as
   // vault_archived rather than hitting the DB trigger's raw exception.
@@ -151,6 +178,13 @@ export async function handleArchiveVault(supabase, principal, context, vaultId) 
 // Visibility
 // ---------------------------------------------------------------------------
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleUpdateVaultVisibility(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
@@ -176,6 +210,7 @@ export async function handleUpdateVaultVisibility(supabase, principal, context, 
     return errorResponse(400, "invalid_body", "public_slug is required for public visibility", context.requestId);
   }
 
+  /** @type {{ visibility: import('../types.js').Vault['visibility']; public_slug?: string | null }} */
   const updateRow = { visibility: body.visibility };
   // public: always set (required and validated above)
   // private: always clear
@@ -204,6 +239,12 @@ export async function handleUpdateVaultVisibility(supabase, principal, context, 
 // Shares
 // ---------------------------------------------------------------------------
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ */
 export async function handleListVaultShares(supabase, principal, context, vaultId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
@@ -227,6 +268,13 @@ export async function handleListVaultShares(supabase, principal, context, vaultI
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleCreateVaultShare(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
@@ -249,6 +297,7 @@ export async function handleCreateVaultShare(supabase, principal, context, vault
     return errorResponse(400, "invalid_body", "role must be viewer or editor", context.requestId);
   }
 
+  /** @type {import('../types.js').Insert<'vault_shares'>} */
   const shareRow = {
     vault_id: vaultId,
     shared_with_email: trimmedEmail.toLowerCase(),
@@ -276,6 +325,14 @@ export async function handleCreateVaultShare(supabase, principal, context, vault
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} shareId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleUpdateVaultShare(supabase, principal, context, vaultId, shareId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
@@ -309,6 +366,13 @@ export async function handleUpdateVaultShare(supabase, principal, context, vault
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} shareId
+ */
 export async function handleDeleteVaultShare(supabase, principal, context, vaultId, shareId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
@@ -329,6 +393,11 @@ export async function handleDeleteVaultShare(supabase, principal, context, vault
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} vaultId
+ * @param {string} userId
+ */
 export async function loadVaultContents(supabase, vaultId, userId) {
   // Paged and batched (fetchAllRows, fetchRowsForIds): a large vault passes PostgREST's row limit
   // and URL length, which cut the answer short or refuse it (900 papers, 11,000 tag links).
@@ -349,7 +418,9 @@ export async function loadVaultContents(supabase, vaultId, userId) {
     .order("created_at", { ascending: true })
     .order("id", { ascending: true }));
 
+  /** @type {import('../types.js').Row<'publication_tags'>[]} */
   let publicationTags = [];
+  /** @type {Awaited<ReturnType<typeof fetchRelationsTouching>>} */
   let relations = [];
 
   if (publicationIds.length > 0) {
@@ -371,6 +442,11 @@ export async function loadVaultContents(supabase, vaultId, userId) {
   };
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ */
 export async function handleListVaults(supabase, principal, context) {
   const ownedResult = await supabase
     .from("vaults")
@@ -393,6 +469,7 @@ export async function handleListVaults(supabase, principal, context) {
   }
 
   const sharedVaultIds = [...new Set((sharedResult.data || []).map((entry) => entry.vault_id))];
+  /** @type {import('../types.js').Vault[]} */
   let sharedVaults = [];
 
   if (sharedVaultIds.length > 0) {
@@ -422,8 +499,9 @@ export async function handleListVaults(supabase, principal, context) {
     return collection.findIndex((candidate) => candidate.id === vault.id) === index;
   });
 
-  const allowedVaults = principal.restrictedVaultIds
-    ? allVaults.filter((vault) => principal.restrictedVaultIds.has(vault.id))
+  const restrictedVaultIds = principal.restrictedVaultIds;
+  const allowedVaults = restrictedVaultIds
+    ? allVaults.filter((vault) => restrictedVaultIds.has(vault.id))
     : allVaults;
 
   const countByVaultId = await countItemsPerVault(supabase, allowedVaults.map((vault) => vault.id));
@@ -440,6 +518,12 @@ export async function handleListVaults(supabase, principal, context) {
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ */
 export async function handleReadVault(supabase, principal, context, vaultId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {

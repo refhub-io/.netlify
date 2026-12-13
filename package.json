@@ -1,13 +1,13 @@
 {
   "name": "@refhub/api",
   "private": true,
-  "version": "2.17.4",
+  "version": "2.17.5",
   "type": "module",
   "description": "refhub netlify api",
   "scripts": {
     "check": "node scripts/check-syntax.mjs",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "node scripts/check-ts-coverage.mjs && tsc -p tsconfig.json",
     "types:sync": "curl -fsSL https://raw.githubusercontent.com/refhub-io/refhub.io/main/src/integrations/supabase/types.ts -o src/generated/database.ts"
   },
   "dependencies": {

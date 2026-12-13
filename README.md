@@ -102,8 +102,11 @@ POST   /api/v1/pdf-metadata
 ```
 .netlify/
   functions/
-    api-v1.js          ← versioned router and handlers
+    api-v1.js          ← the netlify function: web Request → handler event → Response
+    pdf-content.mjs    ← streams a drive pdf for a signed download link
   src/
+    handler.js         ← authenticates, routes and maps errors for every /api/v1 request
+    router.js          ← the route table: method, path, scope, rls or service role
     auth.js            ← api-key parsing, hashing, verification, scope checks
     config.js          ← required env vars and runtime knobs
     export.js          ← json and bibtex export helpers
@@ -112,11 +115,11 @@ POST   /api/v1/pdf-metadata
     semantic-scholar.js← semantic scholar proxy normalization/helpers
     bibtex.js          ← bibtex parsing/serialization helpers
     routes/            ← v2 vaults/items/tags/relations/search/import/audit handlers
-  netlify.toml         ← redirects and function settings
+  netlify.toml         ← function settings
   package.json
 ```
 
-all `/api/v1/*` traffic is routed to `/.netlify/functions/api-v1` via `netlify.toml`.
+all `/api/v1/*` traffic goes to the `api-v1` function, at the paths in its `config` (Netlify's current function format, refhub-io/.netlify#68). `functions/api-v1.js` converts the web `Request` to the event `src/handler.js` reads, and its result back to a `Response`.
 
 ---
 

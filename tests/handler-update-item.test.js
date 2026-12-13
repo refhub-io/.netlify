@@ -9,7 +9,7 @@ vi.mock("../src/auth.js", async (importOriginal) => {
 });
 
 import { authenticateApiKey } from "../src/auth.js";
-import { handler } from "../functions/api-v1.js";
+import { handler } from "../src/handler.js";
 import { makeApiKeyPrincipal, makeCapturingSupabaseMulti, parseBody } from "./helpers.js";
 
 const VAULT = { id: "vault-1", user_id: "user-test", visibility: "private" };

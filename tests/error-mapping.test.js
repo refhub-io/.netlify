@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-const { toSafeErrorResponse } = await import("../functions/api-v1.js");
+const { toSafeErrorResponse } = await import("../src/handler.js");
 
 const body = (res) => JSON.parse(res.body);
 

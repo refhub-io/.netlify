@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.14] - 2026-12-14
+
+### Changed
+- **The API's function uses Netlify's current format** (#68): Netlify refuses deploys containing functions in Lambda compatibility mode from 1 July 2027. `functions/api-v1.js` is now `export default (req, context) => Response` with `config.path` `["/api/v1", "/api/v1/*"]`; the `netlify.toml` redirect is gone (with a path set, the function isn't served at `/.netlify/functions/api-v1`, which no client calls). The API itself moved unchanged to `src/handler.js`, still taking the Lambda-style event; `src/netlify-adapter.js` converts at the boundary as Lambda compatibility mode did (JSON and text bodies as text, binary ones base64; the client IP from Netlify's header, else `context.ip`). Every route and response is unchanged.
+
 ## [2.17.12] - 2026-12-13
 
 ### Fixed

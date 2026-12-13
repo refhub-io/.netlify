@@ -114,6 +114,43 @@ describe("handleCreateRelation", () => {
     expect(res.statusCode).toBe(201);
     expect(parseBody(res).data.id).toBe("r1");
   });
+
+  it("returns 409 relation_exists with the existing relation when the pair already has one", async () => {
+    const vault = makeMockVault();
+    const existing = { id: "r1", publication_id: "p1", related_publication_id: "p2", relation_type: "cites" };
+    const supabase = makeMockSupabaseMulti({
+      vaults: [{ data: vault, error: null }],
+      vault_shares: [{ data: null, error: null }],
+      vault_publications: [{ data: [{ id: "p1" }, { id: "p2" }], error: null }],
+      publication_relations: [
+        { data: null, error: { code: "23505", message: 'duplicate key value violates unique constraint "unique_relation"' } },
+        { data: existing, error: null },
+      ],
+    });
+    const event = makeEvent({ body: JSON.stringify({ publication_id: "p1", related_publication_id: "p2", relation_type: "extends" }) });
+
+    const res = await handleCreateRelation(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
+
+    expect(res.statusCode).toBe(409);
+    const body = parseBody(res);
+    expect(body.error.code).toBe("relation_exists");
+    expect(body.error.details).toEqual({ relation_id: "r1", relation_type: "cites" });
+    // The constraint's name stays in the server's logs.
+    expect(res.body).not.toContain("unique_relation");
+  });
+
+  it("still throws any other database error", async () => {
+    const vault = makeMockVault();
+    const supabase = makeMockSupabaseMulti({
+      vaults: [{ data: vault, error: null }],
+      vault_shares: [{ data: null, error: null }],
+      vault_publications: [{ data: [{ id: "p1" }, { id: "p2" }], error: null }],
+      publication_relations: [{ data: null, error: { code: "42501", message: "denied" } }],
+    });
+    const event = makeEvent({ body: JSON.stringify({ publication_id: "p1", related_publication_id: "p2" }) });
+
+    await expect(handleCreateRelation(supabase, makeApiKeyPrincipal(), CTX, vault.id, event)).rejects.toMatchObject({ code: "42501" });
+  });
 });
 
 // ─── handleUpdateRelation ────────────────────────────────────────────────────

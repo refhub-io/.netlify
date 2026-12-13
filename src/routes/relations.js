@@ -144,6 +144,23 @@ export async function handleCreateRelation(supabase, principal, context, vaultId
     .select(RELATION_SELECT)
     .single();
 
+  // The database allows one relation per ordered pair, whatever its type (unique_relation): answer
+  // with the one that's there, so the caller can update its type instead.
+  if (error?.code === "23505") {
+    const { data: existing } = await supabase
+      .from("publication_relations")
+      .select(RELATION_SELECT)
+      .eq("publication_id", body.publication_id)
+      .eq("related_publication_id", body.related_publication_id)
+      .maybeSingle();
+    return errorResponse(
+      409,
+      "relation_exists",
+      "These two items already have a relation in this direction; change its type with PATCH instead",
+      context.requestId,
+      existing ? { relation_id: existing.id, relation_type: existing.relation_type } : undefined,
+    );
+  }
   if (error) throw error;
 
   await touchVaultUpdatedAt(supabase, vaultId);

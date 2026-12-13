@@ -589,6 +589,8 @@ bibtex keys and escaping match the web app's export (pinned by `tests/fixtures/b
 
 `POST` and `PATCH /api/v1/vaults/:vaultId/relations[/:relationId]` accept one of `cites`, `extends`, `builds_on`, `contradicts`, `reviews` or `related` (the default on create). anything else returns `400 invalid_relation_type`, with the allowed values in `error.details.allowed`. the database enforces the same list.
 
+two items have at most one relation in each direction, whatever its type: creating a second one for the same `publication_id` → `related_publication_id` returns `409 relation_exists`, with the existing relation's `relation_id` and `relation_type` in `error.details` (change its type with `PATCH`). the reverse direction is a separate pair.
+
 ---
 
 ## // audit logging

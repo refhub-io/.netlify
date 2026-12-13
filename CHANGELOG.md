@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.12] - 2026-12-13
+
+### Fixed
+- **Creating a relation two items already have answers `409 relation_exists`**, not `500 internal_error`. The database allows one relation per ordered pair whatever its type (`unique_relation`), and the route let the violation through as an unexpected error. The 409 carries the existing relation's `relation_id` and `relation_type` in `error.details`, so a caller can change its type with `PATCH` instead; the reverse direction is a separate pair. Found while checking refhub-skill against the API.
+
 ## [2.17.11] - 2026-12-13
 
 ### Fixed

@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.6] - 2026-12-13
+
+### Changed
+- **The PDF routes and the export formats are type-checked** (refhub-io/refhub.io#267): `routes/pdf.js`, `functions/pdf-content.mjs` (the PDF download function), `export.js` (BibTeX and JSON exports) and `bibtex.js` (the BibTeX parser) start with `// @ts-check`, with JSDoc for every function. A parsed entry is a `BibtexEntry`; an exported paper an `ExportPaper` (any of a vault copy's columns). `createPdfContentTicket()` and `getDriveFileMetadataForUser()` in `google-drive.js` get JSDoc ahead of that file's turn, since the PDF route calls them. No behavior changes.
+
 ## [2.17.5] - 2026-12-13
 
 ### Changed

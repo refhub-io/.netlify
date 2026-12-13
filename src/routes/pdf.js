@@ -1,3 +1,4 @@
+// @ts-check
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import {
   MAX_STREAMED_PDF_BYTES,
@@ -20,6 +21,10 @@ import { redactUrl } from "../safeFetch.js";
 // vault-item /pdf route, which still accepts a JSON { source_url } body for
 // server-side fetches; the publications/pdf route was raw-bytes-only and has
 // been replaced outright by /publications/:publicationId/pdf/session + /complete.
+/**
+ * @param {string[]} route
+ * @param {string | undefined} method
+ */
 export function isVaultItemPdfUploadRoute(route, method) {
   if (method !== "POST") {
     return false;
@@ -31,6 +36,10 @@ export function isVaultItemPdfUploadRoute(route, method) {
   );
 }
 
+/**
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {import('../types.js').RequestContext} context
+ */
 export function rejectRawPdfBodyIfPresent(event, context) {
   const contentType = getHeader(event, "content-type") || "";
   if (!/application\/pdf|application\/octet-stream/i.test(contentType)) {
@@ -46,6 +55,11 @@ export function rejectRawPdfBodyIfPresent(event, context) {
   );
 }
 
+/**
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {import('../types.js').Principal} principal
+ */
 export async function handlePdfMetadataRoute(context, event, principal) {
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
@@ -67,7 +81,8 @@ export async function handlePdfMetadataRoute(context, event, principal) {
       referer,
       maxBytes: 10 * 1024 * 1024,
     });
-  } catch (fetchErr) {
+  } catch (caught) {
+    const fetchErr = /** @type {Error} */ (caught);
     // PDF not accessible from the server (e.g. institutional IP auth, 403, etc.).
     // Return empty metadata with a note rather than letting this throw a 500 —
     // the extension already handles null/empty metadata gracefully.
@@ -96,6 +111,10 @@ export async function handlePdfMetadataRoute(context, event, principal) {
   });
 }
 
+/**
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {string} name
+ */
 function getHeader(event, name) {
   const target = name.toLowerCase();
   for (const [key, value] of Object.entries(event.headers || {})) {
@@ -104,6 +123,14 @@ function getHeader(event, name) {
   return null;
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {string} vaultId
+ * @param {string} itemId
+ */
 export async function handleUploadItemPdf(supabase, principal, context, event, vaultId, itemId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -170,6 +197,12 @@ export async function handleUploadItemPdf(supabase, principal, context, event, v
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} publicationId
+ */
 export async function handleCreatePublicationPdfDriveSession(supabase, principal, context, publicationId) {
   const { data: publication, error: publicationError } = await supabase
     .from("publications")
@@ -195,6 +228,13 @@ export async function handleCreatePublicationPdfDriveSession(supabase, principal
   return json(200, { data: session, meta: { request_id: context.requestId } });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {string} publicationId
+ */
 export async function handleCompletePublicationPdfDriveUpload(supabase, principal, context, event, publicationId) {
   const { data: publication, error: publicationError } = await supabase
     .from("publications")
@@ -229,6 +269,13 @@ export async function handleCompletePublicationPdfDriveUpload(supabase, principa
   return json(200, { data: result, meta: { request_id: context.requestId } });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} itemId
+ */
 export async function handleCreatePdfDriveSession(supabase, principal, context, vaultId, itemId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -259,6 +306,14 @@ export async function handleCreatePdfDriveSession(supabase, principal, context, 
   return json(200, { data: session, meta: { request_id: context.requestId } });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {string} vaultId
+ * @param {string} itemId
+ */
 export async function handleCompletePdfDriveUpload(supabase, principal, context, event, vaultId, itemId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -307,6 +362,11 @@ export async function handleCompletePdfDriveUpload(supabase, principal, context,
  *
  * It's the caller's own copy of the PDF, as everywhere else in the API (drive_pdf_url): the file in
  * their linked Drive, for this vault's copy of the paper, or else the paper's own record.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} itemId
  */
 export async function handleGetItemPdfContent(supabase, principal, context, vaultId, itemId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
@@ -346,10 +406,12 @@ export async function handleGetItemPdfContent(supabase, principal, context, vaul
     return errorResponse(404, "pdf_not_found", "This item has no PDF in your Google Drive", context.requestId);
   }
 
+  /** @type {{ trashed?: boolean; size?: string | number; name?: string } | null} */
   let file;
   try {
     file = await getDriveFileMetadataForUser(supabase, principal.userId, fileId);
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('../types.js').CodedError} */ (caught);
     if (error?.code === "google_drive_not_linked") {
       return errorResponse(409, "google_drive_not_linked", "Link Google Drive to download its PDFs", context.requestId);
     }
@@ -367,7 +429,7 @@ export async function handleGetItemPdfContent(supabase, principal, context, vaul
     return errorResponse(413, "pdf_too_large", `The PDF is ${size} bytes; downloads through the API are limited to ${MAX_STREAMED_PDF_BYTES}. Open it in Google Drive instead.`, context.requestId, {
       size_bytes: size,
       max_bytes: MAX_STREAMED_PDF_BYTES,
-      drive_pdf_url: asset.stored_pdf_url ?? null,
+      drive_pdf_url: asset?.stored_pdf_url ?? null,
     });
   }
 

@@ -44,7 +44,7 @@ function getSafeCorsHeaders(event) {
  * @param {unknown} caught
  * @param {string} requestId
  */
-function toSafeErrorResponse(caught, requestId) {
+export function toSafeErrorResponse(caught, requestId) {
   const error = /** @type {import('../src/types.js').CodedError | null | undefined} */ (caught);
   if (error?.code === "google_drive_not_configured") {
     return errorResponse(
@@ -54,6 +54,11 @@ function toSafeErrorResponse(caught, requestId) {
       requestId,
       error.details,
     );
+  }
+
+  // A Google Drive action for an account that hasn't linked Drive, from any route.
+  if (error?.code === "google_drive_not_linked") {
+    return errorResponse(409, error.code, error.message, requestId);
   }
 
   if (error?.code === "invalid_tag_ids") {

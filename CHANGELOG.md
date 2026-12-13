@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.8] - 2026-12-13
+
+### Changed
+- **The Google Drive integration is type-checked** (refhub-io/refhub.io#267): `google-drive.js` starts with `// @ts-check`. A stored link is a `DriveLink` row, a PDF asset a `PdfAssetRecord`; Google's token and Drive file responses are typed (`GoogleTokens`, `DriveFile`); `requireGoogleDriveConfig()` returns a `GoogleDriveConfig` with the five settings it checked. `src/declarations/pdf-parse.d.ts` types the one `pdf-parse` call, since that package ships no types. No behavior changes.
+
 ## [2.17.7] - 2026-12-13
 
 ### Changed

@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.9] - 2026-12-13
+
+### Fixed
+- **A Google Drive API error now has a code string.** When a server-side PDF upload failed on a Drive API error, the response's `code` was Google's whole error object (`{ code, message, errors }`) instead of a string, because Drive answers errors as an object where Google's OAuth endpoints answer a string. The new `googleErrorCode()` keeps an OAuth error string (`invalid_grant`) and gives anything else `<request>_failed`, so a failed upload reports `google_drive_upload_failed`. Found while type-checking `google-drive.js` (#88).
+
 ## [2.17.8] - 2026-12-13
 
 ### Changed

@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.13] - 2026-12-14
+
+### Added
+- **ESLint**, in the required CI job (`npm run lint`, after the typecheck). ESLint's recommended rules for Node, plus typescript-eslint's `ban-ts-comment`, so type checking can't be switched off with `// @ts-nocheck` or `// @ts-ignore` (a follow-up to refhub-io/refhub.io#267). Same packages and majors as refhub.io's config.
+
+### Fixed
+- What the rules found, none of it changing behavior: two needless `\"` escapes in the export's `content-disposition` template; an unused `principal` parameter in the PDF metadata route, now `_principal` (the route table passes it); unused imports and variables in four test files. The file-name sanitizer's control-character regex keeps its rule with a comment saying it's deliberate.
+
 ## [2.17.12] - 2026-12-13
 
 ### Fixed

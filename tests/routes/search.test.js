@@ -3,7 +3,6 @@ import { handleSearchItems, handleGetVaultStats, handleGetVaultChanges } from ".
 import {
   makeMockSupabase,
   makeMockSupabaseMulti,
-  makeCapturingSupabaseMulti,
   makeApiKeyPrincipal,
   makeContext,
   makeEvent,

@@ -652,6 +652,7 @@ export async function disconnectGoogleDriveForUser(supabase, userId) {
 /** @param {string} input */
 function sanitizeFileName(input) {
   return input
+    // eslint-disable-next-line no-control-regex -- stripping control characters from a file name is the point
     .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()

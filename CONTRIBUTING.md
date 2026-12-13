@@ -50,8 +50,11 @@ Run the relevant checks before opening a PR:
 
 ```sh
 npm run check
+npm run typecheck
 npm test
 ```
+
+`npm run typecheck` checks the files that start with `// @ts-check` against the JSDoc types in `src/types.js` (refhub-io/refhub.io#267). Those types come from `src/generated/database.ts`, a verbatim copy of refhub.io's generated database types: when refhub.io's schema changes, CI's "Database types" job turns red; run `npm run types:sync` and commit the copy. Opt a file in by adding `// @ts-check` and the JSDoc its errors ask for; `src/routes/utils.js` is the first.
 
 Some tests require local placeholder env:
 

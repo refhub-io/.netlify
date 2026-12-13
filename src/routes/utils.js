@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Shared constants and helpers used across V2 route modules.
  *
@@ -64,8 +65,11 @@ export const VAULT_PUBLICATION_SELECT = VAULT_PUBLICATION_FIELDS.join(", ");
  * Pick only the allowed publication fields from an arbitrary input object.
  * Always sets default arrays for authors / editor / keywords and defaults
  * publication_type to 'article' if absent.
+ * @param {Record<string, unknown>} input
+ * @returns {import('../types.js').PaperFields}
  */
 export function pickPublicationFields(input) {
+  /** @type {Record<string, unknown>} */
   const row = {};
   for (const field of PUBLICATION_FIELDS) {
     if (input[field] !== undefined) {
@@ -76,7 +80,7 @@ export function pickPublicationFields(input) {
   if (!row.editor) row.editor = [];
   if (!row.keywords) row.keywords = [];
   if (!row.publication_type) row.publication_type = "article";
-  return row;
+  return /** @type {import('../types.js').PaperFields} */ (row);
 }
 
 /**
@@ -86,21 +90,28 @@ export function pickPublicationFields(input) {
  * are correct for creating a new row but wipe existing values when reused
  * for a partial update, since any field the caller omits should stay
  * untouched.
+ * @param {Record<string, unknown>} input
+ * @returns {import('../types.js').PaperFields}
  */
 export function pickPublicationFieldsForUpdate(input) {
+  /** @type {Record<string, unknown>} */
   const row = {};
   for (const field of PUBLICATION_FIELDS) {
     if (input[field] !== undefined) {
       row[field] = input[field];
     }
   }
-  return row;
+  return /** @type {import('../types.js').PaperFields} */ (row);
 }
 
 /**
  * Validate that all provided tag IDs belong to the given vault.
  * Throws an error with code 'invalid_tag_ids' if any are missing.
  * Returns the original tagIds array unchanged on success.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} vaultId
+ * @param {string[] | null | undefined} tagIds
+ * @returns {Promise<string[]>}
  */
 export async function validateVaultTagIds(supabase, vaultId, tagIds) {
   if (!tagIds || tagIds.length === 0) return [];
@@ -116,7 +127,7 @@ export async function validateVaultTagIds(supabase, vaultId, tagIds) {
   const found = new Set((data || []).map((t) => t.id));
   const missing = tagIds.filter((id) => !found.has(id));
   if (missing.length > 0) {
-    const err = new Error(`Unknown vault tag ids: ${missing.join(", ")}`);
+    const err = /** @type {import('../types.js').CodedError} */ (new Error(`Unknown vault tag ids: ${missing.join(", ")}`));
     err.code = "invalid_tag_ids";
     throw err;
   }
@@ -141,13 +152,18 @@ export async function validateVaultTagIds(supabase, vaultId, tagIds) {
  * here, any vault collaborator with read access would see every uploader's
  * Drive link, not just their own. This must stay an explicit filter, not a
  * default, since there is no RLS backstop on this code path.
+ * @template {{ id: string; original_publication_id?: string | null }} T
+ * @param {import('../types.js').Supabase} supabase
+ * @param {T[] | null | undefined} items
+ * @param {string} userId
+ * @returns {Promise<(T & { drive_pdf_url: string | null })[]>}
  */
 export async function attachDrivePdfUrls(supabase, items, userId) {
-  if (!items || items.length === 0) return items ?? [];
+  if (!items || items.length === 0) return [];
 
   const vaultPublicationIds = items.map((item) => item.id).filter(Boolean);
   const originalPublicationIds = [
-    ...new Set(items.map((item) => item.original_publication_id).filter(Boolean)),
+    ...new Set(items.map((item) => item.original_publication_id).filter((id) => typeof id === "string")),
   ];
 
   // In batches: a whole vault's ids don't fit in one URL.
@@ -173,11 +189,13 @@ export async function attachDrivePdfUrls(supabase, items, userId) {
   const vaultAssetsResult = { data: vaultAssets };
   const publicationAssetsResult = { data: publicationAssets };
 
+  /** @type {Map<string, string | null>} */
   const byPublicationId = new Map();
   for (const row of publicationAssetsResult.data || []) {
     if (row.publication_id) byPublicationId.set(row.publication_id, row.stored_pdf_url ?? null);
   }
 
+  /** @type {Map<string, string | null>} */
   const byVaultPublicationId = new Map();
   for (const row of vaultAssetsResult.data || []) {
     if (row.vault_publication_id) byVaultPublicationId.set(row.vault_publication_id, row.stored_pdf_url ?? null);
@@ -202,6 +220,9 @@ export async function attachDrivePdfUrls(supabase, items, userId) {
  *
  * Errors are logged but do NOT propagate — a failure here must never abort
  * the parent operation.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} vaultId
+ * @returns {Promise<void>}
  */
 export async function touchVaultUpdatedAt(supabase, vaultId) {
   const { error } = await supabase
@@ -218,6 +239,11 @@ export async function touchVaultUpdatedAt(supabase, vaultId) {
  * Creates a paper in a vault for `actorUserId`, in one transaction: its canonical record and the
  * vault's copy, or neither (refhub.io's create_vault_publication_as(), which also checks that the
  * user can edit the vault). Returns the copy with VAULT_PUBLICATION_SELECT's fields.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} vaultId
+ * @param {import('../types.js').PaperFields} data
+ * @param {string} actorUserId
+ * @returns {Promise<import('../types.js').Item>}
  */
 export async function createVaultPublicationAs(supabase, vaultId, data, actorUserId) {
   // A user-scoped client (#49) calls the web app's create_vault_publication(), which takes the user
@@ -232,9 +258,10 @@ export async function createVaultPublicationAs(supabase, vaultId, data, actorUse
       p_actor_user_id: actorUserId,
     });
   if (error) throw error;
-  const row = created?.publication;
+  // The function returns JSON: { publication: the copy's row, publication_tags }.
+  const row = /** @type {{ publication?: Record<string, unknown> } | null} */ (created)?.publication;
   if (!row) throw new Error("create_vault_publication returned no paper");
-  return Object.fromEntries(VAULT_PUBLICATION_FIELDS.map((field) => [field, row[field] ?? null]));
+  return /** @type {import('../types.js').Item} */ (Object.fromEntries(VAULT_PUBLICATION_FIELDS.map((field) => [field, row[field] ?? null])));
 }
 
 /**
@@ -242,6 +269,9 @@ export async function createVaultPublicationAs(supabase, vaultId, data, actorUse
  * as the web app does. A user-scoped client calls update_vault_publication(), which checks the
  * session's user can edit the paper; the service role calls update_vault_publication_with_rollup()
  * for the named user. Returns `{ error }`.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {{ itemId: string; vaultId: string; patch: import('../types.js').PaperFields; actorUserId: string }} options
+ * @returns {Promise<{ error: unknown }>}
  */
 export async function updateVaultPublicationAs(supabase, { itemId, vaultId, patch, actorUserId }) {
   if (supabase.actsAsUser) {
@@ -261,11 +291,14 @@ export async function updateVaultPublicationAs(supabase, { itemId, vaultId, patc
  * The paging contract of every list endpoint: `page` (from 1) and `per_page`, with `limit` as a
  * deprecated alias for `per_page`. A missing, zero or malformed size falls back to the endpoint's
  * default; sizes are capped at its maximum. Returns the 0-based row range for `.range(from, to)`.
+ * @param {Record<string, string | undefined> | null | undefined} params
+ * @param {{ defaultPerPage: number; maxPerPage: number }} limits
+ * @returns {{ page: number; perPage: number; from: number; to: number }}
  */
 export function parsePagination(params, { defaultPerPage, maxPerPage }) {
   const query = params || {};
-  const page = Math.max(1, parseInt(query.page, 10) || 1);
-  const requested = parseInt(query.per_page || query.limit, 10);
+  const page = Math.max(1, parseInt(query.page ?? "", 10) || 1);
+  const requested = parseInt(query.per_page || query.limit || "", 10);
   const perPage = Math.min(maxPerPage, Math.max(1, requested || defaultPerPage));
   const from = (page - 1) * perPage;
   return { page, perPage, from, to: from + perPage - 1 };
@@ -282,8 +315,12 @@ export function parsePagination(params, { defaultPerPage, maxPerPage }) {
 export const ID_BATCH = 150;
 export const PAGE_ROWS = 1000;
 
-/** Every row `makeQuery()` matches, a page at a time. The query must be ordered, so pages don't overlap. */
+/** Every row `makeQuery()` matches, a page at a time. The query must be ordered, so pages don't overlap. * @template T
+ * @param {() => { range(from: number, to: number): PromiseLike<{ data: T[] | null; error: unknown }> }} makeQuery
+ * @returns {Promise<T[]>}
+ */
 export async function fetchAllRows(makeQuery) {
+  /** @type {T[]} */
   const rows = [];
   for (let from = 0; ; from += PAGE_ROWS) {
     const { data, error } = await makeQuery().range(from, from + PAGE_ROWS - 1);
@@ -293,8 +330,13 @@ export async function fetchAllRows(makeQuery) {
   }
 }
 
-/** fetchAllRows for each batch of `ids`: `makeQuery(batch)` filters by that batch. */
+/** fetchAllRows for each batch of `ids`: `makeQuery(batch)` filters by that batch. * @template T
+ * @param {string[]} ids
+ * @param {(batch: string[]) => { range(from: number, to: number): PromiseLike<{ data: T[] | null; error: unknown }> }} makeQuery
+ * @returns {Promise<T[]>}
+ */
 export async function fetchRowsForIds(ids, makeQuery) {
+  /** @type {T[]} */
   const rows = [];
   for (let i = 0; i < ids.length; i += ID_BATCH) {
     const batch = ids.slice(i, i + ID_BATCH);
@@ -310,8 +352,12 @@ const COUNT_CONCURRENCY = 8;
  * request per vault, a few at a time, so no rows are transferred. Counting fetched rows instead
  * undercounts: PostgREST returns at most 1000 rows, so once a user's vaults held more than 1000
  * papers between them, the vault list's item_count values summed to 1000.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string[]} vaultIds
+ * @returns {Promise<Map<string, number>>}
  */
 export async function countItemsPerVault(supabase, vaultIds) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (let start = 0; start < vaultIds.length; start += COUNT_CONCURRENCY) {
     const batch = vaultIds.slice(start, start + COUNT_CONCURRENCY);
@@ -329,8 +375,17 @@ export async function countItemsPerVault(supabase, vaultIds) {
  * The relations with any of `publicationIds` on either side, once each, ordered by created_at then
  * id. `refine(query)` adds filters (e.g. a relation type). Replaces an .or() of two conditions per
  * paper, which a large vault turns into a URL PostgREST refuses.
+ *
+ * The query builder's type follows the `select` string, which is only known at run time, so
+ * `refine` takes and returns it untyped.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string[]} publicationIds
+ * @param {string} select Columns to read; must include id and created_at.
+ * @param {(query: any) => any} [refine]
+ * @returns {Promise<Array<{ id: string; created_at?: string | null } & Record<string, unknown>>>}
  */
 export async function fetchRelationsTouching(supabase, publicationIds, select, refine = (query) => query) {
+  /** @type {Map<string, { id: string; created_at?: string | null } & Record<string, unknown>>} */
   const byId = new Map();
   for (const side of ["publication_id", "related_publication_id"]) {
     const rows = await fetchRowsForIds(publicationIds, (batch) =>
@@ -341,6 +396,13 @@ export async function fetchRelationsTouching(supabase, publicationIds, select, r
     String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")) || String(a.id).localeCompare(String(b.id)));
 }
 
+/**
+ * @template T
+ * @param {{ range(from: number, to: number): PromiseLike<{ data: T[] | null; error: unknown; count: number | null; status: number }> }} query
+ * @param {number} from
+ * @param {number} to
+ * @returns {Promise<{ data: T[] | null; error: unknown; count: number | null }>}
+ */
 export async function fetchPage(query, from, to) {
   const { data, error, count, status } = await query.range(from, to);
   if (status !== 416) return { data, error, count };
@@ -353,8 +415,9 @@ export async function fetchPage(query, from, to) {
  * What a per-entry error says to the client, by its code, never its database text (#12): that names
  * tables and constraints. The cause is for the logs.
  */
-export function entryErrorMessage(err, fallback = "Could not save this entry") {
-  if (err?.code === "42501") return "You can't add papers to this vault";
-  if (err?.code === "23505") return "Already in this vault";
+export function entryErrorMessage(/** @type {unknown} */ err, fallback = "Could not save this entry") {
+  const code = /** @type {{ code?: string } | null | undefined} */ (err)?.code;
+  if (code === "42501") return "You can't add papers to this vault";
+  if (code === "23505") return "Already in this vault";
   return fallback;
 }

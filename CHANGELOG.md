@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.2] - 2026-12-13
+
+### Added
+- **JSDoc types, checked in CI** (refhub-io/refhub.io#267). `src/types.js` types the API's records (`Vault`, `Item`, `Section`, `Tag`, `Relation`, `InboxItem`) and its Supabase client from `src/generated/database.ts`, a verbatim copy of refhub.io's generated database types: each record picks the columns its `*_SELECT` names, plus what the API adds, as refhub-cli's types do. `npm run typecheck` (TypeScript, no build step) checks the files that opt in with `// @ts-check`, starting with `src/routes/utils.js`; CI runs it in the required job. A new, non-required CI job, "Database types", fails when the copy differs from refhub.io's; `npm run types:sync` refreshes it.
+- `routes/utils.js` documents each helper's parameters and results. Its behavior is unchanged: the only code edits make existing fallbacks explicit for the checker (an empty array, `parseInt` of `""`, a string filter for ids).
+
 ## [2.17.1] - 2026-12-06
 
 ### Fixed

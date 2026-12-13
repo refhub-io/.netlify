@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * V2 import route handlers.
  *
@@ -21,6 +22,44 @@ import { reconstructAbstractFromInvertedIndex } from "../openalex.js";
 // DOI metadata fetchers
 // ---------------------------------------------------------------------------
 
+/** @typedef {{ 'date-parts'?: number[][] }} DateParts */
+/**
+ * The parts of a CrossRef work this reads.
+ * @typedef {{
+ *   author?: { given?: string; family?: string; name?: string }[];
+ *   title?: string | string[];
+ *   type?: string;
+ *   'published-print'?: DateParts;
+ *   'published-online'?: DateParts;
+ *   created?: DateParts;
+ *   'container-title'?: string[];
+ *   volume?: string;
+ *   issue?: string;
+ *   page?: string;
+ *   URL?: string;
+ *   abstract?: string;
+ * }} CrossRefWork
+ */
+/**
+ * The parts of an OpenAlex work this reads.
+ * @typedef {{
+ *   authorships?: { author?: { display_name?: string } }[];
+ *   biblio?: { first_page?: string; last_page?: string; volume?: string; issue?: string };
+ *   title?: string;
+ *   publication_year?: number;
+ *   primary_location?: { source?: { display_name?: string } };
+ *   abstract_inverted_index?: Record<string, number[]>;
+ * }} OpenAlexWork
+ */
+/**
+ * A DOI's metadata; the handler adds the cleaned DOI.
+ * @typedef {{ title: string; authors: string[]; year: number | null | undefined; journal: string | null; volume: string | null;
+ *   issue: string | null; pages: string | null; url: string; abstract: string | null; type: string; doi?: string }} DoiMetadata
+ */
+
+/**
+ * @param {string} doi
+ */
 export function cleanDoi(doi) {
   return doi
     .trim()
@@ -28,13 +67,17 @@ export function cleanDoi(doi) {
     .replace(/^doi:/, "");
 }
 
+/**
+ * @param {string} doi
+ * @returns {Promise<DoiMetadata | null>}
+ */
 async function fetchFromCrossRef(doi) {
   try {
     const resp = await fetch(`https://api.crossref.org/works/${encodeURIComponent(doi)}`, {
       headers: { Accept: "application/json" },
     });
     if (!resp.ok) return null;
-    const { message: w } = await resp.json();
+    const { message: w } = /** @type {{ message: CrossRefWork }} */ (await resp.json());
 
     const authors = (w.author || []).map((a) =>
       a.given && a.family ? `${a.given} ${a.family}` : a.name || "Unknown Author",
@@ -68,13 +111,17 @@ async function fetchFromCrossRef(doi) {
   }
 }
 
+/**
+ * @param {string} doi
+ * @returns {Promise<DoiMetadata | null>}
+ */
 async function fetchFromOpenAlex(doi) {
   try {
     const resp = await fetch(`https://api.openalex.org/works/doi:${encodeURIComponent(doi)}`, {
       headers: { Accept: "application/json" },
     });
     if (!resp.ok) return null;
-    const w = await resp.json();
+    const w = /** @type {OpenAlexWork} */ (await resp.json());
 
     const authors = (w.authorships || []).map((a) => a.author?.display_name || "Unknown Author");
     const biblio = w.biblio || {};
@@ -100,6 +147,10 @@ async function fetchFromOpenAlex(doi) {
   }
 }
 
+/**
+ * @param {string} doi
+ * @returns {Promise<DoiMetadata | null>}
+ */
 export async function resolveDoiMetadata(doi) {
   const crossRef = await fetchFromCrossRef(doi);
   if (crossRef) return crossRef;
@@ -110,6 +161,12 @@ export async function resolveDoiMetadata(doi) {
 // Shared insert helper
 // ---------------------------------------------------------------------------
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {string} vaultId
+ * @param {Record<string, any>} pubData A DOI's metadata, or a parsed BibTeX or request entry.
+ */
 async function insertVaultPublication(supabase, principal, vaultId, pubData) {
   const data = {
     title: pubData.title,
@@ -150,6 +207,13 @@ async function insertVaultPublication(supabase, principal, vaultId, pubData) {
 // Route handlers
 // ---------------------------------------------------------------------------
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleImportDoi(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -184,6 +248,13 @@ export async function handleImportDoi(supabase, principal, context, vaultId, eve
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleImportBibtex(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -229,7 +300,8 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
     try {
       const vaultPub = await insertVaultPublication(supabase, principal, vaultId, item);
       created.push(vaultPub);
-    } catch (err) {
+    } catch (caught) {
+      const err = /** @type {import('../types.js').CodedError} */ (caught);
       // The cause is logged, not returned: database error text names tables and constraints (#12).
       console.error("BibTeX import entry failed to save", { requestId: context.requestId, code: err?.code, message: err?.message });
       errors.push({ title: item.title, error: entryErrorMessage(err) });
@@ -246,6 +318,13 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleImportUrl(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {

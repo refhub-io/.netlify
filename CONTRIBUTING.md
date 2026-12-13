@@ -54,7 +54,7 @@ npm run typecheck
 npm test
 ```
 
-`npm run typecheck` checks the files that start with `// @ts-check` against the JSDoc types in `src/types.js` (refhub-io/refhub.io#267). Those types come from `src/generated/database.ts`, a verbatim copy of refhub.io's generated database types: when refhub.io's schema changes, CI's "Database types" job turns red; run `npm run types:sync` and commit the copy. Opt a file in by adding `// @ts-check` and the JSDoc its errors ask for; `src/routes/utils.js` is the first.
+`npm run typecheck` checks the files that start with `// @ts-check` against the JSDoc types in `src/types.js` (refhub-io/refhub.io#267). Those types come from `src/generated/database.ts`, a verbatim copy of refhub.io's generated database types: when refhub.io's schema changes, CI's "Database types" job turns red; run `npm run types:sync` and commit the copy. Every file under `src/` and `functions/` must start with `// @ts-check`: `npm run typecheck` fails otherwise. `scripts/check-ts-coverage.mjs` lists the few files still being converted; take a file off that list when you convert it, and never add one.
 
 Some tests require local placeholder env:
 

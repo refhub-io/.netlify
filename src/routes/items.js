@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Item route handlers: read, add, update, delete, bulk upsert and import preview.
  *
@@ -29,6 +30,13 @@ const IDEMPOTENCY_TTL_MS = 5 * 60 * 1000;
 
 // ─── Get ─────────────────────────────────────────────────────────────────────
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} itemId
+ */
 export async function handleGetItem(supabase, principal, context, vaultId, itemId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
@@ -55,6 +63,13 @@ export async function handleGetItem(supabase, principal, context, vaultId, itemI
 
 // ─── Delete ───────────────────────────────────────────────────────────────────
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} itemId
+ */
 export async function handleDeleteItem(supabase, principal, context, vaultId, itemId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -84,6 +99,13 @@ export async function handleDeleteItem(supabase, principal, context, vaultId, it
 
 // ─── Bulk upsert ──────────────────────────────────────────────────────────────
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleBulkUpsertItems(supabase, principal, context, vaultId, event) {
   const parsed = parseJsonBody(event);
   if (!parsed.ok) {
@@ -118,8 +140,10 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
   }
 
   // Pre-fetch existing items matching DOIs or bibtex_keys for deduplication
-  const dois = body.items.filter((i) => i?.doi).map((i) => i.doi);
-  const bibtexKeys = body.items.filter((i) => i?.bibtex_key && !i.doi).map((i) => i.bibtex_key);
+  /** @type {Record<string, any>[]} */
+  const entries = body.items;
+  const dois = entries.filter((i) => i?.doi).map((i) => i.doi);
+  const bibtexKeys = entries.filter((i) => i?.bibtex_key && !i.doi).map((i) => i.bibtex_key);
 
   const existingByDoi = new Map();
   const existingByBibtexKey = new Map();
@@ -182,7 +206,8 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
         // One transaction: the canonical record and the vault's copy, or neither.
         created.push(await createVaultPublicationAs(supabase, vaultId, pickPublicationFields(item), principal.userId));
       }
-    } catch (err) {
+    } catch (caught) {
+      const err = /** @type {import('../types.js').CodedError} */ (caught);
       // The cause is logged, not returned: database error text names tables and constraints (#12).
       console.error("Bulk item failed to save", { requestId: context.requestId, code: err?.code, message: err?.message });
       errors.push({ title: item.title, error: entryErrorMessage(err, "Could not save this item") });
@@ -210,6 +235,13 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
 
 // ─── Import preview ───────────────────────────────────────────────────────────
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleImportPreview(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
@@ -231,8 +263,10 @@ export async function handleImportPreview(supabase, principal, context, vaultId,
     return errorResponse(400, "too_many_items", `Maximum bulk size is ${maxBulkItems}`, context.requestId);
   }
 
-  const dois = body.items.filter((i) => i?.doi).map((i) => i.doi);
-  const bibtexKeys = body.items.filter((i) => i?.bibtex_key && !i.doi).map((i) => i.bibtex_key);
+  /** @type {Record<string, any>[]} */
+  const entries = body.items;
+  const dois = entries.filter((i) => i?.doi).map((i) => i.doi);
+  const bibtexKeys = entries.filter((i) => i?.bibtex_key && !i.doi).map((i) => i.bibtex_key);
 
   const existingByDoi = new Map();
   const existingByBibtexKey = new Map();
@@ -287,6 +321,13 @@ export async function handleImportPreview(supabase, principal, context, vaultId,
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleAddItems(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -341,7 +382,8 @@ export async function handleAddItems(supabase, principal, context, vaultId, even
     for (const { tagIds, publicationRow, vaultPublicationRow } of normalizedItems) {
       const publicationInsert = await supabase
         .from("publications")
-        .insert(publicationRow)
+        // The entry's title was checked when it was normalized above.
+        .insert(/** @type {import('../types.js').Insert<'publications'>} */ (publicationRow))
         .select("id")
         .single();
 
@@ -353,10 +395,10 @@ export async function handleAddItems(supabase, principal, context, vaultId, even
 
       const vaultPublicationInsert = await supabase
         .from("vault_publications")
-        .insert({
+        .insert(/** @type {import('../types.js').Insert<'vault_publications'>} */ ({
           ...vaultPublicationRow,
           original_publication_id: publicationInsert.data.id,
-        })
+        }))
         .select(VAULT_PUBLICATION_SELECT)
         .single();
 
@@ -381,7 +423,8 @@ export async function handleAddItems(supabase, principal, context, vaultId, even
 
       created.push(vaultPublicationInsert.data);
     }
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('../types.js').CodedError} */ (caught);
     let rollbackFailed = false;
 
     if (createdVaultPublicationIds.length > 0) {
@@ -449,6 +492,14 @@ export async function handleAddItems(supabase, principal, context, vaultId, even
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} itemId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleUpdateItem(supabase, principal, context, vaultId, itemId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
   if (!access.ok) {
@@ -482,6 +533,7 @@ export async function handleUpdateItem(supabase, principal, context, vaultId, it
   // 20260908000000_vault_sections_service_role_bypass.sql in refhub.io),
   // so this is the only enforcement for this specific patch.
   const SECTION_FEATURED_FIELDS = ["section_id", "section_position", "featured", "featured_note"];
+  /** @type {Record<string, any>} */
   const sectionFeaturedPatch = {};
   for (const field of SECTION_FEATURED_FIELDS) {
     if (body[field] !== undefined) sectionFeaturedPatch[field] = body[field];

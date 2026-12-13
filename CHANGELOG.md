@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.5] - 2026-12-13
+
+### Changed
+- **The paper routes are type-checked** (refhub-io/refhub.io#267): `routes/items.js`, `inbox.js`, `import.js` and `vaults.js` start with `// @ts-check`, with JSDoc for every handler and helper. CrossRef's and OpenAlex's responses are typed for the fields the DOI import reads (`CrossRefWork`, `OpenAlexWork`, `DoiMetadata`).
+- **The column lists are literal strings** (`PUBLICATION_SELECT`, `VAULT_PUBLICATION_SELECT` in `routes/utils.js`), with the field arrays derived from them by `.split(", ")`. Supabase's types parse a literal select, so every query using them is now checked against the schema, column by column, and returns typed rows; a joined string couldn't be. The arrays and the select are identical to before.
+- **CI fails on an API file that isn't type-checked.** `npm run typecheck` (in the required job) first runs `scripts/check-ts-coverage.mjs`: every `.js` and `.mjs` file under `src/` and `functions/` must start with `// @ts-check`, except those on its pending list, which only shrinks (a converted file must come off it). `.mjs` files are now in the type check's scope; `functions/pdf-content.mjs` had been outside it and is pending.
+- No behavior changes.
+
 ## [2.17.4] - 2026-12-13
 
 ### Fixed

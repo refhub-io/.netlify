@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * V2 publication-relation route handlers.
  *

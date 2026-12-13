@@ -1,4 +1,3 @@
-// @ts-check
 // Querying as the API key's owner (#49): the API signs a short-lived access token for the user with
 // the project's ES256 signing key (SUPABASE_JWT_SIGNING_KEY, the private JWK imported into Supabase
 // as its current key), and queries with it and the publishable key, so the database's RLS policies

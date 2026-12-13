@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.17.10] - 2026-12-13
+
+### Changed
+- **Every API file is type-checked** (refhub-io/refhub.io#267): `router.js`, the last, starts with `// @ts-check`. Its two route tables are `Route[]`, so each route's handler call is checked against the handler's signature, and `matchRoute()`/`runRoute()` take and return a `RouteMatch`. No behavior changes.
+- **Type checking covers the whole API, no opt-in needed**: `tsconfig.json` sets `"checkJs": true`, so every `.js`, `.mjs` and `.cjs` file under `src/` and `functions/` is checked, a new one included, without a `// @ts-check` line. The per-file lines are gone, and so is `scripts/check-ts-coverage.mjs`, which only existed to make sure no file was missed while they were converted.
 ## [2.17.9] - 2026-12-13
 
 ### Fixed

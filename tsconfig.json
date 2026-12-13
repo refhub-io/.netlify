@@ -1,9 +1,9 @@
 {
-  // Type-checks the API's JavaScript through JSDoc (refhub-io/refhub.io#267), one file at a time:
-  // a file opts in with `// @ts-check` at its top. Nothing is compiled; `npm run typecheck` only checks.
+  // Type-checks all of the API's JavaScript through JSDoc (refhub-io/refhub.io#267): every file the
+  // include list matches. Nothing is compiled; `npm run typecheck` only checks.
   "compilerOptions": {
     "allowJs": true,
-    "checkJs": false,
+    "checkJs": true,
     "noEmit": true,
     "strict": true,
     "module": "nodenext",
@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*.js", "src/**/*.mjs", "src/generated/*.ts", "src/declarations/*.d.ts", "functions/**/*.js", "functions/**/*.mjs"]
+  "include": ["src/**/*.js", "src/**/*.mjs", "src/**/*.cjs", "src/generated/*.ts", "src/declarations/*.d.ts", "functions/**/*.js", "functions/**/*.mjs", "functions/**/*.cjs"]
 }

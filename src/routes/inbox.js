@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * V2 inbox route handlers.
  *

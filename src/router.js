@@ -25,6 +25,32 @@ import { handleSemanticScholarRoute } from "./routes/semantic-scholar.js";
 import { handleAttachTags, handleCreateTag, handleDeleteTag, handleDetachTags, handleListTags, handleUpdateTag } from "./routes/tags.js";
 import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDeleteVault, handleDeleteVaultShare, handleListVaultShares, handleListVaults, handleReadVault, handleUpdateVault, handleUpdateVaultShare, handleUpdateVaultVisibility } from "./routes/vaults.js";
 
+/**
+ * What a route's handler is given: the matched path's `:name` parameters among them.
+ * @typedef {{
+ *   supabase: import('./types.js').Supabase;
+ *   principal: import('./types.js').Principal;
+ *   context: import('./types.js').RequestContext;
+ *   event: import('./types.js').NetlifyEvent;
+ *   params: Record<string, string>;
+ * }} RouteArgs
+ */
+/**
+ * One route. `scope: null` needs `scopeExempt`, the reason; an API-key route has `rls: true` or a
+ * `serviceRole` reason (tests/route-table.test.js enforces both).
+ * @typedef {{
+ *   method: string;
+ *   path: string;
+ *   scope: string | null;
+ *   scopeExempt?: string;
+ *   rls?: boolean;
+ *   serviceRole?: string;
+ *   run: (args: RouteArgs) => Promise<import('./types.js').NetlifyResponse>;
+ * }} Route
+ */
+/** @typedef {{ route: Route; params: Record<string, string> }} RouteMatch */
+
+/** @type {Route[]} */
 export const SESSION_ROUTES = [
   { method: "POST", path: "/recommendations", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "recommendations") },
@@ -74,6 +100,7 @@ export const SESSION_ROUTES = [
     run: ({ supabase, principal, context, event }) => handleListGlobalAudit(supabase, principal, context, event) },
 ];
 
+/** @type {Route[]} */
 export const API_KEY_ROUTES = [
   { method: "POST", path: "/semantic-scholar/recommendations", serviceRole: "external lookups: the only tables involved, the per-user rate limit and users' own provider keys, are readable by the service role alone", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "recommendations") },
@@ -199,12 +226,19 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, params }) => handleDeleteInboxItem(supabase, principal, context, params.itemId) },
 ];
 
-/** The first route in `routes` for this method and these path segments, and its parameters. */
+/**
+ * The first route in `routes` for this method and these path segments, and its parameters.
+ * @param {Route[]} routes
+ * @param {string | undefined} method
+ * @param {string[]} segments
+ * @returns {RouteMatch | null}
+ */
 export function matchRoute(routes, method, segments) {
   for (const route of routes) {
     if (route.method !== method) continue;
     const pattern = route.path.split("/").filter(Boolean);
     if (pattern.length !== segments.length) continue;
+    /** @type {Record<string, string>} */
     const params = {};
     if (pattern.every((part, i) => (part.startsWith(":") ? ((params[part.slice(1)] = segments[i]), true) : part === segments[i]))) {
       return { route, params };
@@ -213,12 +247,16 @@ export function matchRoute(routes, method, segments) {
   return null;
 }
 
-/** Runs the matched route after checking its scope, or answers 404 when nothing matched. */
 /**
- * Runs a matched route. A route marked `rls: true` queries as the principal's user, so the
+ * Runs the matched route after checking its scope, or answers 404 when nothing matched.
+ *
+ * A route marked `rls: true` queries as the principal's user, so the
  * database's RLS policies decide what it may read (#49); its handler gets that client as
  * `supabase`. Every other route, and every route when the server isn't set up for it, gets the
  * service role.
+ * @param {RouteMatch | null} match
+ * @param {Omit<RouteArgs, 'params'>} request
+ * @returns {Promise<import('./types.js').NetlifyResponse>}
  */
 export async function runRoute(match, { supabase, principal, context, event }) {
   if (!match) return errorResponse(404, "route_not_found", "Route not found", context.requestId);

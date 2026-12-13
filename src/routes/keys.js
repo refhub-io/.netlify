@@ -1,4 +1,3 @@
-// @ts-check
 import { API_SCOPES, createApiKeySecret, hashManagedApiKey, isValidApiKeyScope } from "../auth.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
 

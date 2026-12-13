@@ -1,4 +1,3 @@
-// @ts-check
 import { getSupabaseAdmin } from "../auth.js";
 import { getConfig } from "../config.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";

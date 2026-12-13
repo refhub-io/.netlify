@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * BibTeX parser for the RefHub backend.
  *

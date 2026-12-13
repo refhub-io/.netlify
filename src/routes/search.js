@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * V2 search, stats, and changes route handlers.
  *

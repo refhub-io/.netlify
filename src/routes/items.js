@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * Item route handlers: read, add, update, delete, bulk upsert and import preview.
  *

@@ -6,13 +6,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PENDING = new Set([
-  "functions/pdf-content.mjs",
-  "src/bibtex.js",
-  "src/export.js",
   "src/google-drive.js",
   "src/openalex.js",
   "src/router.js",
-  "src/routes/pdf.js",
   "src/routes/semantic-scholar.js",
   "src/semantic-scholar.js",
 ]);

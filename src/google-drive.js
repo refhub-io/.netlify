@@ -1126,7 +1126,11 @@ function signPdfContentTicket(payload) {
     .digest();
 }
 
-/** A signed link payload for one Drive file of one user, valid for PDF_CONTENT_TICKET_TTL_MS. */
+/**
+ * A signed link payload for one Drive file of one user, valid for PDF_CONTENT_TICKET_TTL_MS.
+ * @param {{ userId: string; fileId: string; filename?: string | null }} target
+ * @param {number} [now]
+ */
 export function createPdfContentTicket({ userId, fileId, filename = null }, now = Date.now()) {
   const payload = base64UrlEncode(JSON.stringify({ u: userId, f: fileId, n: filename, e: now + PDF_CONTENT_TICKET_TTL_MS }));
   return `${payload}.${base64UrlEncode(signPdfContentTicket(payload))}`;
@@ -1174,7 +1178,13 @@ async function getDriveAccessTokenForUser(supabase, userId) {
   return accessToken;
 }
 
-/** The file's name, type, size and whether it's in the trash, read with the user's own token. */
+/**
+ * The file's name, type, size and whether it's in the trash, read with the user's own token.
+ * @param {import('./types.js').Supabase} supabase
+ * @param {string} userId
+ * @param {string} fileId
+ * @returns {Promise<{ id?: string; name?: string; mimeType?: string; size?: string; trashed?: boolean }>}
+ */
 export async function getDriveFileMetadataForUser(supabase, userId, fileId) {
   const accessToken = await getDriveAccessTokenForUser(supabase, userId);
   return driveRequest(accessToken, `/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,trashed`);

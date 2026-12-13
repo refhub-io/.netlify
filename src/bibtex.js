@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * BibTeX parser for the RefHub backend.
  *
@@ -6,29 +7,37 @@
  * (year = 2026, {2026}, "2026"), joined with #; month macros (apr) become month names.
  */
 
+/** @type {Record<string, string>} */
 const MONTHS = {
   jan: "January", feb: "February", mar: "March", apr: "April", may: "May", jun: "June",
   jul: "July", aug: "August", sep: "September", oct: "October", nov: "November", dec: "December",
 };
 
 /** Strips grouping braces ({LaTeX} -> LaTeX), however deeply nested, and trims. */
+/** @param {string} value */
 function stripBraces(value) {
   let out = value;
-  for (let previous = null; previous !== out;) {
+  for (let previous = /** @type {string | null} */ (null); previous !== out;) {
     previous = out;
     out = out.replace(/\{([^{}]*)\}/g, "$1");
   }
   return out.replace(/\s+/g, " ").trim();
 }
 
-const isSpace = (ch) => ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
+const isSpace = (/** @type {string | undefined} */ ch) => ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
 
 /**
  * Reads one field value starting at `i`: any number of parts joined by `#`, each braced
  * ({...}, nested braces allowed), quoted ("...", braces inside allowed) or bare (a number, or a
  * macro such as a month abbreviation). Returns the value and the index after it.
  */
+/**
+ * @param {string} text
+ * @param {number} start
+ * @returns {{ value: string; end: number }}
+ */
 function readValue(text, start) {
+  /** @type {string[]} */
   const parts = [];
   let i = start;
   for (;;) {
@@ -68,6 +77,12 @@ function readValue(text, start) {
   return { value: parts.join(""), end: i };
 }
 
+/** @typedef {{ type: string; key: string; fields: Record<string, string> }} BibtexEntry */
+
+/**
+ * @param {string} entry
+ * @returns {BibtexEntry | null}
+ */
 function parseBibtexEntry(entry) {
   const headerMatch = entry.match(/@(\w+)\s*\{\s*([^,\s]+)\s*,/i);
   if (!headerMatch) return null;
@@ -80,6 +95,7 @@ function parseBibtexEntry(entry) {
   if (contentStart <= 0 || contentEnd <= contentStart) return null;
 
   const content = entry.slice(contentStart, contentEnd);
+  /** @type {Record<string, string>} */
   const fields = {};
 
   let i = 0;
@@ -113,11 +129,13 @@ const STORED_FIELDS = new Set([
 ]);
 
 /** An arXiv eprint's abstract page, when the entry says it's one. */
+/** @param {Record<string, string>} fields */
 function arxivUrl(fields) {
   const kind = (fields.eprinttype || fields.archiveprefix || "").toLowerCase();
   return fields.eprint && kind === "arxiv" ? `https://arxiv.org/abs/${fields.eprint}` : undefined;
 }
 
+/** @param {string} bibtexContent */
 export function parseBibtex(bibtexContent) {
   const entries = [];
   let i = 0;

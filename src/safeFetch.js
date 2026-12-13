@@ -1,4 +1,3 @@
-// @ts-check
 // Server-side fetches of URLs a client supplies (PDF sources), kept to the public internet (#12).
 // Every hop is checked: the URL and each redirect it leads to, by the addresses its hostname
 // resolves to, against private, loopback, link-local and other reserved ranges, IPv4 and IPv6. A

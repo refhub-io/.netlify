@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * The parts of a Semantic Scholar paper this reads.
  * @typedef {{

@@ -1,4 +1,3 @@
-// @ts-check
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { serializeVaultExport } from "../export.js";
 import { errorResponse, text } from "../http.js";

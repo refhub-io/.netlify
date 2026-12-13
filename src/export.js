@@ -1,4 +1,3 @@
-// @ts-check
 // BibTeX keys and escaping here must match refhub.io's src/lib/bibtex.ts, so an API or
 // CLI export and a web export of the same paper produce the same citation key and values.
 // tests/fixtures/bibtex-golden.json pins the shared behavior; refhub.io keeps an identical

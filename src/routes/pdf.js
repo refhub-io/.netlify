@@ -1,4 +1,3 @@
-// @ts-check
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import {
   MAX_STREAMED_PDF_BYTES,

@@ -1,4 +1,3 @@
-// @ts-check
 // Streams a Drive PDF to an API client (#26), from the signed link that
 // GET /api/v1/vaults/:vaultId/items/:itemId/pdf/content redirects to. That route has already checked
 // the API key, its scope and the vault access; this only checks the link (one file of one user,

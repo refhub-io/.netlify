@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * V2 audit log route handlers.
  *

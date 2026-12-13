@@ -1,4 +1,3 @@
-// @ts-check
 import { getSupabaseAdmin } from "../auth.js";
 import { getConfig } from "../config.js";
 import { completeGoogleDriveLink, createGoogleDriveAuthorizationUrl, disconnectGoogleDriveForUser, ensureGoogleDriveFolderForUser, getGoogleDriveStatus } from "../google-drive.js";

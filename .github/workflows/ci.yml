@@ -36,7 +36,7 @@ jobs:
       - name: Syntax check
         run: npm run check
 
-      # The files that opt in with `// @ts-check`, against the JSDoc types in src/types.js.
+      # Every file under src/ and functions/, against the JSDoc types in src/types.js.
       - name: Typecheck
         run: npm run typecheck
 

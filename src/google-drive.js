@@ -1,4 +1,3 @@
-// @ts-check
 import crypto from "node:crypto";
 import { getConfig } from "./config.js";
 import { assertPublicUrl, readBodyCapped, redactUrl, safeFetch } from "./safeFetch.js";

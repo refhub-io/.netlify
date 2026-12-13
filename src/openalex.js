@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * The parts of an OpenAlex work this reads: one work, or (from /works) a page of them.
  * @typedef {{

@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * JSDoc types for the API (refhub-io/refhub.io#267), from refhub.io's generated database types:
  * src/generated/database.ts is a verbatim copy, kept in step by `npm run types:sync` and CI's

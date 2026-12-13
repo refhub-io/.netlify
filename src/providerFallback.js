@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * Tries OpenAlex, then Semantic Scholar when OpenAlex's failure allows it.
  * @template T

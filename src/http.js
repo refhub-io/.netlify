@@ -1,4 +1,3 @@
-// @ts-check
 import crypto from "node:crypto";
 
 const CORS_ALLOWED_METHODS = "GET,POST,PATCH,DELETE,OPTIONS";

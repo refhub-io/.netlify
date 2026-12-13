@@ -1,4 +1,3 @@
-// @ts-check
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getConfig } from "./config.js";

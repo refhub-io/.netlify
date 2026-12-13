@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * Users' own Semantic Scholar / OpenAlex keys (#31). Session only (signed-in users, from the web
  * app); API keys can't read or change them.

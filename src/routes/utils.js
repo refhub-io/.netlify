@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * Shared constants and helpers used across V2 route modules.
  *

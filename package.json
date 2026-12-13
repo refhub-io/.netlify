@@ -7,7 +7,7 @@
   "scripts": {
     "check": "node scripts/check-syntax.mjs",
     "test": "vitest run",
-    "typecheck": "node scripts/check-ts-coverage.mjs && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json",
     "types:sync": "curl -fsSL https://raw.githubusercontent.com/refhub-io/refhub.io/main/src/integrations/supabase/types.ts -o src/generated/database.ts"
   },
   "dependencies": {

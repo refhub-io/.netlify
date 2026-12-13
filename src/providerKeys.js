@@ -1,4 +1,3 @@
-// @ts-check
 // Users' own Semantic Scholar and OpenAlex API keys (#31). A user's key is used for their discovery
 // requests instead of refhub's shared one, without the shared rate limit or budget; when it fails
 // (rejected, or its own limit reached) the request carries on along the shared path, as before,

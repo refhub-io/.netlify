@@ -1,4 +1,3 @@
-// @ts-check
 // The API's routes: one table for signed-in session routes and one for API-key routes, matched in
 // order. Each route declares the scope it needs, which the router checks before running the
 // route, or `scope: null` with the reason it needs none (tests/route-table.test.js enforces it).

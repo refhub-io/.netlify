@@ -6,7 +6,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PENDING = new Set([
-  "src/router.js",
 ]);
 
 function listFiles(dir) {

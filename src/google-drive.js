@@ -139,6 +139,18 @@ function decryptSecret(value) {
 }
 
 /**
+ * The error code for a failed Google request. OAuth endpoints answer an error as a string
+ * (`invalid_grant`), which is kept; the Drive API answers an object ({ code, message, ... }),
+ * which has no code of ours, so that becomes `<requestLabel>_failed`.
+ * @param {unknown} payload
+ * @param {string} requestLabel
+ */
+export function googleErrorCode(payload, requestLabel) {
+  const error = /** @type {{ error?: unknown } | null} */ (payload)?.error;
+  return typeof error === "string" && error ? error : `${requestLabel}_failed`;
+}
+
+/**
  * Google's JSON response; each caller declares the shape it asked for.
  * @param {string} url
  * @param {RequestInit} init
@@ -165,7 +177,7 @@ async function fetchGoogleJson(url, init, requestLabel) {
     const error = /** @type {CodedError} */ (new Error(
       payload?.error_description || payload?.error?.message || `${requestLabel} failed (${response.status}).`,
     ));
-    error.code = payload?.error || `${requestLabel}_failed`;
+    error.code = googleErrorCode(payload, requestLabel);
     error.status = response.status;
     throw error;
   }

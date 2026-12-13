@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * V2 audit log route handlers.
  *
@@ -21,6 +22,13 @@ const GLOBAL_AUDIT_SELECT = "id, api_key_id, request_id, method, path, response_
 
 const AUDIT_PAGING = { defaultPerPage: 25, maxPerPage: 100 };
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleListVaultAudit(supabase, principal, context, vaultId, event) {
   // No scope guard — vault owner access is sufficient
   // allowArchived: this is a read (gated at owner level for privacy, not
@@ -57,6 +65,12 @@ export async function handleListVaultAudit(supabase, principal, context, vaultId
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleListGlobalAudit(supabase, principal, context, event) {
   // Management user only — enforced by the dispatcher routing this endpoint
   // exclusively to the management branch.  No additional check needed here.

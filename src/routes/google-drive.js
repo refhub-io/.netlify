@@ -1,3 +1,4 @@
+// @ts-check
 import { getSupabaseAdmin } from "../auth.js";
 import { getConfig } from "../config.js";
 import { completeGoogleDriveLink, createGoogleDriveAuthorizationUrl, disconnectGoogleDriveForUser, ensureGoogleDriveFolderForUser, getGoogleDriveStatus } from "../google-drive.js";
@@ -7,6 +8,11 @@ function getGoogleDriveCallbackFallbackUrl() {
   return `${getConfig().appBaseUrl || getConfig().allowedOrigins[0] || "https://refhub.io"}/profile-edit?tab=storage`;
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ */
 export async function handleGetGoogleDriveStatus(supabase, principal, context) {
   return json(200, {
     data: await getGoogleDriveStatus(supabase, principal.userId),
@@ -16,6 +22,11 @@ export async function handleGetGoogleDriveStatus(supabase, principal, context) {
   });
 }
 
+/**
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleStartGoogleDriveLink(principal, context, event) {
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
@@ -39,6 +50,11 @@ export async function handleStartGoogleDriveLink(principal, context, event) {
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ */
 export async function handleEnsureGoogleDriveFolder(supabase, principal, context) {
   return json(200, {
     data: await ensureGoogleDriveFolderForUser(supabase, principal.userId),
@@ -48,6 +64,11 @@ export async function handleEnsureGoogleDriveFolder(supabase, principal, context
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ */
 export async function handleDisconnectGoogleDrive(supabase, principal, context) {
   return json(200, {
     data: await disconnectGoogleDriveForUser(supabase, principal.userId),
@@ -57,6 +78,10 @@ export async function handleDisconnectGoogleDrive(supabase, principal, context) 
   });
 }
 
+/**
+ * @param {import('../types.js').RequestContext} _context
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleGoogleDriveCallback(_context, event) {
   const params = event.queryStringParameters || {};
   const state = params.state || null;
@@ -86,7 +111,8 @@ export async function handleGoogleDriveCallback(_context, event) {
       },
       body: "",
     };
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {import('../types.js').CodedError | null | undefined} */ (caught);
     const redirectUrl = new URL(getGoogleDriveCallbackFallbackUrl());
     redirectUrl.searchParams.set("gdrive", "error");
     // A code the web app knows (its gdrive_message whitelist), never the error's text: the URL ends up
@@ -107,6 +133,11 @@ export async function handleGoogleDriveCallback(_context, event) {
   }
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ */
 export async function handleExtensionGoogleDriveStatus(supabase, principal, context) {
   const status = await getGoogleDriveStatus(supabase, principal.userId);
   return json(200, {

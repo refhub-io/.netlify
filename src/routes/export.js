@@ -1,8 +1,16 @@
+// @ts-check
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { serializeVaultExport } from "../export.js";
 import { errorResponse, text } from "../http.js";
 import { loadVaultContents } from "./vaults.js";
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleExportVault(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * V2 search, stats, and changes route handlers.
  *
@@ -16,6 +17,13 @@ const VALID_SORT_FIELDS = ["created_at", "updated_at", "year", "title"];
 
 // ─── Search / item listing ────────────────────────────────────────────────────
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleSearchItems(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
@@ -24,21 +32,25 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
 
   const params = (event && event.queryStringParameters) || {};
   const { page, perPage, from, to } = parsePagination(params, { defaultPerPage: 25, maxPerPage: 100 });
-  const sortField = VALID_SORT_FIELDS.includes(params.sort) ? params.sort : "created_at";
+  const requestedSort = params.sort ?? "";
+  const sortField = VALID_SORT_FIELDS.includes(requestedSort) ? requestedSort : "created_at";
   const ascending = params.order === "asc";
 
   // Tag filter: resolve item IDs that carry this tag
+  /** @type {string[] | null} */
   let tagFilterIds = null;
   const tag = params.tag || params.tag_id;
   if (tag) {
     const { data: taggedItems, error: tagError } = await supabase
       .from("publication_tags")
       .select("vault_publication_id")
-      .eq("tag_id", tag);
+      .eq("tag_id", tag)
+      // A vault's papers are its copies: a link to a library paper (publication_id) names none.
+      .not("vault_publication_id", "is", null);
 
     if (tagError) throw tagError;
 
-    tagFilterIds = (taggedItems || []).map((t) => t.vault_publication_id);
+    tagFilterIds = (taggedItems || []).map((t) => t.vault_publication_id).filter((id) => typeof id === "string");
 
     // Short-circuit: tag exists but no items carry it
     if (tagFilterIds.length === 0) {
@@ -101,6 +113,12 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
 
 // ─── Stats ────────────────────────────────────────────────────────────────────
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ */
 export async function handleGetVaultStats(supabase, principal, context, vaultId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
@@ -140,6 +158,13 @@ export async function handleGetVaultStats(supabase, principal, context, vaultId)
 
 // ─── Changes ─────────────────────────────────────────────────────────────────
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleGetVaultChanges(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {

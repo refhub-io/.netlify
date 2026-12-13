@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * V2 vault section route handlers.
  *
@@ -21,6 +22,12 @@ import { touchVaultUpdatedAt } from "./utils.js";
 
 const SECTION_SELECT = "id, vault_id, name, description, position, created_at, updated_at";
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ */
 export async function handleListSections(supabase, principal, context, vaultId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) {
@@ -42,6 +49,13 @@ export async function handleListSections(supabase, principal, context, vaultId) 
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleCreateSection(supabase, principal, context, vaultId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
@@ -61,6 +75,7 @@ export async function handleCreateSection(supabase, principal, context, vaultId,
     return errorResponse(400, "invalid_body", "position must be an integer", context.requestId);
   }
 
+  /** @type {{ vault_id: string; name: string; description: string | null; position?: number }} */
   const row = {
     vault_id: vaultId,
     name: body.name.trim(),
@@ -79,6 +94,14 @@ export async function handleCreateSection(supabase, principal, context, vaultId,
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} sectionId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
 export async function handleUpdateSection(supabase, principal, context, vaultId, sectionId, event) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {
@@ -130,6 +153,13 @@ export async function handleUpdateSection(supabase, principal, context, vaultId,
   });
 }
 
+/**
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {string} sectionId
+ */
 export async function handleDeleteSection(supabase, principal, context, vaultId, sectionId) {
   const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
   if (!access.ok) {

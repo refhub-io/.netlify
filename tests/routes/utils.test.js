@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pickPublicationFields, validateVaultTagIds, touchVaultUpdatedAt, attachDrivePdfUrls, parsePagination, fetchPage } from "../../src/routes/utils.js";
+import { attachDrivePdfUrls, fetchPage, normalizeDoi, parsePagination, pickPublicationFields, stripDoiPrefix, touchVaultUpdatedAt, validateVaultTagIds } from "../../src/routes/utils.js";
 import { makeMockSupabase, makeMockSupabaseMulti } from "../helpers.js";
 
 describe("pickPublicationFields", () => {
@@ -206,5 +206,20 @@ describe("fetchPage", () => {
   it("passes other errors through", async () => {
     const error = { message: "boom", code: "XX000" };
     expect(await fetchPage(scripted({ data: null, error, count: null, status: 500 }), 0, 24)).toEqual({ data: null, error, count: null });
+  });
+});
+
+describe("stripDoiPrefix / normalizeDoi (as refhub.io's dupeDetection)", () => {
+  it("strips resolver and doi: prefixes in any case, and keeps the DOI's case", () => {
+    for (const input of ["10.1038/Nature14539", " https://doi.org/10.1038/Nature14539 ", "http://dx.doi.org/10.1038/Nature14539", "HTTPS://WWW.DOI.ORG/10.1038/Nature14539", "DOI: 10.1038/Nature14539", "doi:10.1038/Nature14539"]) {
+      expect(stripDoiPrefix(input)).toBe("10.1038/Nature14539");
+    }
+  });
+
+  it("lowercases for comparison, and treats no DOI as empty", () => {
+    expect(normalizeDoi("https://doi.org/10.1038/Nature14539")).toBe("10.1038/nature14539");
+    expect(normalizeDoi(null)).toBe("");
+    expect(normalizeDoi(undefined)).toBe("");
+    expect(normalizeDoi("  ")).toBe("");
   });
 });

@@ -559,6 +559,16 @@ Each creates papers in the vault (editor access, `vaults:write`) and returns 201
 
 `tag_ids` tags every paper the request creates. Every tag must belong to the vault: an unknown one is `400 invalid_tag_ids`, and `tag_ids` that isn't an array of strings is `400 invalid_body`; both are checked before anything is imported.
 
+Imports don't create a paper the vault already has. The rule is the web app's: the same DOI, compared without its `https://doi.org/` or `doi:` prefix and ignoring case, is the same paper; for an entry without a DOI, the same BibTeX key.
+
+- `import/doi` answers `409 duplicate_doi`, with the existing paper's `item_id` and `title` in `error.details`. It checks before looking the DOI up.
+- `import/bibtex` skips such entries, and an entry repeated within the file, and lists them in `data.duplicates` (`{ bibtex_key, title, doi, item_id }`, `item_id` being the paper already there), so importing a file twice is safe.
+- `import/url` doesn't check: a URL alone doesn't identify a paper.
+
+### `GET /api/v1/vaults/:vaultId/search`
+
+Lists the vault's papers matching every filter given, `vaults:read`. `q`: case-insensitive substring of the title or abstract. `author`: one author's full name, exactly as stored. `year`. `doi`: the DOI, ignoring case and any `https://doi.org/` or `doi:` prefix (a DOI containing `*` is matched exactly). `tag` (or `tag_id`): papers with that tag. `type`: the publication type. Paged with `page` and `per_page` (or `limit`): 25 by default, at most 100. `sort` (`created_at`, `updated_at`, `year`, `title`) and `order` (`asc`, else descending).
+
 ### `GET /api/v1/vaults/:vaultId/sections` · `POST /api/v1/vaults/:vaultId/sections` · `PATCH .../sections/:sectionId` · `DELETE .../sections/:sectionId`
 
 Curated sections group a vault's items for display on public vault pages (#196). List is viewer-level (`vaults:read`); create/update/delete are **owner**-level (`vaults:admin`), matching the "Vault owners can manage their vault's sections" RLS policy — editor shares can view sections but not create, rename, reorder, or delete them.

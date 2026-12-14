@@ -14,7 +14,7 @@ import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { getConfig } from "../config.js";
 import { parseBibtex } from "../bibtex.js";
-import { createVaultPublicationAs, entryErrorMessage, touchVaultUpdatedAt, validateVaultTagIds } from "./utils.js";
+import { createVaultPublicationAs, entryErrorMessage, loadVaultPaperKeys, stripDoiPrefix, touchVaultUpdatedAt, validateVaultTagIds } from "./utils.js";
 import { reconstructAbstractFromInvertedIndex } from "../openalex.js";
 
 // ---------------------------------------------------------------------------
@@ -60,10 +60,7 @@ import { reconstructAbstractFromInvertedIndex } from "../openalex.js";
  * @param {string} doi
  */
 export function cleanDoi(doi) {
-  return doi
-    .trim()
-    .replace(/^https?:\/\/(dx\.)?doi\.org\//, "")
-    .replace(/^doi:/, "");
+  return stripDoiPrefix(doi);
 }
 
 /**
@@ -263,6 +260,14 @@ export async function handleImportDoi(supabase, principal, context, vaultId, eve
   const tagIds = await validateVaultTagIds(supabase, vaultId, requestedTagIds);
 
   const doi = cleanDoi(body.doi);
+  // The same DOI is the same paper (the web app blocks it too): say which item it is.
+  const existing = (await loadVaultPaperKeys(supabase, vaultId)).find({ doi });
+  if (existing) {
+    return errorResponse(409, "duplicate_doi", `DOI ${doi} is already in this vault`, context.requestId, {
+      item_id: existing.id,
+      title: existing.title,
+    });
+  }
   const metadata = await resolveDoiMetadata(doi);
 
   if (!metadata) {
@@ -328,6 +333,10 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
 
   const created = [];
   const errors = [];
+  // Entries already in the vault (same DOI, or same BibTeX key for one without a DOI), including
+  // an earlier entry of this same file: skipped, so importing a file twice is safe.
+  const duplicates = [];
+  const known = await loadVaultPaperKeys(supabase, vaultId);
   // BibTeX fields refhub has no place for (address, month, note, ...), per entry.
   const skipped = [];
 
@@ -337,9 +346,15 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
       errors.push({ title: null, error: "Missing title" });
       continue;
     }
+    const existing = known.find(item);
+    if (existing) {
+      duplicates.push({ bibtex_key: item.bibtex_key ?? null, title: item.title, doi: item.doi ?? null, item_id: existing.id });
+      continue;
+    }
     try {
       const vaultPub = await insertVaultPublication(supabase, principal, vaultId, item);
       created.push(vaultPub);
+      known.add({ id: vaultPub.id, title: vaultPub.title, doi: vaultPub.doi ?? item.doi ?? null, bibtex_key: vaultPub.bibtex_key ?? item.bibtex_key ?? null });
     } catch (caught) {
       const err = /** @type {import('../types.js').CodedError} */ (caught);
       // The cause is logged, not returned: database error text names tables and constraints (#12).
@@ -354,7 +369,7 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
   }
 
   return json(201, {
-    data: { created, errors, skipped_fields: skipped },
+    data: { created, duplicates, errors, skipped_fields: skipped },
     meta: { request_id: context.requestId, vault_id: vaultId },
   });
 }

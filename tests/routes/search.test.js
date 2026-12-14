@@ -181,23 +181,24 @@ describe("handleGetVaultChanges", () => {
 
 // A tag filter reads vault-copy links only: a link to a library paper has no vault_publication_id,
 // and a null in `id=in.(…)` isn't a valid uuid (refhub-io/refhub.io#267).
-describe("handleSearchItems tag filter", () => {
-  function recordingSupabase(results) {
-    const calls = [];
-    const chain = (table) => {
-      const result = results[table]?.shift() ?? { data: null, error: null };
-      const proxy = new Proxy({}, {
-        get(_, prop) {
-          if (prop === "then") return (fn) => Promise.resolve(result).then(fn);
-          if (prop === "maybeSingle" || prop === "single") return () => Promise.resolve(result);
-          return (...args) => { calls.push({ table, method: prop, args }); return proxy; };
-        },
-      });
-      return proxy;
-    };
-    return { supabase: { from: (table) => chain(table) }, calls };
-  }
+/** A Supabase stand-in that records every query-builder call. */
+function recordingSupabase(results) {
+  const calls = [];
+  const chain = (table) => {
+    const result = results[table]?.shift() ?? { data: null, error: null };
+    const proxy = new Proxy({}, {
+      get(_, prop) {
+        if (prop === "then") return (fn) => Promise.resolve(result).then(fn);
+        if (prop === "maybeSingle" || prop === "single") return () => Promise.resolve(result);
+        return (...args) => { calls.push({ table, method: prop, args }); return proxy; };
+      },
+    });
+    return proxy;
+  };
+  return { supabase: { from: (table) => chain(table) }, calls };
+}
 
+describe("handleSearchItems tag filter", () => {
   it("asks for vault-copy links only, and never filters by a null id", async () => {
     const vault = makeMockVault();
     const { supabase, calls } = recordingSupabase({
@@ -212,5 +213,34 @@ describe("handleSearchItems tag filter", () => {
     expect(res.statusCode).toBe(200);
     expect(calls).toContainEqual({ table: "publication_tags", method: "not", args: ["vault_publication_id", "is", null] });
     expect(calls).toContainEqual({ table: "vault_publications", method: "in", args: ["id", ["pub1"]] });
+  });
+});
+
+// A DOI filter matches whatever case the DOI was saved in, and takes a doi.org URL or a doi: prefix.
+describe("handleSearchItems doi filter", () => {
+  const search = async (doi) => {
+    const vault = makeMockVault();
+    const { supabase, calls } = recordingSupabase({
+      vaults: [{ data: vault, error: null }],
+      vault_shares: [{ data: null, error: null }],
+      vault_publications: [{ data: [], error: null, count: 0 }],
+    });
+    const res = await handleSearchItems(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { doi } }));
+    expect(res.statusCode).toBe(200);
+    return calls.filter((c) => c.table === "vault_publications" && (c.method === "ilike" || c.method === "eq") && c.args[0] === "doi");
+  };
+
+  it("is a case-insensitive match on the DOI without its prefix", async () => {
+    for (const doi of ["10.1038/NATURE14539", "https://doi.org/10.1038/NATURE14539", "doi: 10.1038/NATURE14539", "HTTPS://DX.DOI.ORG/10.1038/NATURE14539"]) {
+      expect(await search(doi)).toEqual([{ table: "vault_publications", method: "ilike", args: ["doi", "10.1038/NATURE14539"] }]);
+    }
+  });
+
+  it("escapes LIKE's wildcards, so _ and % in a DOI match only themselves", async () => {
+    expect(await search("10.1000/a_b%c")).toEqual([{ table: "vault_publications", method: "ilike", args: ["doi", "10.1000/a\\_b\\%c"] }]);
+  });
+
+  it("matches a DOI with a * exactly, since PostgREST can't escape it", async () => {
+    expect(await search("10.1000/a*b")).toEqual([{ table: "vault_publications", method: "eq", args: ["doi", "10.1000/a*b"] }]);
   });
 });

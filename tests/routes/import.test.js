@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { handleImportBibtex, handleImportUrl } from "../../src/routes/import.js";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { handleImportBibtex, handleImportDoi, handleImportUrl } from "../../src/routes/import.js";
 import {
   makeMockSupabase,
   makeMockSupabaseMulti,
@@ -183,10 +183,14 @@ const TAG_A = "11111111-1111-1111-1111-111111111111";
 const TAG_B = "22222222-2222-2222-2222-222222222222";
 
 /** A vault, its tags for validateVaultTagIds, and a recorded create RPC that hands out vp1, vp2, … */
-function importSupabase(tags = []) {
+function importSupabase(tags = [], vaultPapers = []) {
   const vault = makeMockVault();
   const { supabase: base, captured } = makeCapturingSupabaseMulti(
-    { vaults: [{ data: vault, error: null }], tags: [{ data: tags.map((id) => ({ id })), error: null }] },
+    {
+      vaults: [{ data: vault, error: null }],
+      tags: [{ data: tags.map((id) => ({ id })), error: null }],
+      vault_publications: [{ data: vaultPapers, error: null }],
+    },
     ["publication_tags"],
   );
   let n = 0;
@@ -271,5 +275,60 @@ describe("import tag_ids", () => {
 
     await expect(handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, event)).rejects.toMatchObject({ code: "invalid_tag_ids" });
     expect(rpcCalls).toEqual([]);
+  });
+});
+
+// ─── papers already in the vault ────────────────────────────────────────────
+
+describe("import duplicates", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("answers 409 duplicate_doi for a DOI already in the vault, in any case or prefix, without looking it up", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const { vault, supabase, rpcCalls } = importSupabase([], [{ id: "vp-old", title: "Deep learning", doi: "10.1038/nature14539", bibtex_key: null }]);
+    const event = makeEvent({ body: JSON.stringify({ doi: "https://doi.org/10.1038/NATURE14539" }) });
+
+    const res = await handleImportDoi(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
+
+    expect(res.statusCode).toBe(409);
+    expect(parseBody(res).error).toMatchObject({ code: "duplicate_doi", details: { item_id: "vp-old", title: "Deep learning" } });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it("skips BibTeX entries already in the vault or earlier in the file, and lists them", async () => {
+    const { vault, supabase, rpcCalls } = importSupabase([], [
+      { id: "vp-doi", title: "Old DOI", doi: "10.1/ABC", bibtex_key: null },
+      { id: "vp-key", title: "Old key", doi: null, bibtex_key: "knuth1984" },
+    ]);
+    const content = [
+      "@article{a, title = {Same DOI, other case}, doi = {https://doi.org/10.1/abc}}",
+      "@article{knuth1984, title = {Same key, no DOI}}",
+      "@article{n1, title = {New}, doi = {10.1/new}}",
+      "@article{n2, title = {New again}, doi = {10.1/NEW}}",
+      "@article{n3, title = {Different}, doi = {10.1/other}}",
+    ].join("\n");
+
+    const res = await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ content }) }));
+
+    expect(res.statusCode).toBe(201);
+    const data = parseBody(res).data;
+    expect(rpcCalls.map((c) => c.args.p_data.title)).toEqual(["New", "Different"]);
+    expect(data.created.map((p) => p.id)).toEqual(["vp1", "vp2"]);
+    expect(data.duplicates).toEqual([
+      { bibtex_key: "a", title: "Same DOI, other case", doi: "https://doi.org/10.1/abc", item_id: "vp-doi" },
+      { bibtex_key: "knuth1984", title: "Same key, no DOI", doi: null, item_id: "vp-key" },
+      { bibtex_key: "n2", title: "New again", doi: "10.1/NEW", item_id: "vp1" },
+    ]);
+  });
+
+  it("matches a BibTeX key only for an entry without a DOI", async () => {
+    const { vault, supabase, rpcCalls } = importSupabase([], [{ id: "vp-key", title: "Old", doi: null, bibtex_key: "k1" }]);
+    const res = await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ content: "@article{k1, title = {Has a DOI}, doi = {10.1/fresh}}" }) }));
+
+    expect(res.statusCode).toBe(201);
+    expect(rpcCalls).toHaveLength(1);
+    expect(parseBody(res).data.duplicates).toEqual([]);
   });
 });

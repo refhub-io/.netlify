@@ -95,7 +95,8 @@
  */
 
 /**
- * A Netlify function event, as functions/api-v1.js receives it.
+ * The request as the API's handler (src/handler.js) reads it: a Lambda-style event, built from the
+ * web Request by functions/api-v1.js.
  * @typedef {{
  *   path?: string;
  *   httpMethod?: string;

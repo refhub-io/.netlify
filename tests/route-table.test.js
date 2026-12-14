@@ -8,7 +8,7 @@ vi.mock("../src/auth.js", async (importOriginal) => ({
 
 import { API_SCOPES, authenticateApiKey } from "../src/auth.js";
 import { API_KEY_ROUTES, SESSION_ROUTES, matchRoute } from "../src/router.js";
-import { handler } from "../functions/api-v1.js";
+import { handler } from "../src/handler.js";
 
 const SCOPES = Object.values(API_SCOPES);
 const ALL_ROUTES = [...SESSION_ROUTES.map((r) => ["session", r]), ...API_KEY_ROUTES.map((r) => ["api key", r])];

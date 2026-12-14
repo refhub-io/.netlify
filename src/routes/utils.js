@@ -1,7 +1,7 @@
 /**
  * Shared constants and helpers used across V2 route modules.
  *
- * The single copy of each: functions/api-v1.js only routes, and every route
+ * The single copy of each: src/handler.js only routes, and every route
  * module imports what it needs from here (#45).
  */
 

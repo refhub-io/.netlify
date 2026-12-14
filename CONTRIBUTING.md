@@ -15,7 +15,7 @@ Core rules:
 
 ## Existing conventions
 
-Before adding or changing a route, read `README.md`, `docs/API_USAGE.md`, and nearby handlers in `functions/api-v1.js`.
+Before adding or changing a route, read `README.md`, `docs/API_USAGE.md`, and nearby handlers in `src/routes/`. `src/router.js` is the route table; `src/handler.js` authenticates and dispatches; `functions/api-v1.js` is only the Netlify function, converting its web `Request` to the handler's event and the result back to a `Response`.
 
 Preserve existing boundaries:
 

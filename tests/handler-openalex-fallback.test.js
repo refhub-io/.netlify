@@ -54,7 +54,7 @@ import {
   fetchOpenAlexPaperIdByTitle,
   takeOpenAlexBudget,
 } from "../src/openalex.js";
-import { handler } from "../functions/api-v1.js";
+import { handler } from "../src/handler.js";
 import { makeApiKeyPrincipal, makeMockSupabase } from "./helpers.js";
 
 function makeEvent(path, body) {
@@ -241,7 +241,7 @@ describe("search route: OpenAlex primary (budget-gated), Semantic Scholar fallba
   });
 
   // Each test uses a distinct query string. The response cache
-  // (semanticScholarResponseCache in functions/api-v1.js) is a module-level
+  // (semanticScholarResponseCache in src/routes/semantic-scholar.js) is a module-level
   // Map keyed by `search:${query}:${limit}` with a 60s TTL -- it is not
   // reset between `it()` blocks in the same file, so reusing a query would
   // let one test's mocked result leak into the next via the cache instead

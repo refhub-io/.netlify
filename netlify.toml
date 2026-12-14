@@ -1,16 +1,12 @@
 [build]
   functions = "functions"
 
-[[redirects]]
-  from = "/api/v1/*"
-  to = "/.netlify/functions/api-v1"
-  status = 200
-  force = true
+# /api/v1/* is routed by functions/api-v1.js's `config.path` (refhub-io/.netlify#68).
 
 [functions]
   directory = "functions"
   node_bundler = "esbuild"
   # pdf-parse is a CJS-only package with no exports field.
   # Marking it external tells esbuild to leave it as a runtime require()
-  # instead of trying to inline it, which breaks in Lambda mode.
+  # instead of trying to inline it, which breaks when bundled.
   external_node_modules = ["pdf-parse"]

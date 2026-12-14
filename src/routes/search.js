@@ -10,7 +10,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse } from "../http.js";
-import { VAULT_PUBLICATION_SELECT, fetchAllRows, fetchPage, fetchRelationsTouching, parsePagination } from "./utils.js";
+import { VAULT_PUBLICATION_SELECT, fetchAllRows, fetchPage, fetchRelationsTouching, parsePagination, stripDoiPrefix } from "./utils.js";
 
 const VALID_SORT_FIELDS = ["created_at", "updated_at", "year", "title"];
 
@@ -87,7 +87,11 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
   }
 
   if (params.doi) {
-    query = query.eq("doi", params.doi);
+    // DOIs are case-insensitive, and a caller may pass a doi.org URL or a `doi:` prefix. ilike with
+    // LIKE's wildcards escaped is a case-insensitive exact match; PostgREST reads `*` as a wildcard
+    // it can't escape, so a DOI with one (very rare) stays an exact, case-sensitive match.
+    const doi = stripDoiPrefix(params.doi);
+    query = doi.includes("*") ? query.eq("doi", doi) : query.ilike("doi", doi.replace(/[\\%_]/g, "\\$&"));
   }
 
   if (params.type) {

@@ -190,6 +190,16 @@ export async function handler(event) {
       return withCors(await handleGoogleDriveCallback(context, event), corsHeaders);
     }
 
+    // The legacy root discovery routes went in 3.0.0 (refhub.io#268). Before any auth, so a page
+    // still running an older web app, or any other old client, is told where they moved.
+    if (isLegacySemanticScholarRoute(route)) {
+      const replacement = `/api/v1/semantic-scholar/${route[0]}`;
+      return withCors(
+        errorResponse(410, "route_removed", `POST /api/v1/${route[0]} was removed in API 3.0.0; use POST ${replacement}`, context.requestId, { use: replacement }),
+        corsHeaders,
+      );
+    }
+
     const authorization = event.headers?.authorization || event.headers?.Authorization || null;
     const presentedApiKey = event.headers?.["x-api-key"] || event.headers?.["X-API-Key"] || null;
     const bearerToken = typeof authorization === "string" && authorization.startsWith("Bearer ")
@@ -205,7 +215,6 @@ export async function handler(event) {
     const isManagementRoute =
       isSessionDiscovery ||
       route[0] === "keys" ||
-      isLegacySemanticScholarRoute(route) ||
       route[0] === "google-drive" ||
       route[0] === "provider-keys" ||
       route[0] === "publications" ||

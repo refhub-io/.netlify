@@ -33,7 +33,7 @@ Use a normal authenticated Supabase user session JWT for:
 - creating keys
 - revoking keys
 - frontend/browser account setup flows
-- legacy frontend Semantic Scholar routes (`/recommendations`, `/references`, `/citations`, `/lookup`, `/doi-metadata`, `/search`): deprecated, removed in 3.0.0; `/semantic-scholar/*` takes a session too
+- discovery under `/semantic-scholar/*` (it also takes an API key); the legacy root routes were removed in 3.0.0
 
 Send it as:
 
@@ -145,109 +145,9 @@ Finds or recreates the managed `refhub` folder in the linked Drive account.
 
 Removes the stored Drive link and best-effort revokes the linked Google refresh token.
 
-### Legacy frontend Paper recommendations
+### Removed: the root discovery routes
 
-`POST /api/v1/recommendations`
-
-This route is intended for the logged-in RefHub frontend. It does **not** use RefHub API-key auth and will reject `rhk_...` credentials.
-
-```bash
-curl -s \
-  -X POST \
-  -H "Authorization: Bearer $JWT" \
-  -H "Content-Type: application/json" \
-  https://refhub-api.netlify.app/api/v1/recommendations \
-  -d '{
-    "paper_id": "DOI:10.1101/2020.02.20.958025",
-    "limit": 10
-  }'
-```
-
-Request rules:
-
-- `paper_id` is required and must be a non-empty Semantic Scholar-compatible paper identifier
-- `limit` is optional and must be an integer from `1` to `25`
-- the backend calls Semantic Scholar server-side and keeps any configured `SEMANTIC_SCHOLAR_API_KEY` on the server
-- successful responses are cached briefly in-process to reduce duplicate upstream calls
-- the route has a lightweight per-user rate limit and may return `429 rate_limit_exceeded` when bursty clients overrun it
-- upstream Semantic Scholar failures are sanitized before being returned to clients
-
-Example response:
-
-```json
-{
-  "data": [
-    {
-      "paper_id": "52cdb6ed946dfed25113bd194d5e2bb843c66331",
-      "external_ids": {
-        "DOI": "10.1101/2020.11.04.367797"
-      },
-      "title": "Example paper",
-      "abstract": "...",
-      "year": 2020,
-      "venue": "bioRxiv",
-      "url": "https://www.semanticscholar.org/paper/...",
-      "citation_count": 42,
-      "open_access_pdf_url": "https://...",
-      "authors": [
-        {
-          "author_id": "12345",
-          "name": "Example Author"
-        }
-      ]
-    }
-  ],
-  "meta": {
-    "request_id": "uuid",
-    "paper_id": "DOI:10.1101/2020.02.20.958025",
-    "limit": 10
-  }
-}
-```
-
-### Legacy frontend Paper references
-
-`POST /api/v1/references`
-
-Returns the papers cited by the seed paper. This route is intended for the logged-in RefHub frontend, rejects `rhk_...` credentials, and keeps any configured `SEMANTIC_SCHOLAR_API_KEY` on the server.
-
-```bash
-curl -s \
-  -X POST \
-  -H "Authorization: Bearer $JWT" \
-  -H "Content-Type: application/json" \
-  https://refhub-api.netlify.app/api/v1/references \
-  -d '{
-    "paper_id": "DOI:10.1101/2020.02.20.958025",
-    "limit": 10
-  }'
-```
-
-Request rules:
-
-- `paper_id` is required and must be a non-empty Semantic Scholar-compatible paper identifier
-- `limit` is optional and must be an integer from `1` to `25`
-- the response uses the same lean normalized paper shape as `POST /api/v1/recommendations`
-- successful responses are cached briefly in-process, and the same lightweight per-user rate limit applies
-- upstream Semantic Scholar failures are sanitized before being returned to clients
-
-### Legacy frontend Paper citations
-
-`POST /api/v1/citations`
-
-Returns the papers citing the seed paper. Authentication, request body, validation rules, and response shape match `POST /api/v1/references`.
-
-```bash
-curl -s \
-  -X POST \
-  -H "Authorization: Bearer $JWT" \
-  -H "Content-Type: application/json" \
-  https://refhub-api.netlify.app/api/v1/citations \
-  -d '{
-    "paper_id": "DOI:10.1101/2020.02.20.958025",
-    "limit": 10
-  }'
-```
+API 3.0.0 removed `POST /api/v1/recommendations`, `/references`, `/citations`, `/lookup`, `/doi-metadata` and `/search` (refhub-io/refhub.io#268). They were the session-only versions of discovery; `/api/v1/semantic-scholar/<name>` now takes a session as well as an API key (see "Semantic Scholar discovery and enrichment" under Data routes), with the same request and response. The old paths answer `410 route_removed`, with the new path in `error.details.use`.
 
 ### List API keys
 
@@ -511,7 +411,7 @@ This lightweight route lets the browser extension detect whether the RefHub acco
 
 Requires scope: `vaults:read`
 
-The namespaced routes below take either credential: an API key, or a signed-in Supabase session (Bearer JWT), which is what the web app uses. A bearer token starting `rhk_`, or an `X-API-Key` header, is treated as an API key; anything else as a session. The legacy root routes (`/lookup`, `/doi-metadata`, `/search`, `/recommendations`, `/references`, `/citations`) are deprecated and removed in 3.0.0 (refhub-io/refhub.io#268): use `/semantic-scholar/<name>`.
+The namespaced routes below take either credential: an API key, or a signed-in Supabase session (Bearer JWT), which is what the web app uses. A bearer token starting `rhk_`, or an `X-API-Key` header, is treated as an API key; anything else as a session. The legacy root routes (`/lookup`, `/doi-metadata`, `/search`, `/recommendations`, `/references`, `/citations`) were removed in 3.0.0 (refhub-io/refhub.io#268) and answer `410 route_removed`: use `/semantic-scholar/<name>`.
 
 ```bash
 curl -s \

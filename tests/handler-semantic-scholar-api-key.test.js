@@ -170,3 +170,27 @@ describe("semantic-scholar API-key routes", () => {
     expect(authenticateManagementUser).not.toHaveBeenCalled();
   });
 });
+
+// API 3.0.0 (refhub.io#268): the legacy root discovery routes are gone.
+describe("the removed legacy root discovery routes", () => {
+  it.each(["recommendations", "references", "citations", "lookup", "doi-metadata", "search"])("POST /api/v1/%s answers 410 with the new path, before any auth", async (name) => {
+    vi.mocked(authenticateApiKey).mockReset();
+    vi.mocked(authenticateManagementUser).mockReset();
+    for (const headers of [{ authorization: "Bearer eyJ.session.jwt" }, { authorization: "Bearer rhk_test_secret" }, {}]) {
+      const res = await handler(makeEvent(`/api/v1/${name}`, {}, headers));
+      expect(res.statusCode).toBe(410);
+      const body = JSON.parse(res.body);
+      expect(body.error.code).toBe("route_removed");
+      expect(body.error.details).toEqual({ use: `/api/v1/semantic-scholar/${name}` });
+    }
+    expect(authenticateApiKey).not.toHaveBeenCalled();
+    expect(authenticateManagementUser).not.toHaveBeenCalled();
+  });
+
+  it("still serves the same names under /semantic-scholar/", async () => {
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase: makeMockSupabase(), principal: makeManagementPrincipal() });
+    const res = await handler(makeEvent("/api/v1/semantic-scholar/lookup", { doi: "10.1/x" }, { authorization: "Bearer eyJ.session.jwt" }));
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).data.paper_id).toBe("DOI:10.1/x");
+  });
+});

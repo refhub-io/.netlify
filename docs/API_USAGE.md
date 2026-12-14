@@ -726,6 +726,20 @@ Notes:
 
 ---
 
+## Rate limits
+
+Each request counts against its API key (on session routes, its signed-in user), per cost class, in a one-minute window:
+
+| Cost class | Requests | Default limit |
+|---|---|---|
+| `heavy` | imports, exports, `items/upsert`, PDF uploads and downloads, `pdf-metadata` | 20 / min |
+| `write` | any other `POST`, `PATCH` or `DELETE` | 120 / min |
+| `read` | any other `GET` | 600 / min |
+
+Over the limit, a request gets `429 rate_limit_exceeded` with a `Retry-After` header, and `error.details` gives `retry_after_seconds`, `limit`, `window_seconds` and `cost_class`. Refused requests count too, so wait out `retry_after_seconds` rather than retrying at once. refhub-cli doesn't retry: it exits with the error, `retry_after_seconds` included.
+
+The limits are rolled out in log-only mode first (`REFHUB_API_RATE_LIMIT_MODE=log`): requests over a limit are logged, not refused, so the limits can be checked against real traffic before they're enforced. Discovery routes have a separate, shared Semantic Scholar limit as well (see their sections).
+
 ## Vault restrictions
 
 API keys can optionally be restricted to specific vault IDs at creation time:
@@ -927,6 +941,7 @@ Optional:
 - `REFHUB_API_MAX_BULK_ITEMS`
 - `REFHUB_API_MAX_BODY_BYTES`
 - `REFHUB_API_AUDIT_DISABLED`
+- `REFHUB_API_RATE_LIMIT_MODE` (`log` by default, `enforce` or `off`), `REFHUB_API_RATE_LIMIT_READ`, `REFHUB_API_RATE_LIMIT_WRITE`, `REFHUB_API_RATE_LIMIT_HEAVY`, `REFHUB_API_RATE_LIMIT_WINDOW_MS` (see Rate limits)
 
 ---
 

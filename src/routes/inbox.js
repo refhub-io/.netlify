@@ -13,9 +13,8 @@
  * Unlike every other V2 route family, these routes are NOT vault-scoped --
  * an inbox item belongs to the caller's account, with no vault at all
  * until handleAcceptInboxItem creates one. Every query below is scoped by
- * user_id explicitly instead of going through resolveVaultAccess. See
- * docs/superpowers/specs/2026-09-12-inbox-api-design.md for the full
- * design rationale.
+ * user_id explicitly instead of going through resolveVaultAccess. The routes
+ * are documented in docs/API_USAGE.md.
  */
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";

@@ -6,7 +6,7 @@ Repo-local operating guide for coding agents working in this repo. The point is 
 
 Before adding or changing a route, read `README.md` (route list, auth model, `src/` structure) and `docs/API_USAGE.md`. Match the existing patterns: session-JWT management routes vs. `rhk_...` API-key data routes, the shared helpers in `src/http.js`/`src/auth.js`, and the response shapes already in use. Don't invent a new convention for one endpoint.
 
-This API is a shared dependency of `refhub.io` and `refhub-cli` (and agent integrations like `refhub-skill`) — a route or response-shape change here can break all of them. Check `docs/V2_ROADMAP.md` for planned direction before making structural changes.
+This API is a shared dependency of `refhub.io` and `refhub-cli` (and agent integrations like `refhub-skill`) — a route or response-shape change here can break all of them. Check `docs/V2_ROADMAP.md` (what of the v2 plan shipped, and the ideas not built) before making structural changes.
 
 ## 2. Do the work that's actually asked for
 

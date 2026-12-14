@@ -6,6 +6,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.18.3] - 2026-12-14
+
+### Added
+- **Per-key and per-user rate limits** (#70), in log-only mode to start. Each request counts against its API key (or, on session routes, its user) and cost class in a one-minute window: heavy (imports, exports, `items/upsert`, PDF transfers, `pdf-metadata`) 20, other writes 120, other reads 600. Over the limit, `REFHUB_API_RATE_LIMIT_MODE=enforce` answers `429 rate_limit_exceeded` with `Retry-After` and `retry_after_seconds`, `limit`, `window_seconds` and `cost_class` in `error.details`; `log`, the default, only logs what would have been refused, to tune the limits against real traffic first; `off` skips the check. A failing check lets the request through. The counters are refhub.io's `take_api_rate_limit` (refhub-io/refhub.io 2.19.34); until that migration is applied, every check fails open. `docs/API_USAGE.md` documents the limits; the limits are off under the test suite, like the audit log.
+
+### Fixed
+- The README called `SEMANTIC_SCHOLAR_RATE_LIMIT_MAX_REQUESTS` a per-user cap; it's one cap on the shared key, across all users.
+
+### Removed
+- **`docs/superpowers/` is no longer in the repo**: seven agent planning notes (specs and plans for v2, the bibliographic rollup, OpenAlex and the inbox) that described work long since shipped. They're git-ignored, so local copies stay; `src/routes/inbox.js` pointed at one and now points at `docs/API_USAGE.md`.
+
+### Changed
+- **`docs/V2_ROADMAP.md` says what shipped.** It still listed vault lifecycle, tags, relations, search, imports and audit as proposals; it's now a short status, a table of what exists and a list of the plan's ideas that were never built (finer scopes, item merge/restore/move, cloning, item history, sync, webhooks). `AGENTS.md` and `CONTRIBUTING.md` describe it that way.
+
 ## [2.18.2] - 2026-12-14
 
 ### Changed

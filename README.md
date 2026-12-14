@@ -175,13 +175,18 @@ optional:
 
 ```
 SEMANTIC_SCHOLAR_API_KEY       ← recommended for stable upstream rate limits
-SEMANTIC_SCHOLAR_RATE_LIMIT_MAX_REQUESTS ← per-user request cap, defaults to 60
+SEMANTIC_SCHOLAR_RATE_LIMIT_MAX_REQUESTS ← cap on the shared semantic scholar key, across all users, defaults to 60
 SEMANTIC_SCHOLAR_RATE_LIMIT_WINDOW_MS    ← rate-limit window, defaults to 60000
 SEMANTIC_SCHOLAR_TIMEOUT_MS              ← upstream timeout, defaults to 8000
 REFHUB_API_MAX_BULK_ITEMS      ← defaults to 50
 REFHUB_API_MAX_BODY_BYTES      ← defaults to 52428800
 REFHUB_API_ALLOWED_ORIGINS     ← comma-separated browser origins; defaults to https://refhub.io plus localhost dev ports 3000, 5173, 8080, and 8081
 REFHUB_API_AUDIT_DISABLED      ← defaults to false
+REFHUB_API_RATE_LIMIT_MODE     ← per-key/per-user limits (#70): log (default: count and log, refuse nothing), enforce, or off
+REFHUB_API_RATE_LIMIT_READ     ← GETs per window, defaults to 600
+REFHUB_API_RATE_LIMIT_WRITE    ← other writes per window, defaults to 120
+REFHUB_API_RATE_LIMIT_HEAVY    ← imports, exports, upserts and pdf transfers per window, defaults to 20
+REFHUB_API_RATE_LIMIT_WINDOW_MS ← defaults to 60000
 SUPABASE_PUBLISHABLE_KEY       ← with SUPABASE_JWT_SIGNING_KEY: read routes query as the key's owner, under RLS
 SUPABASE_JWT_SIGNING_KEY       ← the private ES256 JWK imported into Supabase as its current signing key (secret)
 ```

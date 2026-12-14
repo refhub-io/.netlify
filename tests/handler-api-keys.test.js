@@ -9,7 +9,7 @@ vi.mock("../src/auth.js", async (importOriginal) => {
 });
 
 import { authenticateManagementUser } from "../src/auth.js";
-import { handler } from "../functions/api-v1.js";
+import { handler } from "../src/handler.js";
 import { makeManagementPrincipal } from "./helpers.js";
 
 const API_KEY_ROW = {

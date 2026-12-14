@@ -19,7 +19,7 @@ const { fetchSemanticScholarSearch } = await import("../src/semantic-scholar.js"
 const { fetchOpenAlexSearch } = await import("../src/openalex.js");
 const keys = await import("../src/providerKeys.js");
 const routes = await import("../src/routes/provider-keys.js");
-const { handler } = await import("../functions/api-v1.js");
+const { handler } = await import("../src/handler.js");
 const { makeApiKeyPrincipal, makeContext, parseBody } = await import("./helpers.js");
 
 const CTX = makeContext();

@@ -62,7 +62,7 @@ describe("Google Drive resumable session CORS origin", () => {
   });
 
   it("forwards an allowed browser Origin when creating the Drive upload session", async () => {
-    const fetchMock = vi.fn(async (url, init = {}) => {
+    const fetchMock = vi.fn(async (url, _init = {}) => {
       if (String(url).includes("oauth2.googleapis.com/token")) {
         return makeJsonResponse({ access_token: "access-token" });
       }
@@ -112,7 +112,7 @@ describe("Google Drive resumable session CORS origin", () => {
   });
 
   it("does not forward a disallowed browser Origin to Google", async () => {
-    const fetchMock = vi.fn(async (url, init = {}) => {
+    const fetchMock = vi.fn(async (url, _init = {}) => {
       if (String(url).includes("oauth2.googleapis.com/token")) {
         return makeJsonResponse({ access_token: "access-token" });
       }

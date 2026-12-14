@@ -23,7 +23,7 @@ import { authenticateApiKey, authenticateManagementUser } from "../src/auth.js";
 import { createDriveResumableSession, recordBrowserDriveUpload, uploadPdfToGoogleDriveForUser } from "../src/google-drive.js";
 import { getConfig } from "../src/config.js";
 import { createCorsHeaders, errorResponse, withCors } from "../src/http.js";
-import { handler } from "../functions/api-v1.js";
+import { handler } from "../src/handler.js";
 import { makeApiKeyPrincipal, makeManagementPrincipal, makeMockSupabase, makeMockSupabaseMulti } from "./helpers.js";
 
 function makePdfEvent(overrides = {}) {

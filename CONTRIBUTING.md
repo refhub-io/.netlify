@@ -15,7 +15,7 @@ Core rules:
 
 ## Existing conventions
 
-Before adding or changing a route, read `README.md`, `docs/API_USAGE.md`, and nearby handlers in `functions/api-v1.js`.
+Before adding or changing a route, read `README.md`, `docs/API_USAGE.md`, and nearby handlers in `src/routes/`. `src/router.js` is the route table; `src/handler.js` authenticates and dispatches; `functions/api-v1.js` is only the Netlify function, converting its web `Request` to the handler's event and the result back to a `Response`.
 
 Preserve existing boundaries:
 
@@ -51,10 +51,11 @@ Run the relevant checks before opening a PR:
 ```sh
 npm run check
 npm run typecheck
+npm run lint
 npm test
 ```
 
-`npm run typecheck` checks every JavaScript file under `src/` and `functions/` against the JSDoc types in `src/types.js` (`checkJs` in `tsconfig.json`, refhub-io/refhub.io#267). A new file is checked as soon as it exists; there's nothing to opt in to. Those types come from `src/generated/database.ts`, a verbatim copy of refhub.io's generated database types: when refhub.io's schema changes, CI's "Database types" job turns red; run `npm run types:sync` and commit the copy. Type a package that ships no types in `src/declarations/` (see `pdf-parse.d.ts`). Don't turn checking off for a file (`// @ts-nocheck`) or a line (`// @ts-ignore`); if a cast is needed, write it with a comment saying why it holds.
+`npm run typecheck` checks every JavaScript file under `src/` and `functions/` against the JSDoc types in `src/types.js` (`checkJs` in `tsconfig.json`, refhub-io/refhub.io#267). A new file is checked as soon as it exists; there's nothing to opt in to. Those types come from `src/generated/database.ts`, a verbatim copy of refhub.io's generated database types: when refhub.io's schema changes, CI's "Database types" job turns red; run `npm run types:sync` and commit the copy. Type a package that ships no types in `src/declarations/` (see `pdf-parse.d.ts`). Don't turn checking off for a file (`// @ts-nocheck`) or a line (`// @ts-ignore`): `npm run lint` refuses both (ESLint, `eslint.config.js`, also in CI). If a cast is needed, write it with a comment saying why it holds; if a lint rule has to be disabled for a line, say why in the disable comment.
 
 Some tests require local placeholder env:
 

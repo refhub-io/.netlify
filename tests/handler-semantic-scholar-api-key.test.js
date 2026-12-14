@@ -20,7 +20,7 @@ vi.mock("../src/semantic-scholar.js", async (importOriginal) => {
 
 import { authenticateApiKey, authenticateManagementUser } from "../src/auth.js";
 import { fetchSemanticScholarRecommendations, fetchSemanticScholarSearch } from "../src/semantic-scholar.js";
-import { handler } from "../functions/api-v1.js";
+import { handler } from "../src/handler.js";
 import { makeApiKeyPrincipal, makeMockSupabase } from "./helpers.js";
 
 function makeEvent(path, body, headers = { authorization: "Bearer rhk_test_secret" }) {

@@ -14,6 +14,12 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 ### Fixed
 - The README called `SEMANTIC_SCHOLAR_RATE_LIMIT_MAX_REQUESTS` a per-user cap; it's one cap on the shared key, across all users.
 
+### Removed
+- **`docs/superpowers/` is no longer in the repo**: seven agent planning notes (specs and plans for v2, the bibliographic rollup, OpenAlex and the inbox) that described work long since shipped. They're git-ignored, so local copies stay; `src/routes/inbox.js` pointed at one and now points at `docs/API_USAGE.md`.
+
+### Changed
+- **`docs/V2_ROADMAP.md` says what shipped.** It still listed vault lifecycle, tags, relations, search, imports and audit as proposals; it's now a short status, a table of what exists and a list of the plan's ideas that were never built (finer scopes, item merge/restore/move, cloning, item history, sync, webhooks). `AGENTS.md` and `CONTRIBUTING.md` describe it that way.
+
 ## [2.18.2] - 2026-12-14
 
 ### Changed

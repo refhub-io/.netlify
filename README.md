@@ -18,6 +18,9 @@ POST   /api/v1/keys
 POST   /api/v1/keys/:keyId/revoke
 DELETE /api/v1/keys/:keyId
 
+POST   /api/v1/semantic-scholar/*    ← discovery: also takes a session (see the data routes)
+
+deprecated, removed in 3.0.0 (refhub-io/refhub.io#268): use /api/v1/semantic-scholar/<name>
 POST   /api/v1/recommendations       ← semantic scholar similar papers
 POST   /api/v1/references            ← semantic scholar cited papers
 POST   /api/v1/citations             ← semantic scholar citing papers

@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [2.19.0] - 2026-12-14
+
+### Added
+- **Discovery takes a signed-in session too** (refhub-io/refhub.io#268). `/semantic-scholar/*` (lookup, doi-metadata, search, recommendations, related, references, citations, cited-by) accepted only API keys, so the web app used the legacy root routes, the only session versions. A bearer token that isn't an API key now authenticates as a session on these routes, with the same handlers, `vaults:read` scope and per-user rate limit. A token starting `rhk_`, or an `X-API-Key` header, stays an API key, so a malformed key still gets the key's error; a request with no credentials is an API-key request, as before.
+
+### Deprecated
+- **The legacy root discovery routes** (`/lookup`, `/doi-metadata`, `/search`, `/recommendations`, `/references`, `/citations`). Once the web app has moved to `/semantic-scholar/*`, 3.0.0 removes them.
+
 ## [2.18.3] - 2026-12-14
 
 ### Added

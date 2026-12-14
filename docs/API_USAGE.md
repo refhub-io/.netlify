@@ -511,7 +511,7 @@ This lightweight route lets the browser extension detect whether the RefHub acco
 
 Requires scope: `vaults:read`
 
-API-key clients should use the namespaced routes below. The legacy root routes (`/lookup`, `/doi-metadata`, `/search`, `/recommendations`, `/references`, `/citations`) remain available to Supabase session JWT clients for the browser frontend.
+The namespaced routes below take either credential: an API key, or a signed-in Supabase session (Bearer JWT), which is what the web app uses. A bearer token starting `rhk_`, or an `X-API-Key` header, is treated as an API key; anything else as a session. The legacy root routes (`/lookup`, `/doi-metadata`, `/search`, `/recommendations`, `/references`, `/citations`) are deprecated and removed in 3.0.0 (refhub-io/refhub.io#268): use `/semantic-scholar/<name>`.
 
 ```bash
 curl -s \

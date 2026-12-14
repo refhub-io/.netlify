@@ -190,7 +190,20 @@ export async function handler(event) {
       return withCors(await handleGoogleDriveCallback(context, event), corsHeaders);
     }
 
+    const authorization = event.headers?.authorization || event.headers?.Authorization || null;
+    const presentedApiKey = event.headers?.["x-api-key"] || event.headers?.["X-API-Key"] || null;
+    const bearerToken = typeof authorization === "string" && authorization.startsWith("Bearer ")
+      ? authorization.slice("Bearer ".length).trim()
+      : null;
+    const presentsApiKey = isRefHubApiKeyValue(bearerToken) || isRefHubApiKeyValue(presentedApiKey);
+    // Discovery (/semantic-scholar/*) takes either credential (refhub.io#268): an API key, or a
+    // signed-in session, which the web app uses. Anything that looks like a key (rhk_…, or an
+    // X-API-Key header) stays on the API-key path, so a malformed one still gets the key's error;
+    // with no credentials at all it's an API-key route, as before.
+    const isSessionDiscovery = route[0] === "semantic-scholar" && !!bearerToken && !bearerToken.startsWith("rhk_") && !presentedApiKey;
+
     const isManagementRoute =
+      isSessionDiscovery ||
       route[0] === "keys" ||
       isLegacySemanticScholarRoute(route) ||
       route[0] === "google-drive" ||
@@ -199,12 +212,7 @@ export async function handler(event) {
       route[0] === "audit";
 
     if (isManagementRoute) {
-      const authorization = event.headers?.authorization || event.headers?.Authorization || null;
-      const presentedApiKey = event.headers?.["x-api-key"] || event.headers?.["X-API-Key"] || null;
-      const bearerToken = typeof authorization === "string" && authorization.startsWith("Bearer ")
-        ? authorization.slice("Bearer ".length).trim()
-        : null;
-      if (isRefHubApiKeyValue(bearerToken) || isRefHubApiKeyValue(presentedApiKey)) {
+      if (presentsApiKey) {
         return withCors(
           errorResponse(
             401,

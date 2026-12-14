@@ -50,8 +50,17 @@ import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDe
  */
 /** @typedef {{ route: Route; params: Record<string, string> }} RouteMatch */
 
+/** The discovery routes under /semantic-scholar/ (related and cited-by are aliases). */
+const DISCOVERY_ROUTES = ["recommendations", "related", "references", "citations", "cited-by", "lookup", "doi-metadata", "search"];
+
 /** @type {Route[]} */
 export const SESSION_ROUTES = [
+  // Discovery, for a signed-in session (refhub.io#268): the same routes and handlers as for API keys
+  // below, so the web app can use them. The root routes after these are the legacy ones.
+  ...DISCOVERY_ROUTES.map((name) => /** @type {Route} */ ({
+    method: "POST", path: `/semantic-scholar/${name}`, scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, name),
+  })),
   { method: "POST", path: "/recommendations", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "recommendations") },
   { method: "POST", path: "/references", scope: API_SCOPES.READ,

@@ -40,6 +40,10 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # ESLint's recommended rules, and no @ts-nocheck / @ts-ignore (eslint.config.js).
+      - name: Lint
+        run: npm run lint
+
       - name: Test
         run: npm test
 

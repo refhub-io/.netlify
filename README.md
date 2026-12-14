@@ -20,13 +20,8 @@ DELETE /api/v1/keys/:keyId
 
 POST   /api/v1/semantic-scholar/*    ← discovery: also takes a session (see the data routes)
 
-deprecated, removed in 3.0.0 (refhub-io/refhub.io#268): use /api/v1/semantic-scholar/<name>
-POST   /api/v1/recommendations       ← semantic scholar similar papers
-POST   /api/v1/references            ← semantic scholar cited papers
-POST   /api/v1/citations             ← semantic scholar citing papers
-POST   /api/v1/lookup                ← semantic scholar DOI/title → paper id
-POST   /api/v1/doi-metadata          ← semantic scholar DOI metadata enrichment
-POST   /api/v1/search                ← semantic scholar topic/paper search
+removed in 3.0.0 (refhub-io/refhub.io#268), answering 410 route_removed: the root discovery routes
+/api/v1/recommendations, /references, /citations, /lookup, /doi-metadata and /search
 
 GET    /api/v1/google-drive
 POST   /api/v1/google-drive/connect
@@ -306,9 +301,9 @@ auth: supabase session jwt. revokes a key owned by the authenticated user. recor
 
 auth: supabase session jwt. permanently deletes a key owned by the authenticated user. deleting an active key removes the stored credential record, so it can no longer authenticate and no longer appears in key-management lists.
 
-### `POST /api/v1/recommendations` · `POST /api/v1/references` · `POST /api/v1/citations`
+### `POST /api/v1/semantic-scholar/recommendations` · `…/references` · `…/citations`
 
-auth: supabase session jwt only — api keys explicitly rejected.
+auth: an api key (`vaults:read`) or a signed-in supabase session. until 3.0.0 these lived at the api root (`/api/v1/<name>`) for sessions only; those paths now answer `410 route_removed`.
 
 proxies semantic scholar server-side. applies lightweight per-user rate limiting; may return `429 rate_limit_exceeded`. upstream failures returned as sanitized errors.
 
@@ -342,11 +337,11 @@ response shape (recommendations · references · citations):
 }
 ```
 
-`POST /api/v1/citations` — same request/response shape as references; returns papers citing the seed paper.
+`POST /api/v1/semantic-scholar/citations` — same request/response shape as references; returns papers citing the seed paper. `related` and `cited-by` are aliases of `recommendations` and `citations`.
 
-### `POST /api/v1/lookup`
+### `POST /api/v1/semantic-scholar/lookup`
 
-auth: supabase session jwt only — api keys explicitly rejected.
+auth: an api key (`vaults:read`) or a signed-in supabase session. until 3.0.0 these lived at the api root (`/api/v1/<name>`) for sessions only; those paths now answer `410 route_removed`.
 
 resolves a DOI or title to a Semantic Scholar paper id. DOI lookups are normalized to `DOI:<doi>` locally; title lookups proxy Semantic Scholar paper search.
 
@@ -367,9 +362,9 @@ response:
 }
 ```
 
-### `POST /api/v1/search`
+### `POST /api/v1/semantic-scholar/search`
 
-auth: supabase session jwt only — api keys explicitly rejected.
+auth: an api key (`vaults:read`) or a signed-in supabase session. until 3.0.0 these lived at the api root (`/api/v1/<name>`) for sessions only; those paths now answer `410 route_removed`.
 
 server-side Semantic Scholar topic/paper search for empty-vault discovery. Uses Semantic Scholar `/graph/v1/paper/search/bulk` with compact paper fields and `citationCount:desc` sorting. Applies the same per-user Semantic Scholar rate limit, timeout, cache, stale-cache fallback on upstream 429, and sanitized error shape as the other Semantic Scholar routes.
 
@@ -382,17 +377,17 @@ server-side Semantic Scholar topic/paper search for empty-vault discovery. Uses 
 - successful responses use the normalized paper shape shown above
 - `SEMANTIC_SCHOLAR_API_KEY` is optional but recommended; unauthenticated Semantic Scholar traffic uses a shared public pool and can return upstream `429`
 
-### `POST /api/v1/doi-metadata`
+### `POST /api/v1/semantic-scholar/doi-metadata`
 
-auth: supabase session jwt only — api keys explicitly rejected.
+auth: an api key (`vaults:read`) or a signed-in supabase session. until 3.0.0 these lived at the api root (`/api/v1/<name>`) for sessions only; those paths now answer `410 route_removed`.
 
-resolves a DOI against semantic scholar and returns structured metadata. applies per-user rate limiting; may return `429 rate_limit_exceeded`. results cached briefly in-process.
+resolves a DOI against CrossRef, then OpenAlex, then Semantic Scholar, and returns structured metadata, with `volume`, `issue` and `pages` when the provider has them; `meta.provider` says which answered. applies per-user rate limiting; may return `429 rate_limit_exceeded`. results cached briefly in-process.
 
 ```json
 { "doi": "10.1145/3544548.3580907" }
 ```
 
-- `doi` required — bare doi string (no `https://doi.org/` prefix)
+- `doi` required — a `https://doi.org/` or `doi:` prefix is stripped
 
 ```json
 {
@@ -410,7 +405,7 @@ resolves a DOI against semantic scholar and returns structured metadata. applies
 }
 ```
 
-`data` is `null` when the DOI is not found in semantic scholar. `type` is one of `article` · `inproceedings` · `book` · `thesis` · `report`.
+`data` is `null` when no provider has the DOI. `type` is one of `article` · `inproceedings` · `book` · `thesis` · `report`.
 
 ### Google Drive routes
 

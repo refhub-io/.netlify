@@ -6,6 +6,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.0.0] - 2026-12-14
+
+### Removed
+- **The legacy root discovery routes** (refhub-io/refhub.io#268): `POST /api/v1/recommendations`, `/references`, `/citations`, `/lookup`, `/doi-metadata` and `/search`, deprecated in 2.19.0. They were the session-only versions of discovery; `/api/v1/semantic-scholar/<name>` takes a session as well as an API key since 2.19.0, with the same requests and responses, and the web app uses it since refhub.io 2.19.37. refhub-cli and the browser extensions never used the root routes.
+
+### Changed
+- **The old paths answer `410 route_removed`**, before any authentication, with the new path in `error.details.use`, so a page still running an older web app, or any other old client, learns where they went rather than getting a 401 or 404.
+
+### Migrating
+- Call `POST /api/v1/semantic-scholar/<name>` instead of `POST /api/v1/<name>`, with the same body and the same credential (a session, or an API key with `vaults:read`).
+
 ## [2.19.0] - 2026-12-14
 
 ### Added

@@ -21,7 +21,7 @@ vi.mock("../src/semantic-scholar.js", async (importOriginal) => {
 import { authenticateApiKey, authenticateManagementUser } from "../src/auth.js";
 import { fetchSemanticScholarRecommendations, fetchSemanticScholarSearch } from "../src/semantic-scholar.js";
 import { handler } from "../src/handler.js";
-import { makeApiKeyPrincipal, makeMockSupabase } from "./helpers.js";
+import { makeApiKeyPrincipal, makeManagementPrincipal, makeMockSupabase } from "./helpers.js";
 
 function makeEvent(path, body, headers = { authorization: "Bearer rhk_test_secret" }) {
   return {
@@ -119,5 +119,54 @@ describe("semantic-scholar API-key routes", () => {
     const body = JSON.parse(res.body);
     expect(body.data[0].paper_id).toBe("rec-1");
     expect(body.meta.paper_ids).toEqual(["p1", "p2", "p3"]);
+  });
+
+  // refhub.io#268: the web app moves off the legacy root routes, so discovery takes a session too.
+  it("accepts a signed-in session under /semantic-scholar/search, as the web app calls it", async () => {
+    vi.mocked(authenticateManagementUser).mockResolvedValue({
+      supabase: makeMockSupabase(),
+      principal: makeManagementPrincipal(),
+    });
+    vi.mocked(fetchSemanticScholarSearch).mockResolvedValue([{ paper_id: "p1", title: "Paper" }]);
+
+    const res = await handler(makeEvent("/api/v1/semantic-scholar/search", { query: "visual analytics", limit: 3 }, { authorization: "Bearer eyJ.session.jwt" }));
+
+    expect(res.statusCode).toBe(200);
+    expect(authenticateManagementUser).toHaveBeenCalledTimes(1);
+    expect(authenticateApiKey).not.toHaveBeenCalled();
+    expect(JSON.parse(res.body).data[0].paper_id).toBe("p1");
+  });
+
+  it("serves every discovery route, aliases included, to a session", async () => {
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase: makeMockSupabase(), principal: makeManagementPrincipal() });
+    for (const name of ["recommendations", "related", "references", "citations", "cited-by", "lookup", "doi-metadata", "search"]) {
+      // An empty body: each route answers 400 for its own missing field, so it was matched and run.
+      const res = await handler(makeEvent(`/api/v1/semantic-scholar/${name}`, {}, { authorization: "Bearer eyJ.session.jwt" }));
+      expect([400, 503], name).toContain(res.statusCode);
+      expect(JSON.parse(res.body).error.code, name).not.toBe("route_not_found");
+    }
+  });
+
+  it("refuses a session it can't verify with the session error, not an API-key one", async () => {
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ error: "invalid_bearer_token" });
+    const res = await handler(makeEvent("/api/v1/semantic-scholar/search", { query: "x y" }, { authorization: "Bearer eyJ.bad" }));
+    expect(res.statusCode).toBe(401);
+    expect(authenticateApiKey).not.toHaveBeenCalled();
+  });
+
+  it("keeps a malformed rhk_ key on the API-key path, so it gets the key's error", async () => {
+    vi.mocked(authenticateApiKey).mockResolvedValue({ error: "invalid_api_key_format" });
+    const res = await handler(makeEvent("/api/v1/semantic-scholar/search", { query: "x y" }, { authorization: "Bearer rhk_malformed" }));
+    expect(res.statusCode).toBe(401);
+    expect(JSON.parse(res.body).error.code).toBe("invalid_api_key_format");
+    expect(authenticateManagementUser).not.toHaveBeenCalled();
+  });
+
+  it("still treats a request with no credentials as an API-key route", async () => {
+    vi.mocked(authenticateApiKey).mockResolvedValue({ error: "missing_api_key" });
+    const res = await handler(makeEvent("/api/v1/semantic-scholar/search", { query: "x y" }, {}));
+    expect(res.statusCode).toBe(401);
+    expect(JSON.parse(res.body).error.code).toBe("missing_api_key");
+    expect(authenticateManagementUser).not.toHaveBeenCalled();
   });
 });

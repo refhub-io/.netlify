@@ -67,7 +67,7 @@ export function cleanDoi(doi) {
  * @param {string} doi
  * @returns {Promise<DoiMetadata | null>}
  */
-async function fetchFromCrossRef(doi) {
+export async function fetchFromCrossRef(doi) {
   try {
     const resp = await fetch(`https://api.crossref.org/works/${encodeURIComponent(doi)}`, {
       headers: { Accept: "application/json" },

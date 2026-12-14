@@ -33,7 +33,7 @@ Use a normal authenticated Supabase user session JWT for:
 - creating keys
 - revoking keys
 - frontend/browser account setup flows
-- legacy frontend Semantic Scholar routes (`/recommendations`, `/references`, `/citations`, `/lookup`, `/doi-metadata`, `/search`)
+- legacy frontend Semantic Scholar routes (`/recommendations`, `/references`, `/citations`, `/lookup`, `/doi-metadata`, `/search`): deprecated, removed in 3.0.0; `/semantic-scholar/*` takes a session too
 
 Send it as:
 
@@ -511,7 +511,7 @@ This lightweight route lets the browser extension detect whether the RefHub acco
 
 Requires scope: `vaults:read`
 
-API-key clients should use the namespaced routes below. The legacy root routes (`/lookup`, `/doi-metadata`, `/search`, `/recommendations`, `/references`, `/citations`) remain available to Supabase session JWT clients for the browser frontend.
+The namespaced routes below take either credential: an API key, or a signed-in Supabase session (Bearer JWT), which is what the web app uses. A bearer token starting `rhk_`, or an `X-API-Key` header, is treated as an API key; anything else as a session. The legacy root routes (`/lookup`, `/doi-metadata`, `/search`, `/recommendations`, `/references`, `/citations`) are deprecated and removed in 3.0.0 (refhub-io/refhub.io#268): use `/semantic-scholar/<name>`.
 
 ```bash
 curl -s \
@@ -525,7 +525,7 @@ curl -s \
 Supported API-key routes:
 
 - `POST /api/v1/semantic-scholar/lookup` with `{ "doi": "..." }` or `{ "title": "..." }`
-- `POST /api/v1/semantic-scholar/doi-metadata` with `{ "doi": "..." }`
+- `POST /api/v1/semantic-scholar/doi-metadata` with `{ "doi": "..." }` (a `doi.org` or `doi:` prefix is fine): `{ title, authors, year, journal, volume, issue, pages, doi, url, abstract, type }`, empty fields left out, or `null` when no provider has the DOI. CrossRef first, then OpenAlex and Semantic Scholar; `meta.provider` says which answered.
 - `POST /api/v1/semantic-scholar/search` with `{ "query": "...", "limit": 1..25 }`
 - `POST /api/v1/semantic-scholar/recommendations` with `{ "paper_id": "...", "limit": 1..25 }`
 - `POST /api/v1/semantic-scholar/related` alias for recommendations

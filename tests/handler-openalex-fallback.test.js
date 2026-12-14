@@ -22,6 +22,12 @@ vi.mock("../src/semantic-scholar.js", async (importOriginal) => {
   };
 });
 
+// CrossRef comes first for doi-metadata (refhub.io#268): mocked, so no test reaches the network.
+vi.mock("../src/routes/import.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, fetchFromCrossRef: vi.fn() };
+});
+
 vi.mock("../src/openalex.js", async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -37,6 +43,7 @@ vi.mock("../src/openalex.js", async (importOriginal) => {
 });
 
 import { authenticateApiKey, authenticateManagementUser } from "../src/auth.js";
+import { fetchFromCrossRef } from "../src/routes/import.js";
 import {
   fetchSemanticScholarDoiMetadata,
   fetchSemanticScholarSearch,
@@ -80,6 +87,9 @@ describe("doi-metadata route: OpenAlex primary, Semantic Scholar fallback", () =
     vi.mocked(authenticateApiKey).mockReset();
     vi.mocked(fetchSemanticScholarDoiMetadata).mockReset();
     vi.mocked(fetchOpenAlexDoiMetadata).mockReset();
+    // Not in CrossRef, unless a test says otherwise: these tests are about what comes after it.
+    vi.mocked(fetchFromCrossRef).mockReset();
+    vi.mocked(fetchFromCrossRef).mockResolvedValue(null);
     vi.mocked(fetchSemanticScholarSearch).mockReset();
     vi.mocked(fetchOpenAlexSearch).mockReset();
     vi.mocked(takeOpenAlexBudget).mockReset();
@@ -211,14 +221,35 @@ describe("doi-metadata route: OpenAlex primary, Semantic Scholar fallback", () =
     expect(fetchSemanticScholarDoiMetadata).not.toHaveBeenCalled();
   });
 
-  it("returns 503 semantic_scholar_disabled when neither provider is configured", async () => {
+  it("answers from CrossRef first, with volume, issue and pages, before OpenAlex or Semantic Scholar", async () => {
+    vi.mocked(fetchFromCrossRef).mockResolvedValue({
+      title: "CrossRef Paper", authors: ["Ada Lovelace"], year: 2015, journal: "Nature", volume: "521",
+      issue: "7553", pages: "436-444", url: "https://doi.org/10.1038/nature14539", abstract: null, type: "article",
+    });
+
+    const res = await handler(makeEvent("/api/v1/semantic-scholar/doi-metadata", { doi: "https://doi.org/10.1038/nature14539" }));
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.meta.provider).toBe("crossref");
+    expect(body.data).toEqual({
+      title: "CrossRef Paper", authors: ["Ada Lovelace"], year: 2015, journal: "Nature", volume: "521",
+      issue: "7553", pages: "436-444", doi: "10.1038/nature14539", url: "https://doi.org/10.1038/nature14539", type: "article",
+    });
+    expect(fetchFromCrossRef).toHaveBeenCalledWith("10.1038/nature14539");
+    expect(fetchOpenAlexDoiMetadata).not.toHaveBeenCalled();
+    expect(fetchSemanticScholarDoiMetadata).not.toHaveBeenCalled();
+  });
+
+  it("answers from CrossRef alone when no other provider is configured: data null when it hasn't the DOI", async () => {
     delete process.env.SEMANTIC_SCHOLAR_API_KEY;
     delete process.env.OPENALEX_API_KEY;
 
     const res = await handler(makeEvent("/api/v1/semantic-scholar/doi-metadata", { doi: "10.1/none" }));
 
-    expect(res.statusCode).toBe(503);
-    expect(JSON.parse(res.body).error.code).toBe("semantic_scholar_disabled");
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).data).toBeNull();
+    expect(fetchFromCrossRef).toHaveBeenCalledWith("10.1/none");
     expect(fetchOpenAlexDoiMetadata).not.toHaveBeenCalled();
     expect(fetchSemanticScholarDoiMetadata).not.toHaveBeenCalled();
   });

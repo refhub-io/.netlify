@@ -85,7 +85,7 @@
 
 /**
  * A DOI's metadata from a provider, for creating a paper.
- * @typedef {{ title: string; authors: string[]; year?: number; journal?: string; doi: string; url: string; abstract?: string; type: string }} ProviderDoiMetadata
+ * @typedef {{ title: string; authors: string[]; year?: number; journal?: string; volume?: string; issue?: string; pages?: string; doi: string; url: string; abstract?: string; type: string }} ProviderDoiMetadata
  */
 
 /**

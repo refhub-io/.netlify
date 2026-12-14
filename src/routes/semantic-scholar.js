@@ -14,6 +14,7 @@ import {
   takeOpenAlexBudget,
 } from "../openalex.js";
 import { withProviderFallback } from "../providerFallback.js";
+import { cleanDoi, fetchFromCrossRef } from "./import.js";
 import { loadProviderKeys, withOwnKeyOr } from "../providerKeys.js";
 import {
   fetchSemanticScholarCitations,
@@ -741,20 +742,38 @@ async function handleSemanticScholarSearchRoute(context, event, principal, supab
 }
 
 /**
+ * CrossRef's record as the route's DOI metadata: its empty fields left out, as the other providers' are.
+ * @param {import('./import.js').DoiMetadata} work
+ * @param {string} doi
+ * @returns {import('../types.js').ProviderDoiMetadata}
+ */
+function crossRefToDoiMetadata(work, doi) {
+  return {
+    title: work.title,
+    authors: work.authors,
+    year: work.year ?? undefined,
+    journal: work.journal ?? undefined,
+    volume: work.volume ?? undefined,
+    issue: work.issue ?? undefined,
+    pages: work.pages ?? undefined,
+    doi,
+    url: work.url,
+    abstract: work.abstract ?? undefined,
+    type: work.type,
+  };
+}
+
+/**
  * @param {import('../types.js').RequestContext} context
  * @param {import('../types.js').NetlifyEvent} event
  * @param {import('../types.js').Principal} principal
  * @param {import('../types.js').Supabase} supabase
  */
 async function handleSemanticScholarDoiMetadataRoute(context, event, principal, supabase) {
-  // This route is disabled only when neither provider is configured at all.
-  // SEMANTIC_SCHOLAR_API_KEY is not required on its own -- it just raises
-  // Semantic Scholar's rate limit above the shared unauthenticated 1 req/s;
-  // OPENALEX_API_KEY alone is enough to serve this route.
+  // CrossRef first (no key needed, and the richest record: volume, issue, pages), then OpenAlex and
+  // Semantic Scholar as before. It's the web app's DOI lookup too (refhub.io#268), which tried the
+  // same providers in the same order from the browser.
   const config = getConfig();
-  if (!config.semanticScholarApiKey && !config.openalexApiKey) {
-    return errorResponse(503, "semantic_scholar_disabled", "Semantic Scholar metadata enrichment is not configured on this server.", context.requestId);
-  }
 
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
@@ -766,7 +785,8 @@ async function handleSemanticScholarDoiMetadataRoute(context, event, principal, 
     return errorResponse(400, normalizedRequest.error, normalizedRequest.message, context.requestId);
   }
 
-  const { doi } = normalizedRequest.value;
+  // Without its doi.org or doi: prefix, as every provider expects it.
+  const doi = cleanDoi(normalizedRequest.value.doi);
   const cacheKey = `doi-metadata:${doi}`;
   const cached = getCachedSemanticScholarValue(cacheKey);
   // The fetcher resolves to {value, provider}, cached/shared as a single
@@ -783,6 +803,12 @@ async function handleSemanticScholarDoiMetadataRoute(context, event, principal, 
 
       try {
         return await getCachedSemanticScholarResponse(cacheKey, async () => {
+          const crossRef = await fetchFromCrossRef(doi);
+          if (crossRef) return { value: crossRefToDoiMetadata(crossRef, doi), provider: "crossref" };
+          if (!config.semanticScholarApiKey && !config.openalexApiKey && !providers.keys.openalex?.key && !providers.keys.semantic_scholar?.key) {
+            // No other provider is set up on this server: CrossRef's answer is the answer.
+            return { value: null, provider: "crossref" };
+          }
           if (!openAlexAvailable(providers)) {
             return { value: await fetchFromSemanticScholar(), provider: "semantic_scholar" };
           }

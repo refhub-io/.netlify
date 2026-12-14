@@ -11,6 +11,9 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 ### Added
 - **Discovery takes a signed-in session too** (refhub-io/refhub.io#268). `/semantic-scholar/*` (lookup, doi-metadata, search, recommendations, related, references, citations, cited-by) accepted only API keys, so the web app used the legacy root routes, the only session versions. A bearer token that isn't an API key now authenticates as a session on these routes, with the same handlers, `vaults:read` scope and per-user rate limit. A token starting `rhk_`, or an `X-API-Key` header, stays an API key, so a malformed key still gets the key's error; a request with no credentials is an API-key request, as before.
 
+### Changed
+- **`/semantic-scholar/doi-metadata` asks CrossRef first**, then OpenAlex and Semantic Scholar as before, and returns `volume`, `issue` and `pages` when the provider has them. This is the web app's DOI lookup, which made the same CrossRef-then-OpenAlex calls from the browser (refhub-io/refhub.io#268); the CrossRef mapping is the API's DOI import's, identical to the web app's. The DOI loses any `doi.org` or `doi:` prefix first. Without Semantic Scholar or OpenAlex configured, a DOI CrossRef hasn't answers `null` rather than `503 semantic_scholar_disabled`, since CrossRef needs no key.
+
 ### Deprecated
 - **The legacy root discovery routes** (`/lookup`, `/doi-metadata`, `/search`, `/recommendations`, `/references`, `/citations`). Once the web app has moved to `/semantic-scholar/*`, 3.0.0 removes them.
 

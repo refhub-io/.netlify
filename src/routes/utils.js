@@ -384,3 +384,68 @@ export function entryErrorMessage(/** @type {unknown} */ err, fallback = "Could 
   if (code === "23505") return "Already in this vault";
   return fallback;
 }
+
+// ─── DOIs and duplicates ─────────────────────────────────────────────────────
+// Kept in step with refhub.io's src/lib/dupeDetection.ts: the same normalized DOI is the same
+// paper, the web app's one "definite duplicate" rule.
+
+/**
+ * A DOI without its resolver or `doi:` prefix, trimmed; case kept.
+ * @param {string | null | undefined} doi
+ */
+export function stripDoiPrefix(doi) {
+  if (!doi) return "";
+  return doi
+    .trim()
+    .replace(/^https?:\/\/(dx\.|www\.)?doi\.org\//i, "")
+    .replace(/^doi:\s*/i, "")
+    .trim();
+}
+
+/**
+ * The comparable form of a DOI: prefixes stripped and lowercased (DOIs are case-insensitive).
+ * @param {string | null | undefined} doi
+ */
+export function normalizeDoi(doi) {
+  return stripDoiPrefix(doi).toLowerCase();
+}
+
+/** @typedef {{ id: string; title: string; doi: string | null; bibtex_key: string | null }} VaultPaperKey */
+
+/**
+ * The vault's papers by normalized DOI and by BibTeX key, to tell whether an import is already
+ * there. Reads only the papers that have either, every page of them.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} vaultId
+ */
+export async function loadVaultPaperKeys(supabase, vaultId) {
+  /** @type {VaultPaperKey[]} */
+  const rows = await fetchAllRows(() => supabase
+    .from("vault_publications")
+    .select("id, title, doi, bibtex_key")
+    .eq("vault_id", vaultId)
+    .or("doi.not.is.null,bibtex_key.not.is.null")
+    .order("id"));
+  /** @type {Map<string, VaultPaperKey>} */
+  const byDoi = new Map();
+  /** @type {Map<string, VaultPaperKey>} */
+  const byBibtexKey = new Map();
+  const add = (/** @type {VaultPaperKey} */ row) => {
+    const doi = normalizeDoi(row.doi);
+    if (doi && !byDoi.has(doi)) byDoi.set(doi, row);
+    if (row.bibtex_key && !byBibtexKey.has(row.bibtex_key)) byBibtexKey.set(row.bibtex_key, row);
+  };
+  rows.forEach(add);
+  return {
+    /**
+     * The paper already in the vault for this DOI, or else (for a paper with no DOI) this BibTeX key.
+     * @param {{ doi?: string | null; bibtex_key?: string | null }} paper
+     */
+    find(paper) {
+      const doi = normalizeDoi(paper.doi);
+      if (doi) return byDoi.get(doi) ?? null;
+      return paper.bibtex_key ? byBibtexKey.get(paper.bibtex_key) ?? null : null;
+    },
+    add,
+  };
+}

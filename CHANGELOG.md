@@ -11,6 +11,16 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 ### Changed
 - `src/generated/database.ts` synced with refhub.io's generated types (`npm run types:sync`), which now have the API rate-limit table and function from refhub-io/refhub.io#420.
 - **The API's function uses Netlify's current format** (#68): Netlify refuses deploys containing functions in Lambda compatibility mode from 1 July 2027. `functions/api-v1.js` is now `export default (req, context) => Response` with `config.path` `["/api/v1", "/api/v1/*"]`; the `netlify.toml` redirect is gone (with a path set, the function isn't served at `/.netlify/functions/api-v1`, which no client calls). The API itself moved unchanged to `src/handler.js`, still taking the Lambda-style event; `src/netlify-adapter.js` converts at the boundary as Lambda compatibility mode did (JSON and text bodies as text, binary ones base64; the client IP from Netlify's header, else `context.ip`). Every route and response is unchanged.
+## [2.18.1] - 2026-12-14
+
+### Added
+- **ESLint**, in the required CI job (`npm run lint`, after the typecheck). ESLint's recommended rules for Node, plus typescript-eslint's `ban-ts-comment`, so type checking can't be switched off with `// @ts-nocheck` or `// @ts-ignore` (a follow-up to refhub-io/refhub.io#267). Same packages and majors as refhub.io's config.
+
+### Fixed
+- What the rules found, none of it changing behavior: two needless `\"` escapes in the export's `content-disposition` template; an unused `principal` parameter in the PDF metadata route, now `_principal` (the route table passes it); unused imports and variables in four test files. The file-name sanitizer's control-character regex keeps its rule with a comment saying it's deliberate.
+
+### Changed
+- `src/generated/database.ts` synced with refhub.io's generated types (`npm run types:sync`), which now have the API rate-limit table and function from refhub-io/refhub.io#420.
 
 
 ## [2.18.0] - 2026-12-14

@@ -42,7 +42,7 @@ const DEFAULT_RATE_LIMIT_RPC_RESULT = { data: [{ allowed: true, retry_after_seco
 export function makeMockSupabase(tableResults = {}, rpcResults = {}) {
   return {
     from: (table) => makeChain(tableResults[table] ?? { data: null, error: null }),
-    rpc: (fn, args) => Promise.resolve(rpcResults[fn] ?? DEFAULT_RATE_LIMIT_RPC_RESULT),
+    rpc: (fn, _args) => Promise.resolve(rpcResults[fn] ?? DEFAULT_RATE_LIMIT_RPC_RESULT),
     auth: {
       getUser: () => Promise.resolve({ data: { user: null }, error: null }),
     },
@@ -66,7 +66,7 @@ export function makeMockSupabaseMulti(tableResultQueues = {}, rpcResults = {}) {
       const result = queue[idx] ?? { data: null, error: null };
       return makeChain(result);
     },
-    rpc: (fn, args) => {
+    rpc: (fn, _args) => {
       const queue = rpcResults[fn] ?? [];
       const idx = cursors[fn] ?? 0;
       cursors[fn] = idx + 1;

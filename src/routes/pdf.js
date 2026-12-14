@@ -57,9 +57,9 @@ export function rejectRawPdfBodyIfPresent(event, context) {
 /**
  * @param {import('../types.js').RequestContext} context
  * @param {import('../types.js').NetlifyEvent} event
- * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').Principal} _principal The route table passes it; this route reads no vault.
  */
-export async function handlePdfMetadataRoute(context, event, principal) {
+export async function handlePdfMetadataRoute(context, event, _principal) {
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);

@@ -31,7 +31,7 @@ export async function handleExportVault(supabase, principal, context, vaultId, e
   const serialized = serializeVaultExport(format, payload);
   return text(200, serialized.body, {
     "content-type": serialized.contentType,
-    "content-disposition": `attachment; filename=\"vault-${vaultId}.${serialized.extension}\"`,
+    "content-disposition": `attachment; filename="vault-${vaultId}.${serialized.extension}"`,
     "x-refhub-request-id": context.requestId,
   });
 }

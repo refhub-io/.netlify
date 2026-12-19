@@ -17,6 +17,7 @@ import { json, errorResponse } from "../http.js";
 import { fetchPage, parsePagination } from "./utils.js";
 
 const AUDIT_SELECT = "id, api_key_id, request_id, method, path, response_status, ip_address, user_agent, duration_ms, created_at";
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GLOBAL_AUDIT_SELECT = "id, api_key_id, request_id, method, path, response_status, vault_id, ip_address, user_agent, duration_ms, created_at";
 
 const AUDIT_PAGING = { defaultPerPage: 25, maxPerPage: 100 };
@@ -74,6 +75,11 @@ export async function handleListGlobalAudit(supabase, principal, context, event)
   // Management user only — enforced by the dispatcher routing this endpoint
   // exclusively to the management branch.  No additional check needed here.
   const params = (event && event.queryStringParameters) || {};
+  // One key's requests (refhub.io#271): the API key panel shows them per key. The owner filter
+  // below still applies, so another user's key id finds nothing.
+  if (params.key_id !== undefined && !UUID_PATTERN.test(params.key_id)) {
+    return errorResponse(400, "invalid_query", "key_id must be an API key id (a UUID)", context.requestId);
+  }
   const { page, perPage, from, to } = parsePagination(params, AUDIT_PAGING);
 
   let query = supabase
@@ -81,6 +87,7 @@ export async function handleListGlobalAudit(supabase, principal, context, event)
     .select(GLOBAL_AUDIT_SELECT, { count: "exact" })
     .eq("owner_user_id", principal.userId);
 
+  if (params.key_id) query = query.eq("api_key_id", params.key_id);
   if (params.vault_id) query = query.eq("vault_id", params.vault_id);
   if (params.since) query = query.gte("created_at", params.since);
   if (params.until) query = query.lte("created_at", params.until);

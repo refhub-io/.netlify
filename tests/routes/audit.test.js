@@ -138,3 +138,40 @@ describe("handleListGlobalAudit", () => {
     expect(res.statusCode).toBe(200);
   });
 });
+
+// refhub.io#271: one API key's requests, for the key panel.
+describe("handleListGlobalAudit key filter", () => {
+  function recordingSupabase(result) {
+    const calls = [];
+    const proxy = new Proxy({}, {
+      get(_, prop) {
+        if (prop === "then") return (fn) => Promise.resolve(result).then(fn);
+        return (...args) => { calls.push({ method: prop, args }); return proxy; };
+      },
+    });
+    return { supabase: { from: (table) => { calls.push({ method: "from", args: [table] }); return proxy; } }, calls };
+  }
+  const KEY = "3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b";
+
+  it("narrows the user's own log to one key", async () => {
+    const { supabase, calls } = recordingSupabase({ data: [{ id: "log1", api_key_id: KEY }], error: null, count: 1 });
+    const principal = makeManagementPrincipal();
+
+    const res = await handleListGlobalAudit(supabase, principal, CTX, makeEvent({ query: { key_id: KEY, per_page: "10" } }));
+
+    expect(res.statusCode).toBe(200);
+    expect(calls).toContainEqual({ method: "eq", args: ["owner_user_id", principal.userId] });
+    expect(calls).toContainEqual({ method: "eq", args: ["api_key_id", KEY] });
+    expect(parseBody(res).meta.per_page).toBe(10);
+  });
+
+  it("refuses a key_id that isn't a UUID, without querying", async () => {
+    const { supabase, calls } = recordingSupabase({ data: [], error: null, count: 0 });
+
+    const res = await handleListGlobalAudit(supabase, makeManagementPrincipal(), CTX, makeEvent({ query: { key_id: "not-a-key" } }));
+
+    expect(res.statusCode).toBe(400);
+    expect(parseBody(res).error.code).toBe("invalid_query");
+    expect(calls).toEqual([]);
+  });
+});

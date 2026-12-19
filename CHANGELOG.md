@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.1.0] - 2026-12-19
+
+### Added
+- **`GET /api/v1/audit` takes `key_id`**, for one API key's requests: the web app's key panel shows each key's recent activity (refhub-io/refhub.io#271). It narrows the signed-in user's own log, so another user's key id finds nothing, and uses the existing `(api_key_id, created_at)` index. A `key_id` that isn't a UUID is `400 invalid_query`, rather than reaching Postgres as a 500.
+
+### Changed
+- The README documents the audit routes' query parameters.
+
 ## [3.0.0] - 2026-12-14
 
 ### Removed

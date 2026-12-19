@@ -619,3 +619,5 @@ response_status • request_id • latency • caller_ip • user_agent
 ```
 
 best-effort — must not block successful api responses. failures emitted to function logs only.
+
+read it back with `GET /api/v1/audit` (session: every request made with the user's keys) or `GET /api/v1/vaults/:vaultId/audit` (the vault owner's api key). both take `page` and `per_page` (25 by default, at most 100), `since` and `until` (ISO timestamps), and `status` (a response status); the global log also takes `vault_id`, and `key_id` for one api key's requests (refhub-io/refhub.io#271), which must be a uuid (`400 invalid_query` otherwise). entries are newest first.

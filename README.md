@@ -10,13 +10,17 @@ versioned `/api/v1` backend for api-key access to refhub vaults. single function
 
 ### management routes — supabase session jwt
 
-These routes are for the logged-in RefHub frontend and reject `rhk_...` API keys.
+These routes are for the logged-in refhub frontend and reject `rhk_...` API keys.
 
 ```
 GET    /api/v1/keys
 POST   /api/v1/keys
 POST   /api/v1/keys/:keyId/revoke
 DELETE /api/v1/keys/:keyId
+
+GET    /api/v1/provider-keys            ← your own semantic scholar / openalex keys
+POST   /api/v1/provider-keys/:provider
+DELETE /api/v1/provider-keys/:provider
 
 POST   /api/v1/semantic-scholar/*    ← discovery: also takes a session (see the data routes)
 
@@ -53,6 +57,7 @@ PATCH  /api/v1/vaults/:vaultId/shares/:shareId
 DELETE /api/v1/vaults/:vaultId/shares/:shareId
 GET    /api/v1/vaults/:vaultId/items
 POST   /api/v1/vaults/:vaultId/items
+GET    /api/v1/vaults/:vaultId/items/:itemId
 PATCH  /api/v1/vaults/:vaultId/items/:itemId
 DELETE /api/v1/vaults/:vaultId/items/:itemId
 POST   /api/v1/vaults/:vaultId/items/upsert
@@ -60,6 +65,7 @@ POST   /api/v1/vaults/:vaultId/items/import-preview
 POST   /api/v1/vaults/:vaultId/items/:itemId/pdf
 POST   /api/v1/vaults/:vaultId/items/:itemId/pdf/session
 POST   /api/v1/vaults/:vaultId/items/:itemId/pdf/complete
+GET    /api/v1/vaults/:vaultId/items/:itemId/pdf/content
 GET    /api/v1/vaults/:vaultId/tags
 POST   /api/v1/vaults/:vaultId/tags
 PATCH  /api/v1/vaults/:vaultId/tags/:tagId
@@ -112,7 +118,7 @@ POST   /api/v1/pdf-metadata
     google-drive.js    ← google oauth, drive folder, pdf upload helpers
     semantic-scholar.js← semantic scholar proxy normalization/helpers
     bibtex.js          ← bibtex parsing/serialization helpers
-    routes/            ← v2 vaults/items/tags/relations/search/import/audit handlers
+    routes/            ← vaults/items/tags/relations/search/import/audit handlers
   netlify.toml         ← function settings
   package.json
 ```
@@ -413,7 +419,7 @@ auth: supabase session jwt only unless noted.
 
 - `GET /api/v1/google-drive` — linked status, folder status, folder id/name.
 - `POST /api/v1/google-drive/connect` — returns a Google OAuth `authorization_url`; accepts optional `return_to`.
-- `GET /api/v1/google-drive/callback` — OAuth callback target, no bearer token; redirects back to the configured RefHub UI.
+- `GET /api/v1/google-drive/callback` — OAuth callback target, no bearer token; redirects back to the configured refhub UI.
 - `POST /api/v1/google-drive/folder` — ensure/recreate the managed Drive folder; `409 google_drive_not_linked` when the account has no Drive linked.
 - `DELETE /api/v1/google-drive` — disconnect stored Drive credentials and best-effort revoke the refresh token.
 - `GET /api/v1/extension/google-drive-status` — compact status shape for the browser extension/data route auth path.
@@ -428,9 +434,9 @@ auth: supabase session jwt only unless noted.
 
 `POST /api/v1/vaults/:vaultId/items/:itemId/pdf/complete` records a client-completed Drive upload. Body must include `file_id`; `web_view_link` and `source_url` are optional.
 
-All upload routes on this page return the stored Drive link as `driveUrl` in their response `data` (previously `pdfUrl`) — renamed to stop colliding in name with the unrelated `pdf_url` publication field (the publisher-hosted link). Matches the corresponding rename in the RefHub frontend, CLI, and skill clients.
+All upload routes on this page return the stored Drive link as `driveUrl` in their response `data` (previously `pdfUrl`) — renamed to stop colliding in name with the unrelated `pdf_url` publication field (the publisher-hosted link). Matches the corresponding rename in the refhub frontend, CLI, and skill clients.
 
-Uploads via either PDF route only ever write to `publication_pdf_assets` — never to the item's own `pdf_url` column. `pdf_url` is bibliographic metadata (the publisher-hosted link, matching the RefHub frontend's `publisher_pdf` field) and is shared across every vault the underlying publication appears in; a Drive file is a storage asset scoped to the uploading user's own Drive account. Folding the two together would silently overwrite `pdf_url` and leak one user's private Drive link into a field every vault collaborator sees. Instead, item read responses (`GET /vaults/:vaultId`, `GET /vaults/:vaultId/items/:itemId`, and the refreshed row returned by `PATCH .../items/:itemId`) include a separate `drive_pdf_url` field — the same `stored_pdf_url` the frontend reads directly from `publication_pdf_assets` (vault-specific copy first, falling back to a same-publication asset from another vault), surfaced here for API-key clients that don't have direct Supabase access.
+Uploads via either PDF route only ever write to `publication_pdf_assets` — never to the item's own `pdf_url` column. `pdf_url` is bibliographic metadata (the publisher-hosted link, matching the refhub frontend's `publisher_pdf` field) and is shared across every vault the underlying publication appears in; a Drive file is a storage asset scoped to the uploading user's own Drive account. Folding the two together would silently overwrite `pdf_url` and leak one user's private Drive link into a field every vault collaborator sees. Instead, item read responses (`GET /vaults/:vaultId`, `GET /vaults/:vaultId/items/:itemId`, and the refreshed row returned by `PATCH .../items/:itemId`) include a separate `drive_pdf_url` field — the same `stored_pdf_url` the frontend reads directly from `publication_pdf_assets` (vault-specific copy first, falling back to a same-publication asset from another vault), surfaced here for API-key clients that don't have direct Supabase access.
 
 ### Publication-level PDF upload
 
@@ -507,7 +513,7 @@ scope: `vaults:read`. returns vaults accessible through ownership or explicit sh
 
 scope: `vaults:read`. returns vault metadata + `vault_publications` + vault-scoped `tags` + `publication_tags` + `publication_relations`. Each publication in `vault_publications` also carries a `drive_pdf_url` field — see the note on the PDF upload routes above.
 
-### V2 vault and organization routes
+### vault and organization routes
 
 `POST /api/v1/vaults`, `PATCH /api/v1/vaults/:vaultId`, `DELETE /api/v1/vaults/:vaultId`, `PATCH /api/v1/vaults/:vaultId/visibility`, and `/shares` routes require `vaults:admin` or an authenticated management user with owner/admin access.
 
@@ -546,7 +552,7 @@ scope: `vaults:write` · permission: editor.
 
 scope: `vaults:write` · permission: editor. partial update. if `tag_ids` is present it replaces the full tag set.
 
-bibliographic fields (everything in the publication field set except `notes`) are rolled up atomically to the canonical `publications` row and every sibling `vault_publications` copy of the same paper in other vaults — matching the RefHub frontend's own propagation rule. `notes` and `tag_ids` are vault-local and never propagate. The bibliographic rollup itself is all-or-nothing: on failure, none of its fields are applied anywhere and the response is `502 publication_rollup_failed` with the underlying database error in `details.postgres_message` — never a partial rollup reported as success. This atomicity guarantee covers only the rollup; `tag_ids` replacement is a separate step that runs after it and can succeed or fail independently (e.g. an invalid tag ID can leave a bibliographic change already applied while the tag update fails) — a request that touches both should check the response code rather than assume all-or-nothing across both concerns.
+bibliographic fields (everything in the publication field set except `notes`) are rolled up atomically to the canonical `publications` row and every sibling `vault_publications` copy of the same paper in other vaults — matching the refhub frontend's own propagation rule. `notes` and `tag_ids` are vault-local and never propagate. The bibliographic rollup itself is all-or-nothing: on failure, none of its fields are applied anywhere and the response is `502 publication_rollup_failed` with the underlying database error in `details.postgres_message` — never a partial rollup reported as success. This atomicity guarantee covers only the rollup; `tag_ids` replacement is a separate step that runs after it and can succeed or fail independently (e.g. an invalid tag ID can leave a bibliographic change already applied while the tag update fails) — a request that touches both should check the response code rather than assume all-or-nothing across both concerns.
 
 `section_id`, `section_position`, `featured`, and `featured_note` are vault-local, curation-only fields (#196) — grouping and highlighting items for display on public vault pages. They are never part of the bibliographic rollup. Setting any of them requires **owner**-level access, not just editor — enforced by an explicit `resolveVaultAccess(..., "owner")` check in this handler (mirroring the `enforce_vault_section_owner_only` DB trigger that also guards these same four columns). An editor-only share attempting to set them gets `403 insufficient_vault_access` with the message "Only the vault owner can change section/featured state", even though the same editor could update bibliographic fields on the same request. Setting `section_id` to a section that doesn't belong to this vault returns `400 invalid_body`.
 

@@ -54,6 +54,7 @@ describe("bibbi LLM provider presets", () => {
   it.each([
     [200, "ok"],
     [429, "ok"],
+    [400, "rejected"],
     [401, "rejected"],
     [403, "rejected"],
     [500, "unverified"],

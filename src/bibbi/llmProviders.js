@@ -31,8 +31,8 @@ export function llmBaseUrl(provider) {
 }
 
 /**
- * Checks a key with one GET to the provider's models endpoint. "rejected" (401/403) means the
- * provider doesn't accept it; "unverified" means the provider couldn't be asked (network, 5xx).
+ * Checks a key with one GET to the provider's models endpoint. "rejected" (400/401/403) means the
+ * provider doesn't accept it (Gemini answers a bad key with 400, the others with 401); "unverified" means the provider couldn't be asked (network, 5xx).
  * A 429 is accepted: the key authenticated, its quota is just busy. Plain fetch, not safeFetch:
  * the host is always one of the fixed presets (or the test override).
  */
@@ -52,7 +52,7 @@ export async function verifyLlmKey(provider, key) {
   } catch {
     return "unverified";
   }
-  if (response.status === 401 || response.status === 403) return "rejected";
+  if (response.status === 400 || response.status === 401 || response.status === 403) return "rejected";
   if (response.ok || response.status === 429) return "ok";
   return "unverified";
 }

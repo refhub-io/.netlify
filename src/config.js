@@ -177,6 +177,9 @@ export function getConfig() {
     googleDriveTokenSecret: process.env.GOOGLE_DRIVE_TOKEN_SECRET || null,
     // Encrypts users' own Semantic Scholar / OpenAlex keys (#31). Without it the feature is off.
     providerKeySecret: process.env.PROVIDER_KEY_SECRET || null,
+    // Points every bibbi LLM preset at one base URL (refhub-io/.netlify#103). Local integration
+    // tests only, against a fake provider; never set in production.
+    llmBaseUrlOverride: process.env.BIBBI_LLM_BASE_URL_OVERRIDE || null,
     googleDriveFolderName: process.env.GOOGLE_DRIVE_FOLDER_NAME || "refhub",
     googleDriveMaxUploadBytes: (() => {
       const n = Number(process.env.GOOGLE_DRIVE_MAX_UPLOAD_BYTES || 25 * 1024 * 1024);

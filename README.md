@@ -18,7 +18,7 @@ POST   /api/v1/keys
 POST   /api/v1/keys/:keyId/revoke
 DELETE /api/v1/keys/:keyId
 
-GET    /api/v1/provider-keys            ← your own semantic scholar / openalex keys
+GET    /api/v1/provider-keys            ← your own semantic scholar / openalex keys, and llm keys for bibbi
 POST   /api/v1/provider-keys/:provider
 DELETE /api/v1/provider-keys/:provider
 
@@ -211,6 +211,7 @@ users' own semantic scholar / openalex keys (optional; the feature is off withou
 
 ```
 PROVIDER_KEY_SECRET            ← encrypts the keys users save; changing it makes every saved key unreadable (they fall back to the shared keys until re-saved)
+BIBBI_LLM_BASE_URL_OVERRIDE    ← local integration tests only: points every bibbi llm provider at one base url (a fake provider); never set in production
 ```
 
 for local dev, the backend loads from `.env.local` then `.env` before `process.env`.

@@ -50,6 +50,37 @@ export function capBody(body, maxBytes) {
   }));
 }
 
+const badResponse = (/** @type {string} */ message) => Object.assign(new Error(message), { code: "endpoint_bad_response" });
+const NO_BODY = new Set([204, 205, 304]);
+
+/**
+ * The endpoint's answer as a web Response, or a throw with { code: "endpoint_bad_response" }:
+ * nothing the endpoint sends can make this throw anything else. A status outside 200-599 or a
+ * header the platform can't carry is refused; a redirect or a no-body status drops the connection
+ * (destroy, not drain, so the byte cap can't be skipped); anything else streams, capped.
+ * @param {import('node:http').IncomingMessage} res
+ * @returns {Response}
+ */
+export function responseFrom(res) {
+  try {
+    const status = res.statusCode;
+    if (typeof status !== "number" || status < 200 || status > 599) throw badResponse(`The endpoint answered with status ${status}`);
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(res.headers ?? {})) {
+      if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : String(value));
+    }
+    if (NO_BODY.has(status) || (status >= 300 && status < 400)) {
+      res.destroy();
+      return new Response(null, { status, headers });
+    }
+    return new Response(capBody(/** @type {ReadableStream<Uint8Array>} */ (Readable.toWeb(res)), ENDPOINT_MAX_BYTES), { status, headers });
+  } catch (caught) {
+    res.destroy();
+    if (/** @type {{ code?: string }} */ (caught)?.code === "endpoint_bad_response") throw caught;
+    throw badResponse("The endpoint's answer couldn't be read");
+  }
+}
+
 /**
  * fetch-like HTTPS request to a checked, public endpoint: no redirects followed (a 3xx comes back
  * as is), no compression, body capped at ENDPOINT_MAX_BYTES.
@@ -65,18 +96,12 @@ export function endpointFetch(url, init = {}) {
       lookup: /** @type {any} */ (checkedLookup()),
       signal: init.signal,
     }, (res) => {
-      const status = res.statusCode ?? 502;
-      const headers = new Headers();
-      for (const [name, value] of Object.entries(res.headers)) {
-        if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : String(value));
+      res.on("error", () => { /* surfaced through the body stream, or ignored once destroyed */ });
+      try {
+        resolve(responseFrom(res));
+      } catch (caught) {
+        reject(caught);
       }
-      if (status === 204 || status === 304 || (status >= 300 && status < 400)) {
-        res.resume();
-        resolve(new Response(null, { status, headers }));
-        return;
-      }
-      const body = capBody(/** @type {ReadableStream<Uint8Array>} */ (Readable.toWeb(res)), ENDPOINT_MAX_BYTES);
-      resolve(new Response(body, { status, headers }));
     });
     request.on("error", reject);
     if (init.body) request.write(init.body);

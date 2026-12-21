@@ -44,3 +44,38 @@ describe("capBody", () => {
     expect(ENDPOINT_MAX_BYTES).toBe(8 * 1024 * 1024);
   });
 });
+
+describe("responseFrom (what the endpoint answered)", async () => {
+  const { Readable } = await import("node:stream");
+  const { responseFrom } = await import("../src/bibbi/endpointFetch.js");
+  const fakeRes = (statusCode, headers = {}, body = ["x"]) => Object.assign(Readable.from(body.map((b) => Buffer.from(b))), { statusCode, headers });
+
+  it("refuses a status outside 200-599 instead of throwing where nothing catches it", () => {
+    for (const status of [99, 101, 600, 999, undefined]) {
+      const res = fakeRes(status);
+      expect(() => responseFrom(res), String(status)).toThrow(expect.objectContaining({ code: "endpoint_bad_response" }));
+      expect(res.destroyed).toBe(true);
+    }
+  });
+
+  it("drops the connection for a redirect or a no-body status instead of reading it", () => {
+    for (const status of [204, 205, 301, 302, 304]) {
+      const res = fakeRes(status, { location: "https://elsewhere.example" });
+      const response = responseFrom(res);
+      expect(response.status).toBe(status);
+      expect(response.body).toBeNull();
+      expect(res.destroyed).toBe(true);
+    }
+  });
+
+  it("refuses headers the platform can't carry", () => {
+    const res = fakeRes(200, { "x-bad": "line\nbreak" });
+    expect(() => responseFrom(res)).toThrow(expect.objectContaining({ code: "endpoint_bad_response" }));
+    expect(res.destroyed).toBe(true);
+  });
+
+  it("passes an ordinary answer through, capped", async () => {
+    const response = responseFrom(fakeRes(200, { "content-type": "application/json" }, ["{\"ok\":true}"]));
+    expect(await response.json()).toEqual({ ok: true });
+  });
+});

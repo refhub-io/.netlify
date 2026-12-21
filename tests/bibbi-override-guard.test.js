@@ -22,9 +22,9 @@ describe("BIBBI_LLM_BASE_URL_OVERRIDE", () => {
 
   it("never applies with a hosted database (production), whatever it points at", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    env("https://lngnmpblgybzwfyecbwu.supabase.co", "http://127.0.0.1:9911/v1");
+    env("https://abcdefghijklmnopqrst.supabase.co", "http://127.0.0.1:9911/v1");
     expect(getConfig().llmBaseUrlOverride).toBeNull();
-    env("https://lngnmpblgybzwfyecbwu.supabase.co", "https://evil.example/v1");
+    env("https://abcdefghijklmnopqrst.supabase.co", "https://evil.example/v1");
     expect(getConfig().llmBaseUrlOverride).toBeNull();
   });
 

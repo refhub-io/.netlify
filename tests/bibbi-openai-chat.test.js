@@ -123,6 +123,14 @@ describe("streamChat parsing", () => {
     expect(events.filter((e) => e.type === "text").map((e) => e.delta).join("")).toBe("maps win");
   });
 
+  it("refuses a stream line longer than 1 MB, so an endpoint can't fill memory", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sse(["data: ", "x".repeat(1024 * 1024 + 10)])));
+    let error;
+    try { await collect(streamChat(base)); } catch (e) { error = e; }
+    expect(error).toBeInstanceOf(LlmError);
+    expect(error.code).toBe("llm_bad_request");
+  });
+
   it("ignores keep-alive comments and blank events", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sse([": keep-alive\n\n", "\n", chunk({ content: "x" }, "stop"), "data: [DONE]\n\n"])));
     const events = await collect(streamChat(base));

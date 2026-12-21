@@ -3,6 +3,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "./bibbi-fake-db.js";
 
+// The real transport dials with a checked DNS lookup (tests/bibbi-endpoint-fetch.test.js); here it
+// goes through the stubbed global fetch so the tests can answer for the endpoint.
+vi.mock("../src/bibbi/endpointFetch.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  endpointFetch: (url, init) => fetch(url, { ...init, redirect: "manual" }),
+}));
+
 const { normalizeEndpointUrl, llmRequest, REASONING_EFFORTS } = await import("../src/bibbi/llmProviders.js");
 const { streamChat } = await import("../src/bibbi/openaiChat.js");
 const { listChatModels, parseSettings } = await import("../src/bibbi/settings.js");
@@ -83,6 +90,14 @@ describe("requests to the custom endpoint", () => {
     for await (const e of streamChat({ provider: "custom", baseUrl: PUBLIC, key: "", model: "m", messages: [], tools: [] })) events.push(e);
     expect(fetchMock.mock.calls[0][0]).toBe(`${PUBLIC}/chat/completions`);
     expect(events.filter((e) => e.type === "text").map((e) => e.delta).join("")).toBe("hi");
+  });
+
+  it("keep at most 500 model ids, none longer than 200 characters", async () => {
+    const data = [...Array.from({ length: 600 }, (_, i) => ({ id: `m-${String(i).padStart(3, "0")}` })), { id: "x".repeat(201) }];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ data }), { status: 200 })));
+    const result = await listChatModels("custom", "", PUBLIC);
+    expect(result.models).toHaveLength(500);
+    expect(result.models.every((m) => m.length <= 200)).toBe(true);
   });
 
   it("list no models when the endpoint has no /models", async () => {

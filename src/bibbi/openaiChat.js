@@ -115,14 +115,25 @@ export async function* streamChat({ provider, key, model, baseUrl = null, reason
     yield /** @type {ChatEvent} */ ({ type: "tool_calls", calls: ordered });
   };
 
+  const MAX_LINE = 1024 * 1024;
   const decoder = new TextDecoder();
   const reader = response.body.getReader();
   let buffer = "";
   let done = false;
   while (!done) {
-    const { value, done: streamDone } = await reader.read();
+    let chunk;
+    try {
+      chunk = await reader.read();
+    } catch (caught) {
+      if (signal?.aborted) throw caught;
+      // A custom endpoint past its byte cap (endpointFetch), or a broken connection.
+      if (/** @type {{ code?: string }} */ (caught)?.code === "endpoint_too_large") throw new LlmError("llm_bad_request", undefined, "your endpoint sent more than a chat answer can be");
+      throw new LlmError("llm_unreachable", undefined, "the provider's stream broke off");
+    }
+    const { value, done: streamDone } = chunk;
     if (streamDone) break;
     buffer += decoder.decode(value, { stream: true });
+    if (buffer.length > MAX_LINE && buffer.indexOf("\n") < 0) throw new LlmError("llm_bad_request", undefined, "the provider sent a line too long to read");
     let newline;
     while ((newline = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, newline).replace(/\r$/, "");

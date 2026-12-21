@@ -803,7 +803,8 @@ bibbi is refhub's research assistant, run on the user's own LLM key (refhub-io/r
 
 **One custom OpenAI-compatible endpoint per user:** `POST /api/v1/provider-keys/custom` with `{ "base_url": "https://…/v1", "api_key": "…" }`. The key is optional.
 - `base_url` must be https, with no credentials, query or fragment, at most 300 characters, and not localhost or a private address. Otherwise it's `400 invalid_base_url`.
-- Every request to it is checked against private and reserved addresses (`422 endpoint_not_allowed`) and never follows a redirect (`422 endpoint_redirected`), so the key can't be sent anywhere else.
+- Every request to it connects only to addresses that were checked as public at that moment (`422 endpoint_not_allowed`), with no gap for DNS rebinding. It never follows a redirect (`422 endpoint_redirected`), so the key can't be sent anywhere else.
+- What it sends back is capped: 8 MB per request, 1 MB per stream line, at most 500 model ids.
 - A `/models` 404 is accepted: the model is then typed by hand.
 - A local model on the user's own machine can't be reached, because the request comes from the API's server.
 - `GET /provider-keys` shows the endpoint's `base_url` under `custom`. Settings take `provider: "custom"`, with every reasoning effort.

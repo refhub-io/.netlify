@@ -109,6 +109,7 @@ export async function listChatModels(provider, key, baseUrl = null) {
   const payload = /** @type {{ data?: { id?: unknown }[] } | null} */ (await response.json().catch(() => null));
   const ids = (payload?.data ?? [])
     .map((m) => (typeof m?.id === "string" ? m.id.replace(/^models\//, "") : ""))
-    .filter((id) => id && !NOT_CHAT.test(id));
-  return { ok: true, models: [...new Set(ids)].sort() };
+    .filter((id) => id && id.length <= 200 && !NOT_CHAT.test(id));
+  // A custom endpoint could list anything: keep the list to something a picker can show.
+  return { ok: true, models: [...new Set(ids)].sort().slice(0, 500) };
 }

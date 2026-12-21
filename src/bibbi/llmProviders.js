@@ -6,14 +6,15 @@
 //
 // Besides the presets, a user can save one custom OpenAI-compatible endpoint ("custom", #447):
 // its URL is always https, and every request to it is checked against private and reserved
-// addresses (safeFetch's assertPublicUrl) and never follows a redirect, which could carry the
-// user's key to another host. Its key is optional.
+// addresses at connect time (endpointFetch.js) and never follows a redirect, which could carry
+// the user's key to another host; what it sends back is capped. Its key is optional.
 //
 // BIBBI_LLM_BASE_URL_OVERRIDE points every preset (and the custom endpoint) at one base URL instead. It exists for local
 // integration tests against a fake provider and is never set in production.
 import net from "node:net";
 import { getConfig } from "../config.js";
-import { assertPublicUrl, isBlockedAddress } from "../safeFetch.js";
+import { isBlockedAddress } from "../safeFetch.js";
+import { endpointFetch } from "./endpointFetch.js";
 
 /** @typedef {"openai" | "mistral" | "deepseek" | "gemini"} LlmProvider */
 /** A preset, or the user's custom endpoint. @typedef {LlmProvider | "custom"} ChatProvider */
@@ -94,13 +95,14 @@ export async function llmRequest({ provider, baseUrl = null, path, key = null, i
   }
   const base = normalizeEndpointUrl(baseUrl);
   if (!base) throw endpointError("endpoint_not_allowed", "The endpoint must be a public https URL");
-  const url = `${base}${path}`;
-  try {
-    await assertPublicUrl(url);
-  } catch {
-    throw endpointError("endpoint_not_allowed", "The endpoint must be a public https URL");
-  }
-  const response = await fetch(url, { ...init, headers, redirect: "manual" });
+  // endpointFetch dials only addresses it checked (no DNS-rebinding gap), never follows a
+  // redirect, and caps the body.
+  const response = await endpointFetch(`${base}${path}`, {
+    method: init.method,
+    headers,
+    body: typeof init.body === "string" ? init.body : undefined,
+    signal: init.signal ?? undefined,
+  });
   if (response.status >= 300 && response.status < 400) {
     await response.body?.cancel?.();
     throw endpointError("endpoint_redirected", "The endpoint redirected; use its final URL");

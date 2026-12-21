@@ -1,0 +1,143 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeDb } from "./bibbi-fake-db.js";
+
+const convo = await import("../src/bibbi/conversations.js");
+const { conversationToMarkdown } = await import("../src/bibbi/exportConversation.js");
+const routes = await import("../src/routes/bibbi-conversations.js");
+const { makeContext, parseBody } = await import("./helpers.js");
+
+const CTX = makeContext();
+const principal = { authType: "management_user", userId: "user-1", email: null };
+const ev = (method, body = null, query = null) => ({ httpMethod: method, headers: {}, body: body === null ? null : JSON.stringify(body), isBase64Encoded: false, queryStringParameters: query });
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
+
+const world = () => fakeDb({
+  vaults: [
+    { id: "vault-own", user_id: "user-1", name: "maps vs charts" },
+    { id: "vault-other", user_id: "user-2", name: "someone else's" },
+  ],
+  vault_publications: [
+    { id: "item-1", vault_id: "vault-own", title: "Maps beat charts?" },
+    { id: "item-2", vault_id: "vault-other", title: "Not yours" },
+  ],
+  bibbi_conversations: [
+    { id: "c-live", user_id: "user-1", title: "live", vault_id: "vault-own", created_at: daysAgo(2), last_message_at: daysAgo(1) },
+    { id: "c-old", user_id: "user-1", title: "old", vault_id: null, created_at: daysAgo(9), last_message_at: daysAgo(8) },
+    { id: "c-theirs", user_id: "user-2", title: "theirs", vault_id: null, created_at: daysAgo(1), last_message_at: daysAgo(1) },
+  ],
+  bibbi_messages: [],
+});
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-21T12:00:00Z")); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe("conversations", () => {
+  it("creates a chat about a vault the user owns, or about none, and refuses anyone else's vault", async () => {
+    const db = world();
+    const scoped = await routes.handleCreateConversation(db, principal, CTX, ev("POST", { vault_id: "vault-own" }));
+    expect(scoped.statusCode).toBe(201);
+    expect(parseBody(scoped).data).toMatchObject({ vault_id: "vault-own", title: "" });
+    expect(parseBody(scoped).data).not.toHaveProperty("user_id");
+    expect((await routes.handleCreateConversation(db, principal, CTX, ev("POST", {}))).statusCode).toBe(201);
+    const theirs = await routes.handleCreateConversation(db, principal, CTX, ev("POST", { vault_id: "vault-other" }));
+    expect(theirs.statusCode).toBe(404);
+    expect(parseBody(theirs).error.code).toBe("vault_not_found");
+    expect((await routes.handleCreateConversation(db, principal, CTX, ev("POST", { vault_id: 42 }))).statusCode).toBe(400);
+  });
+
+  it("lists only the user's live chats, newest first, with when each will be deleted", async () => {
+    const db = world();
+    db.tables.bibbi_conversations.push({ id: "c-newer", user_id: "user-1", title: "newer", vault_id: null, created_at: daysAgo(0), last_message_at: daysAgo(0) });
+    const list = parseBody(await routes.handleListConversations(db, principal, CTX)).data;
+    expect(list.map((c) => c.id)).toEqual(["c-newer", "c-live"]);
+    const live = list.find((c) => c.id === "c-live");
+    expect(new Date(live.expires_at).getTime() - new Date(live.last_message_at).getTime()).toBe(7 * 86400000);
+  });
+
+  it("treats an expired chat and another user's chat as not found everywhere", async () => {
+    const db = world();
+    for (const id of ["c-old", "c-theirs", "nope"]) {
+      expect((await routes.handleGetConversation(db, principal, CTX, id)).statusCode, id).toBe(404);
+      expect((await routes.handleDeleteConversation(db, principal, CTX, id)).statusCode, id).toBe(404);
+      const exported = await routes.handleExportConversation(db, principal, CTX, id, ev("GET", null, { format: "json" }));
+      expect(exported.statusCode, id).toBe(404);
+      expect(parseBody(exported).error.code).toBe("conversation_not_found");
+    }
+    expect(db.tables.bibbi_conversations.map((c) => c.id)).toContain("c-theirs");
+  });
+
+  it("deletes the user's own chat", async () => {
+    const db = world();
+    expect((await routes.handleDeleteConversation(db, principal, CTX, "c-live")).statusCode).toBe(200);
+    expect(db.tables.bibbi_conversations.map((c) => c.id)).not.toContain("c-live");
+  });
+});
+
+describe("appendMessage", () => {
+  it("numbers messages, names the chat after its first user message once, and bumps last_message_at", async () => {
+    const db = world();
+    db.tables.bibbi_conversations.find((c) => c.id === "c-live").title = "";
+    const long = "which papers in this vault compare maps and charts for spotting patterns quickly?";
+    const m1 = await convo.appendMessage(db, "c-live", { role: "user", content: long });
+    const m2 = await convo.appendMessage(db, "c-live", { role: "assistant", content: "let me look", reasoning: "hmm", tool_calls: [{ id: "call_1", name: "list_vaults", arguments: "{}" }] });
+    const m3 = await convo.appendMessage(db, "c-live", { role: "user", content: "another question" });
+    expect([m1.seq, m2.seq, m3.seq]).toEqual([1, 2, 3]);
+    const row = db.tables.bibbi_conversations.find((c) => c.id === "c-live");
+    expect(row.title).toBe(long.slice(0, 60));
+    expect(row.last_message_at).toBe("2026-12-21T12:00:00.000Z");
+    expect(m2).toMatchObject({ reasoning: "hmm", tool_calls: [{ id: "call_1" }] });
+  });
+
+  it("stores a tool result cut to 12 000 characters", async () => {
+    const db = world();
+    const m = await convo.appendMessage(db, "c-live", { role: "tool", content: "x".repeat(20000), tool_call_id: "call_1", tool_name: "search_papers" });
+    expect(m.content.length).toBeLessThanOrEqual(12000 + 20);
+    expect(m.content.endsWith("…[truncated]")).toBe(true);
+  });
+});
+
+describe("export", () => {
+  const messages = [
+    { seq: 1, role: "user", content: "which paper?" },
+    { seq: 2, role: "assistant", content: "", tool_calls: [{ id: "call_1", name: "search_papers", arguments: "{\"q\":\"maps\"}" }] },
+    { seq: 3, role: "tool", content: "{}", tool_call_id: "call_1", tool_name: "search_papers" },
+    { seq: 4, role: "assistant", content: "this one [[item:item-1|p.4]], not [[item:item-2]].", reasoning: "thinking hard" },
+  ];
+
+  it("writes markdown turns with tool calls and citations resolved to titles the user can see", () => {
+    const md = conversationToMarkdown({ title: "which paper?", created_at: "2026-12-20T10:00:00Z" }, messages, new Map([["item-1", "Maps beat charts?"]]));
+    expect(md).toContain("**you:** which paper?");
+    expect(md).toContain("> // search_papers {\"q\":\"maps\"}");
+    expect(md).toContain("**bibbi:** this one *Maps beat charts?* (p.4), not [[item:item-2]].");
+    expect(md).not.toContain("thinking hard");
+  });
+
+  it("downloads markdown or json, and refuses another format", async () => {
+    const db = world();
+    db.tables.bibbi_messages.push(...messages.map((m) => ({ ...m, conversation_id: "c-live", id: `m${m.seq}` })));
+    const md = await routes.handleExportConversation(db, principal, CTX, "c-live", ev("GET", null, { format: "markdown" }));
+    expect(md.statusCode).toBe(200);
+    expect(md.headers["content-type"]).toMatch(/^text\/markdown/);
+    expect(md.headers["content-disposition"]).toBe('attachment; filename="bibbi-live-2026-12-21.md"');
+    expect(md.body).toContain("*Maps beat charts?*");
+    expect(md.body).not.toContain("Not yours");
+    const json = await routes.handleExportConversation(db, principal, CTX, "c-live", ev("GET", null, { format: "json" }));
+    expect(json.headers["content-disposition"]).toBe('attachment; filename="bibbi-live-2026-12-21.json"');
+    expect(JSON.parse(json.body).messages).toHaveLength(4);
+    expect((await routes.handleExportConversation(db, principal, CTX, "c-live", ev("GET", null, { format: "pdf" }))).statusCode).toBe(400);
+  });
+});
+
+describe("daily cleanup", () => {
+  it("deletes only chats whose last message is more than 7 days old", async () => {
+    const db = world();
+    const deleted = await convo.deleteExpiredConversations(db);
+    expect(db.tables.bibbi_conversations.map((c) => c.id).sort()).toEqual(["c-live", "c-theirs"]);
+    expect(deleted).toBe(1);
+  });
+
+  it("is a scheduled function that runs daily", async () => {
+    const mod = await import("../functions/bibbi-cleanup.mjs");
+    expect(mod.config).toEqual({ schedule: "@daily" });
+  });
+});

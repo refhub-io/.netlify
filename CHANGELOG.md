@@ -6,11 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
-## [3.2.0] - 2026-12-20
+## [3.2.0] - 2026-12-21
 
 ### Added
 - **`/provider-keys` accepts LLM keys for bibbi**, refhub's research assistant: `openai`, `mistral`, `deepseek` and `gemini`, the OpenAI-style chat APIs (refhub-io/.netlify#103 phase 1). A key is checked with the provider's list-models call and stored encrypted like a discovery key; Semantic Scholar/OpenAlex discovery never uses it. `anthropic` comes later. Needs refhub.io 3.4.2's migration live first, or saving one of these keys fails.
 - `BIBBI_LLM_BASE_URL_OVERRIDE`, for local integration tests only: points every LLM provider at one base URL, such as a fake provider.
+
+## [3.1.1] - 2026-12-21
+
+### Changed
+- `src/generated/database.ts` synced with refhub.io's generated types: it gains the `notification_name` function from refhub.io's notifications work. JSDoc types only, no runtime change. Fixes the "Database types" CI check.
 
 ## [3.1.0] - 2026-12-19
 

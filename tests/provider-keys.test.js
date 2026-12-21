@@ -153,7 +153,7 @@ describe("provider key routes", () => {
   it("lists each provider's key without the key itself", async () => {
     const supabase = fakeSupabase([{ provider: "openalex", key_hint: "ab12", status: "failing", last_error: "rejected", last_used_at: null, updated_at: "t" }]);
     const res = await routes.handleListProviderKeys(supabase, managementPrincipal, CTX);
-    expect(parseBody(res).data).toEqual({ available: true, keys: { semantic_scholar: null, openalex: { hint: "ab12", status: "failing", last_error: "rejected", last_used_at: null, updated_at: "t" } } });
+    expect(parseBody(res).data).toEqual({ available: true, keys: { semantic_scholar: null, openalex: { hint: "ab12", status: "failing", last_error: "rejected", last_used_at: null, updated_at: "t" }, openai: null, mistral: null, deepseek: null, gemini: null } });
   });
 
   it("says when the server isn't set up for it", async () => {
@@ -199,6 +199,74 @@ describe("provider key routes", () => {
     const res = await handler({ httpMethod: "GET", path: "/api/v1/provider-keys", headers: { authorization: "Bearer rhk_live_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }, queryStringParameters: null, body: null, isBase64Encoded: false });
     expect(res.statusCode).toBe(401);
     expect(parseBody(res).error.code).toBe("refhub_api_key_not_supported");
+  });
+});
+
+describe("bibbi's LLM keys on the provider key routes (#103)", () => {
+  const event = (body) => ({ httpMethod: "POST", headers: {}, body: JSON.stringify(body), isBase64Encoded: false });
+
+  it("lists an LLM key with its hint and status, never the stored key", async () => {
+    const supabase = fakeSupabase([{ provider: "openai", key_hint: "1234", status: "ok", last_error: null, last_used_at: null, updated_at: "t", encrypted_key: "ciphertext" }]);
+    const res = await routes.handleListProviderKeys(supabase, managementPrincipal, CTX);
+    expect(parseBody(res).data.keys.openai).toEqual({ hint: "1234", status: "ok", last_error: null, last_used_at: null, updated_at: "t" });
+    expect(res.body).not.toContain("ciphertext");
+  });
+
+  it("checks a pasted LLM key with the provider's models endpoint, trimmed, and stores it encrypted", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const supabase = fakeSupabase();
+    const res = await routes.handleSetProviderKey(supabase, managementPrincipal, CTX, "openai", event({ api_key: "  sk-test-key-1234\n" }));
+
+    expect(res.statusCode).toBe(200);
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.openai.com/v1/models");
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ Authorization: "Bearer sk-test-key-1234" });
+    expect(parseBody(res).data).toMatchObject({ provider: "openai", hint: "1234", status: "ok" });
+    expect(res.body).not.toContain("sk-test-key-1234");
+    const stored = supabase.writes.find((w) => w.op === "upsert").payload;
+    expect(stored).toMatchObject({ provider: "openai", key_hint: "1234" });
+    expect(keys.decryptProviderKey(stored.encrypted_key)).toBe("sk-test-key-1234");
+  });
+
+  it("stores nothing when the provider rejects the key or can't be reached", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 401 })));
+    const rejectedDb = fakeSupabase();
+    const rejected = await routes.handleSetProviderKey(rejectedDb, managementPrincipal, CTX, "mistral", event({ api_key: "sk-bad-key-0000" }));
+    expect(rejected.statusCode).toBe(422);
+    expect(parseBody(rejected).error.code).toBe("provider_key_rejected");
+    expect(rejectedDb.writes).toEqual([]);
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 500 })));
+    const downDb = fakeSupabase();
+    const down = await routes.handleSetProviderKey(downDb, managementPrincipal, CTX, "gemini", event({ api_key: "sk-key-down-0000" }));
+    expect(down.statusCode).toBe(502);
+    expect(parseBody(down).error.code).toBe("provider_unreachable");
+    expect(downDb.writes).toEqual([]);
+  });
+
+  it("refuses anthropic for now, naming the six providers it accepts, without asking anyone", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await routes.handleSetProviderKey(fakeSupabase(), managementPrincipal, CTX, "anthropic", event({ api_key: "sk-ant-key-1234" }));
+    expect(res.statusCode).toBe(404);
+    const { code, message } = parseBody(res).error;
+    expect(code).toBe("unknown_provider");
+    for (const name of ["semantic_scholar", "openalex", "openai", "mistral", "deepseek", "gemini"]) expect(message).toContain(name);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("deletes an LLM key", async () => {
+    const supabase = fakeSupabase();
+    expect((await routes.handleDeleteProviderKey(supabase, managementPrincipal, CTX, "deepseek")).statusCode).toBe(200);
+    expect(supabase.writes[0]).toMatchObject({ op: "delete", filters: { user_id: "user-test", provider: "deepseek" } });
+  });
+
+  it("leaves discovery alone: loadProviderKeys ignores LLM keys", async () => {
+    const supabase = fakeSupabase([
+      { provider: "openai", encrypted_key: keys.encryptProviderKey("sk-openai-1234"), status: "ok" },
+      { provider: "semantic_scholar", encrypted_key: keys.encryptProviderKey("s2-key-5678"), status: "ok" },
+    ]);
+    expect(await keys.loadProviderKeys(supabase, "user-test")).toEqual({ semantic_scholar: { key: "s2-key-5678", status: "ok" }, openalex: null });
   });
 });
 

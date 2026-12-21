@@ -23,6 +23,7 @@ import { handleGetVaultChanges, handleGetVaultStats, handleSearchItems } from ".
 import { handleCreateSection, handleDeleteSection, handleListSections, handleUpdateSection } from "./routes/sections.js";
 import { handleSemanticScholarRoute } from "./routes/semantic-scholar.js";
 import { handleGetBibbiSettings, handleListBibbiModels, handlePutBibbiSettings } from "./routes/bibbi-settings.js";
+import { handleRunToolCall } from "./routes/bibbi-tool-calls.js";
 import { handleCreateConversation, handleDeleteConversation, handleExportConversation, handleGetConversation, handleListConversations } from "./routes/bibbi-conversations.js";
 import { handleAttachTags, handleCreateTag, handleDeleteTag, handleDetachTags, handleListTags, handleUpdateTag } from "./routes/tags.js";
 import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDeleteVault, handleDeleteVaultShare, handleListVaultShares, handleListVaults, handleReadVault, handleUpdateVault, handleUpdateVaultShare, handleUpdateVaultVisibility } from "./routes/vaults.js";
@@ -115,6 +116,8 @@ export const SESSION_ROUTES = [
     run: ({ supabase, principal, context, params }) => handleDeleteConversation(supabase, principal, context, params.conversationId) },
   { method: "GET", path: "/bibbi/conversations/:conversationId/export", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context, event, params }) => handleExportConversation(supabase, principal, context, params.conversationId, event) },
+  { method: "POST", path: "/bibbi/conversations/:conversationId/tool-calls/:callId", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, params }) => handleRunToolCall(supabase, principal, context, params.conversationId, params.callId) },
 ];
 
 /** @type {Route[]} */

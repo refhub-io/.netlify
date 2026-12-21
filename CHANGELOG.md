@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.1.1] - 2026-12-21
+
+### Changed
+- `src/generated/database.ts` synced with refhub.io's generated types: it gains the `notification_name` function from refhub.io's notifications work. JSDoc types only, no runtime change. Fixes the "Database types" CI check.
+
 ## [3.1.0] - 2026-12-19
 
 ### Added

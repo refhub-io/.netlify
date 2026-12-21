@@ -180,6 +180,9 @@ export function getConfig() {
     // Points every bibbi LLM preset at one base URL (refhub-io/.netlify#103). Local integration
     // tests only, against a fake provider; never set in production.
     llmBaseUrlOverride: process.env.BIBBI_LLM_BASE_URL_OVERRIDE || null,
+    // How long a bibbi turn may stream before it stops itself (functions/bibbi-turn.mjs): under
+    // Netlify's limit for streaming functions (60 s documented; some sites still end at 30 s).
+    bibbiTurnDeadlineMs: readPositiveInteger("BIBBI_TURN_DEADLINE_MS", 50000),
     googleDriveFolderName: process.env.GOOGLE_DRIVE_FOLDER_NAME || "refhub",
     googleDriveMaxUploadBytes: (() => {
       const n = Number(process.env.GOOGLE_DRIVE_MAX_UPLOAD_BYTES || 25 * 1024 * 1024);

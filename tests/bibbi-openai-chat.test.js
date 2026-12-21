@@ -90,6 +90,14 @@ describe("streamChat parsing", () => {
     expect(event.calls[0].id).toMatch(/^call_[a-z0-9]{8,}$/);
   });
 
+  it("keeps a tool call's extra_content (Gemini's thought signature), which must be sent back", async () => {
+    const extra = { google: { thought_signature: "sig-abc" } };
+    const body = chunk({ tool_calls: [{ index: 0, id: "call_g", type: "function", function: { name: "list_vaults", arguments: "{}" }, extra_content: extra }] }) + chunk({}, "tool_calls") + "data: [DONE]\n\n";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sse([body])));
+    const [event] = (await collect(streamChat({ ...base, provider: "gemini" }))).filter((e) => e.type === "tool_calls");
+    expect(event.calls[0]).toEqual({ id: "call_g", name: "list_vaults", arguments: "{}", extra_content: extra });
+  });
+
   it("emits usage from the final chunk that has no choices", async () => {
     const body = chunk({ content: "ok" }, "stop") + data({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 } }) + "data: [DONE]\n\n";
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(sse([body])));

@@ -160,6 +160,21 @@ describe("POST /bibbi/conversations/:id/tool-calls/:callId", () => {
     expect(parseBody(other).error.code).toBe("conversation_not_found");
   });
 
+  it("answers 409 when a second request for the same call loses the race to store its result", async () => {
+    const db = withAssistantCall(world());
+    const realFrom = db.from;
+    db.from = (table) => {
+      const builder = realFrom(table);
+      if (table !== "bibbi_messages") return builder;
+      builder.insert = () => ({ select: () => ({ single: async () => ({ data: null, error: { code: "23505", message: "duplicate key value violates unique constraint \"bibbi_messages_one_result_per_call_idx\"" } }) }) });
+      return builder;
+    };
+    const { routes } = fakeRoutes({ "GET /vaults": () => ok([]) });
+    const res = await handleRunToolCall(db, principal, CTX, "c1", "call_1", deps(routes));
+    expect(res.statusCode).toBe(409);
+    expect(parseBody(res).error.code).toBe("tool_call_done");
+  });
+
   it("stores a huge result cut to 12 000 characters", async () => {
     const db = withAssistantCall(world(), [{ id: "call_1", name: "get_paper", arguments: JSON.stringify({ vault_id: "v-own", item_id: "item-1" }) }]);
     const { routes } = fakeRoutes({ "GET /vaults/:vaultId/items/:itemId": () => ok({ id: "item-1", title: "T", abstract: "a".repeat(30000), notes: "n" }) });

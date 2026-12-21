@@ -29,6 +29,14 @@ export async function handleRunToolCall(supabase, principal, context, conversati
     return errorResponse(409, "tool_call_done", "That tool call has already run", context.requestId);
   }
   const outcome = await runTool({ admin: supabase, principal, call, deps });
-  await appendMessage(supabase, conversation.id, { role: "tool", content: JSON.stringify(outcome.result), tool_call_id: call.id, tool_name: call.name });
+  try {
+    await appendMessage(supabase, conversation.id, { role: "tool", content: JSON.stringify(outcome.result), tool_call_id: call.id, tool_name: call.name });
+  } catch (caught) {
+    // Two requests for the same call at once: the other stored its result first.
+    if (/** @type {{ code?: string }} */ (caught)?.code === "tool_call_done") {
+      return errorResponse(409, "tool_call_done", "That tool call has already run", context.requestId);
+    }
+    throw caught;
+  }
   return json(200, { data: { tool_call_id: call.id, name: call.name, ok: outcome.ok, summary: outcome.summary }, meta: { request_id: context.requestId } });
 }

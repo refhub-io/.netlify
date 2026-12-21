@@ -180,6 +180,26 @@ describe("streamTurn", () => {
   });
 });
 
+describe("the turn deadline", () => {
+  it("cuts a turn that runs too long, keeps what arrived, and says why", async () => {
+    const db = world();
+    const stream = { calls: [], fn: async function* (options) {
+      yield { type: "text", delta: "a long answ" };
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, 2000);
+        options.signal?.addEventListener("abort", () => { clearTimeout(timer); reject(Object.assign(new Error("aborted"), { name: "AbortError" })); });
+      });
+      yield { type: "text", delta: "er" };
+    } };
+    const prepared = await prepareTurn({ admin: db, principal, body: { conversation_id: "c1", message: "hi" } });
+    const events = [];
+    for await (const e of streamTurn(prepared, { deadlineMs: 30, deps: { streamChat: stream.fn } })) events.push(e);
+    expect(events.at(-1)).toMatchObject({ type: "error", code: "turn_too_long" });
+    expect(events.at(-1).message).toMatch(/reasoning effort/);
+    expect(db.tables.bibbi_messages.at(-1)).toMatchObject({ role: "assistant", content: "a long answ\n\n_[cut off: took too long]_" });
+  });
+});
+
 describe("buildHistory", () => {
   const big = "x".repeat(40000);
   const msgs = [
@@ -213,6 +233,16 @@ describe("buildHistory", () => {
     ], "openai");
     expect(history[0]).toEqual({ role: "user", content: "latest question" });
     expect(history.map((m) => m.role)).toEqual(["user", "assistant", "tool"]);
+  });
+
+  it("sends a tool call's extra_content back with it", () => {
+    const extra = { google: { thought_signature: "sig-abc" } };
+    const history = buildHistory([
+      { seq: 1, role: "user", content: "hi" },
+      { seq: 2, role: "assistant", content: "", tool_calls: [{ id: "a", name: "list_vaults", arguments: "{}", extra_content: extra }] },
+      { seq: 3, role: "tool", content: "{}", tool_call_id: "a", tool_name: "list_vaults" },
+    ], "gemini");
+    expect(history[1].tool_calls[0]).toEqual({ id: "a", type: "function", function: { name: "list_vaults", arguments: "{}" }, extra_content: extra });
   });
 
   it("drops tool calls that never got a result, and results without their call", () => {

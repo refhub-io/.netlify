@@ -16,6 +16,9 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - `POST /bibbi/turn` (`functions/bibbi-turn.mjs`) streams a turn as NDJSON: text, reasoning (DeepSeek's `reasoning_content`, Mistral's thinking parts), tool calls, done or error. The history comes from the database. DeepSeek gets its reasoning back on tool turns. A rejected or rate-limited key is marked failing.
   - Six read tools, run as the user through `POST /api/v1/bibbi/conversations/:id/tool-calls/:callId`, on vaults the user owns only: `list_vaults`, `search_papers`, `get_paper`, `list_tags`, `list_relations`, `find_papers`. A call runs only if it came from the last assistant message, and only once. After 8 tool rounds the model must answer.
   - A CI test checks every tool's route against the route table (#445).
+  - A turn stops itself after `BIBBI_TURN_DEADLINE_MS` (50 s by default), below Netlify's limit for streaming functions. It keeps what arrived and sends a `turn_too_long` error.
+  - Tool calls keep the provider's `extra_content` (Gemini 3's thought signature) and send it back.
+  - A tool call stores at most one result. A second request for the same call gets `409 tool_call_done`, enforced by refhub.io 3.4.3's unique index.
   - bibbi's instructions carry the refhub-skill 1.5.6 guardrails.
 - `PUT` is an allowed CORS method, for the settings save.
 

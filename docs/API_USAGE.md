@@ -852,8 +852,9 @@ Errors during a turn come as an `error` event:
 - `llm_rate_limited`
 - `llm_bad_request`
 - `llm_unreachable`
+- `turn_too_long`: the turn stopped itself after `BIBBI_TURN_DEADLINE_MS` (50 s by default), below Netlify's limit for streaming functions. What arrived is kept, marked cut off.
 
-No answer is stored for a failed turn.
+Apart from `turn_too_long`, no answer is stored for a failed turn. A stream that ends with neither `done` nor `error` was cut off by the platform; treat it as an error. Tool calls keep any `extra_content` the provider sent (Gemini's thought signature) and send it back on the next turn.
 
 ## Local development notes
 

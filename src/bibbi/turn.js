@@ -4,6 +4,7 @@
 // always comes from the database, never from the browser.
 import { loadLlmKey, markProviderKeyStatus } from "../providerKeys.js";
 import { appendMessage, getConversation, listMessages } from "./conversations.js";
+import { getConfig } from "../config.js";
 import { HISTORY_CHAR_BUDGET, MAX_TOOL_ROUNDS, MAX_USER_MESSAGE_CHARS } from "./limits.js";
 import { LlmError, streamChat as realStreamChat } from "./openaiChat.js";
 import { buildSystemPrompt } from "./prompt/index.js";
@@ -106,7 +107,12 @@ export function buildHistory(messages, provider) {
       /** @type {Record<string, unknown>} */
       const entry = { role: "assistant", content: m.content ?? "" };
       if (kept.length) {
-        entry.tool_calls = kept.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.arguments } }));
+        entry.tool_calls = kept.map((c) => ({
+          id: c.id,
+          type: "function",
+          function: { name: c.name, arguments: c.arguments },
+          ...(/** @type {{ extra_content?: unknown }} */ (c).extra_content ? { extra_content: /** @type {{ extra_content?: unknown }} */ (c).extra_content } : {}),
+        }));
         for (const c of kept) calls.add(c.id);
       }
       if (provider === "deepseek") entry.reasoning_content = m.reasoning ?? "";
@@ -138,10 +144,13 @@ function userMessageFor(error, provider) {
 
 /**
  * @param {PreparedTurn} prepared
- * @param {{ signal?: AbortSignal; deps?: { streamChat?: typeof realStreamChat } }} [options]
+ * A turn stops itself after deadlineMs (BIBBI_TURN_DEADLINE_MS, 50 s by default): Netlify ends a
+ * streaming function at 60 s, some sites at 30, and a cut-off stream would just stop. What arrived
+ * is kept, marked cut off, and the browser gets a turn_too_long error instead.
+ * @param {{ signal?: AbortSignal; deadlineMs?: number; deps?: { streamChat?: typeof realStreamChat } }} [options]
  * @returns {AsyncGenerator<TurnEvent>}
  */
-export async function* streamTurn(prepared, { signal, deps = {} } = {}) {
+export async function* streamTurn(prepared, { signal, deadlineMs, deps = {} } = {}) {
   const { admin, principal, conversation, settings, own, messages } = prepared;
   const streamChat = deps.streamChat ?? realStreamChat;
   yield { type: "start", conversation_id: conversation.id };
@@ -157,6 +166,13 @@ export async function* streamTurn(prepared, { signal, deps = {} } = {}) {
   const system = buildSystemPrompt({ vaults, scopeVault, now: new Date() });
   const tools = toolRoundsSinceUser(messages) >= MAX_TOOL_ROUNDS ? [] : toolDefinitions();
 
+  const inner = new AbortController();
+  let timedOut = false;
+  const onAbort = () => inner.abort();
+  signal?.addEventListener("abort", onAbort);
+  if (signal?.aborted) inner.abort();
+  const timer = setTimeout(() => { timedOut = true; inner.abort(); }, deadlineMs ?? getConfig().bibbiTurnDeadlineMs);
+
   let text = "";
   let reasoning = "";
   /** @type {{ id: string; name: string; arguments: string }[]} */
@@ -171,7 +187,7 @@ export async function* streamTurn(prepared, { signal, deps = {} } = {}) {
       reasoningEffort: settings.reasoning_effort,
       messages: [{ role: "system", content: system }, ...buildHistory(messages, settings.provider)],
       tools,
-      signal,
+      signal: inner.signal,
     })) {
       if (event.type === "text") { text += event.delta; yield event; }
       if (event.type === "reasoning") { reasoning += event.delta; yield event; }
@@ -179,6 +195,11 @@ export async function* streamTurn(prepared, { signal, deps = {} } = {}) {
       if (event.type === "usage") usage = { prompt_tokens: event.prompt_tokens, completion_tokens: event.completion_tokens };
     }
   } catch (caught) {
+    if (timedOut) {
+      if (text) await appendMessage(admin, conversation.id, { role: "assistant", content: `${text}\n\n_[cut off: took too long]_`, reasoning });
+      yield { type: "error", code: "turn_too_long", message: "bibbi took too long to answer and was cut off. Try again, ask for something shorter, or pick a lower reasoning effort." };
+      return;
+    }
     if (signal?.aborted) {
       if (text) await appendMessage(admin, conversation.id, { role: "assistant", content: `${text}\n\n_[stopped]_`, reasoning });
       return;
@@ -191,6 +212,9 @@ export async function* streamTurn(prepared, { signal, deps = {} } = {}) {
       return;
     }
     throw caught;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
   }
 
   if (own.status === "failing") await markProviderKeyStatus(admin, principal.userId, settings.provider, "ok", null);

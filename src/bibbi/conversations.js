@@ -101,7 +101,8 @@ const cutToolResult = (text) => (text.length > MAX_TOOL_RESULT_CHARS ? `${text.s
 
 /**
  * Adds a message at the end, bumps the conversation's last_message_at, and names the conversation
- * after its first user message. A clash on seq (two writes at once) is retried once.
+ * after its first user message. A clash on seq (writes at once) is retried up to five times; a
+ * second result for the same tool call throws { code: "tool_call_done" }.
  * @param {Supabase} supabase @param {string} conversationId
  * @param {Omit<Message, "id" | "conversation_id" | "seq">} message
  * @returns {Promise<Message>}
@@ -131,7 +132,12 @@ export async function appendMessage(supabase, conversationId, message) {
       .insert({ ...row, seq: (last?.seq ?? 0) + 1 })
       .select("id, conversation_id, seq, role, content, reasoning, tool_calls, tool_call_id, tool_name, usage, created_at")
       .single();
-    if (error?.code === "23505" && attempt === 0) continue;
+    if (error?.code === "23505") {
+      // The one-result-per-call index: this call's result is already stored.
+      if (/one_result_per_call/.test(String(error.message))) throw Object.assign(new Error("tool call already has a result"), { code: "tool_call_done" });
+      // Another write took this seq: try the next one.
+      if (attempt < 5) continue;
+    }
     if (error) throw error;
 
     /** @type {Record<string, string>} */

@@ -9,7 +9,7 @@ import { llmBaseUrl } from "./llmProviders.js";
 /**
  * @typedef {{ type: "text"; delta: string }
  *   | { type: "reasoning"; delta: string }
- *   | { type: "tool_calls"; calls: { id: string; name: string; arguments: string }[] }
+ *   | { type: "tool_calls"; calls: { id: string; name: string; arguments: string; extra_content?: unknown }[] }
  *   | { type: "usage"; prompt_tokens: number; completion_tokens: number }
  *   | { type: "done"; finish_reason: string }} ChatEvent
  */
@@ -99,7 +99,7 @@ export async function* streamChat({ provider, key, model, reasoningEffort = null
   }
   if (!response.ok || !response.body) throw errorFor(response.status, await response.text().catch(() => ""));
 
-  /** @type {Map<number, { id: string; name: string; arguments: string }>} */
+  /** @type {Map<number, { id: string; name: string; arguments: string; extra_content?: unknown }>} */
   const calls = new Map();
   let finish = "";
   let emittedCalls = false;
@@ -145,6 +145,8 @@ export async function* streamChat({ provider, key, model, reasoningEffort = null
           if (part?.id) entry.id = part.id;
           if (part?.function?.name) entry.name = part.function.name;
           if (typeof part?.function?.arguments === "string") entry.arguments += part.function.arguments;
+          // Gemini 3 puts a thought signature here and refuses the next turn without it.
+          if (part?.extra_content && typeof part.extra_content === "object") entry.extra_content = part.extra_content;
           calls.set(index, entry);
         }
         if (choice?.finish_reason) {

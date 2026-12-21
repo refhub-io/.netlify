@@ -88,6 +88,25 @@ describe("appendMessage", () => {
     expect(m2).toMatchObject({ reasoning: "hmm", tool_calls: [{ id: "call_1" }] });
   });
 
+  it("retries a clash on seq a few times when several writes land at once", async () => {
+    const db = world();
+    const realFrom = db.from;
+    let clashes = 3;
+    db.from = (table) => {
+      const builder = realFrom(table);
+      if (table !== "bibbi_messages") return builder;
+      const realInsert = builder.insert;
+      builder.insert = (payload) => {
+        if (clashes > 0) { clashes -= 1; return { select: () => ({ single: async () => ({ data: null, error: { code: "23505", message: "duplicate key value violates unique constraint \"bibbi_messages_conversation_id_seq_key\"" } }) }) }; }
+        return realInsert(payload);
+      };
+      return builder;
+    };
+    const m = await convo.appendMessage(db, "c-live", { role: "user", content: "hi" });
+    expect(m.seq).toBe(1);
+    expect(clashes).toBe(0);
+  });
+
   it("stores a tool result cut to 12 000 characters", async () => {
     const db = world();
     const m = await convo.appendMessage(db, "c-live", { role: "tool", content: "x".repeat(20000), tool_call_id: "call_1", tool_name: "search_papers" });

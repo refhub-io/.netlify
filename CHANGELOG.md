@@ -20,7 +20,7 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - Tool calls keep the provider's `extra_content` (Gemini 3's thought signature) and send it back.
   - A tool call stores at most one result. A second request for the same call gets `409 tool_call_done`, enforced by refhub.io 3.4.3's unique index.
   - bibbi's instructions carry the refhub-skill 1.5.6 guardrails.
-- `PUT` is an allowed CORS method, for the settings save.
+- `PUT` is an allowed CORS method, for the settings save, and `Content-Disposition` is exposed to cross-origin pages, so the web app can name bibbi's export download.
 
 ### Changed
 - `src/generated/database.ts` includes the bibbi tables (refhub.io 3.4.3). Needs refhub.io 3.4.3's migration live first.

@@ -175,6 +175,9 @@ export function createCorsHeaders(event, allowedOrigins = []) {
     "access-control-allow-methods": CORS_ALLOWED_METHODS,
     "access-control-allow-headers": headers["access-control-request-headers"] || CORS_ALLOWED_HEADERS,
     "access-control-max-age": "86400",
+    // Downloads (bibbi's export, PDFs) name their file in Content-Disposition; browsers hide it
+    // from cross-origin pages unless it's exposed.
+    "access-control-expose-headers": "content-disposition",
     vary: "Origin",
   };
 }

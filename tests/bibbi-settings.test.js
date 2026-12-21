@@ -161,3 +161,11 @@ describe("CORS for the settings PUT", () => {
     expect(headers["access-control-allow-methods"].split(",")).toContain("PUT");
   });
 });
+
+describe("CORS for bibbi's export download", () => {
+  it("lets the browser read the download's file name", async () => {
+    const { createCorsHeaders } = await import("../src/http.js");
+    const headers = createCorsHeaders({ headers: { origin: "https://refhub.io" } }, ["https://refhub.io"]);
+    expect(headers["access-control-expose-headers"]?.toLowerCase()).toContain("content-disposition");
+  });
+});

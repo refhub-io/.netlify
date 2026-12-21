@@ -65,16 +65,29 @@ describe("prepareTurn", () => {
     expect((await prepareTurn({ admin: noSettings, principal, body: { conversation_id: "c1", message: "hi" } })).code).toBe("bibbi_not_set_up");
   });
 
-  it("won't continue while tool calls are unanswered, or when there's nothing to continue", async () => {
+  it("closes pending tool calls as cancelled when the user sends a new message (after a stop or a reload)", async () => {
+    const db = world({ messages: [
+      { role: "user", content: "hi" },
+      { role: "assistant", tool_calls: [{ id: "call_1", name: "list_vaults", arguments: "{}" }, { id: "call_2", name: "list_tags", arguments: "{}" }] },
+      { role: "tool", content: "{}", tool_call_id: "call_1", tool_name: "list_vaults" },
+    ] });
+    const result = await prepareTurn({ admin: db, principal, body: { conversation_id: "c1", message: "never mind, something else" } });
+    expect(result.ok).toBe(true);
+    const stored = db.tables.bibbi_messages;
+    expect(stored.map((m) => [m.role, m.tool_call_id ?? null])).toEqual([["user", null], ["assistant", null], ["tool", "call_1"], ["tool", "call_2"], ["user", null]]);
+    expect(JSON.parse(stored[3].content)).toEqual({ error: "cancelled", message: "the user stopped this before it ran" });
+    expect(stored[4].content).toBe("never mind, something else");
+    expect(buildHistory(result.messages, "openai").filter((m) => m.role === "tool").map((m) => m.tool_call_id)).toEqual(["call_1", "call_2"]);
+  });
+
+  it("won't continue (no message) while tool calls are unanswered, or when there's nothing to continue", async () => {
     const pending = world({ messages: [
       { role: "user", content: "hi" },
       { role: "assistant", tool_calls: [{ id: "call_1", name: "list_vaults", arguments: "{}" }, { id: "call_2", name: "list_tags", arguments: "{}" }] },
       { role: "tool", content: "{}", tool_call_id: "call_1", tool_name: "list_vaults" },
     ] });
-    for (const body of [{ conversation_id: "c1" }, { conversation_id: "c1", message: "and then?" }]) {
-      const result = await prepareTurn({ admin: pending, principal, body });
-      expect(result).toMatchObject({ ok: false, status: 409, code: "tool_calls_pending", details: { tool_call_ids: ["call_2"] } });
-    }
+    const result = await prepareTurn({ admin: pending, principal, body: { conversation_id: "c1" } });
+    expect(result).toMatchObject({ ok: false, status: 409, code: "tool_calls_pending", details: { tool_call_ids: ["call_2"] } });
     const answered = world({ messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "hello!" }] });
     expect((await prepareTurn({ admin: answered, principal, body: { conversation_id: "c1" } })).code).toBe("nothing_to_continue");
     expect((await prepareTurn({ admin: world(), principal, body: { conversation_id: "c1" } })).code).toBe("nothing_to_continue");

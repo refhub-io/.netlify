@@ -852,7 +852,7 @@ Errors before streaming come as JSON:
 - `400 invalid_body`: a message is 1 to 8000 characters.
 - `404 conversation_not_found`
 - `409 bibbi_not_set_up`: no settings, or no key for the chosen provider.
-- `409 tool_calls_pending`: `details.tool_call_ids` lists calls that haven't run yet.
+- `409 tool_calls_pending`: a continue (no `message`) while calls haven't run yet; `details.tool_call_ids` lists them. A new `message` instead closes those calls as cancelled (each gets a `{"error":"cancelled"}` result) and goes on, which is what a stop or a reload leads to.
 - `409 nothing_to_continue`
 
 Errors during a turn come as an `error` event:

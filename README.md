@@ -222,7 +222,7 @@ users' own semantic scholar / openalex keys (optional; the feature is off withou
 
 ```
 PROVIDER_KEY_SECRET            ← encrypts the keys users save; changing it makes every saved key unreadable (they fall back to the shared keys until re-saved)
-BIBBI_LLM_BASE_URL_OVERRIDE    ← local integration tests only: points every bibbi llm provider at one base url (a fake provider); never set in production
+BIBBI_LLM_BASE_URL_OVERRIDE    ← local integration tests only: points every bibbi llm provider at one base url (a fake provider). takes effect only when SUPABASE_URL and the override are both local addresses, so it can't apply in production
 BIBBI_TURN_DEADLINE_MS         ← how long a bibbi turn may stream before it stops itself (default 50000); keep it under the site's function limit
 ```
 

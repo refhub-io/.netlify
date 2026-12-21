@@ -17,6 +17,8 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - One custom OpenAI-compatible endpoint per user (`provider-keys/custom`: `base_url` plus an optional key). It must be https. Every request connects only to addresses checked as public at that moment (`src/bibbi/endpointFetch.js`, with no DNS-rebinding gap) and never follows a redirect, so the key can't leave for another host. Responses are capped at 8 MB, stream lines at 1 MB and model lists at 500 ids. bibbi can use it like any provider. Needs refhub.io 3.4.3's `base_url` column.
   - Six read tools, run as the user through `POST /api/v1/bibbi/conversations/:id/tool-calls/:callId`, on vaults the user owns only: `list_vaults`, `search_papers`, `get_paper`, `list_tags`, `list_relations`, `find_papers`. A call runs only if it came from the last assistant message, and only once. After 8 tool rounds the model must answer.
   - A CI test checks every tool's route against the route table (#445).
+  - A new message closes tool calls still pending after a stop or a reload as cancelled, instead of running them.
+  - `BIBBI_LLM_BASE_URL_OVERRIDE` (3.2.0) now takes effect only on a local stack: `SUPABASE_URL` and the override must both be loopback addresses. In production it's ignored with a warning, so a mistaken setting can't send users' keys anywhere.
   - A turn stops itself after `BIBBI_TURN_DEADLINE_MS` (50 s by default), below Netlify's limit for streaming functions. It keeps what arrived and sends a `turn_too_long` error.
   - Tool calls keep the provider's `extra_content` (Gemini 3's thought signature) and send it back.
   - A tool call stores at most one result. A second request for the same call gets `409 tool_call_done`, enforced by refhub.io 3.4.3's unique index.

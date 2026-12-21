@@ -58,9 +58,29 @@ export async function prepareTurn({ admin, principal, body }) {
   const own = settings ? await loadLlmKey(admin, principal.userId, settings.provider) : null;
   if (!settings || !own) return refuse(409, "bibbi_not_set_up", "Save a language model key and choose a model in your key settings first");
 
-  const messages = await listMessages(admin, conversation.id);
+  let messages = await listMessages(admin, conversation.id);
   const pending = unansweredCalls(messages);
-  if (pending.length) return refuse(409, "tool_calls_pending", "Run bibbi's pending tool calls first", { tool_call_ids: pending });
+  if (pending.length && text === null) return refuse(409, "tool_calls_pending", "Run bibbi's pending tool calls first", { tool_call_ids: pending });
+  if (pending.length) {
+    // A new message after a stop or a reload: the calls bibbi was waiting on are cancelled, not
+    // run. Each gets a result saying so (the provider needs one per call), and the chat goes on.
+    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+    for (const id of pending) {
+      const call = lastAssistant?.tool_calls?.find((c) => c.id === id);
+      try {
+        await appendMessage(admin, conversation.id, {
+          role: "tool",
+          content: JSON.stringify({ error: "cancelled", message: "the user stopped this before it ran" }),
+          tool_call_id: id,
+          tool_name: call?.name ?? null,
+        });
+      } catch (caught) {
+        // It ran after all, just now: keep its real result.
+        if (/** @type {{ code?: string }} */ (caught)?.code !== "tool_call_done") throw caught;
+      }
+    }
+    messages = await listMessages(admin, conversation.id);
+  }
   if (text === null) {
     const last = messages.at(-1);
     if (!last || (last.role === "assistant" && !last.tool_calls?.length)) return refuse(409, "nothing_to_continue", "There's nothing for bibbi to continue");

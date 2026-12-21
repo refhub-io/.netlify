@@ -128,6 +128,24 @@ function readRateLimitMode() {
   return /** @type {"log" | "enforce" | "off"} */ (raw);
 }
 
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+/** @param {string | undefined} value */
+const isLoopbackUrl = (value) => { try { return LOOPBACK.has(new URL(String(value)).hostname); } catch { return false; } };
+
+/**
+ * BIBBI_LLM_BASE_URL_OVERRIDE, only where it can't do harm: the API runs against a local database
+ * (SUPABASE_URL on loopback) and the override points at a local address too. Production's database
+ * is hosted, so there it never takes effect, even if it's set by mistake; it's ignored, with a
+ * warning, rather than sending users' keys elsewhere.
+ */
+function localOnlyLlmOverride() {
+  const override = process.env.BIBBI_LLM_BASE_URL_OVERRIDE;
+  if (!override) return null;
+  if (isLoopbackUrl(process.env.SUPABASE_URL) && isLoopbackUrl(override)) return override;
+  console.warn("BIBBI_LLM_BASE_URL_OVERRIDE ignored: it only applies to a local stack (local database, local address)");
+  return null;
+}
+
 export function getConfig() {
   ensureLocalEnvLoaded();
 
@@ -179,7 +197,10 @@ export function getConfig() {
     providerKeySecret: process.env.PROVIDER_KEY_SECRET || null,
     // Points every bibbi LLM preset at one base URL (refhub-io/.netlify#103). Local integration
     // tests only, against a fake provider; never set in production.
-    llmBaseUrlOverride: process.env.BIBBI_LLM_BASE_URL_OVERRIDE || null,
+    llmBaseUrlOverride: localOnlyLlmOverride(),
+    // How long a bibbi turn may stream before it stops itself (functions/bibbi-turn.mjs): under
+    // Netlify's limit for streaming functions (60 s documented; some sites still end at 30 s).
+    bibbiTurnDeadlineMs: readPositiveInteger("BIBBI_TURN_DEADLINE_MS", 50000),
     googleDriveFolderName: process.env.GOOGLE_DRIVE_FOLDER_NAME || "refhub",
     googleDriveMaxUploadBytes: (() => {
       const n = Number(process.env.GOOGLE_DRIVE_MAX_UPLOAD_BYTES || 25 * 1024 * 1024);

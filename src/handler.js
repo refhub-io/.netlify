@@ -165,7 +165,7 @@ export async function handler(event) {
       return withCors({
         statusCode: 204,
         headers: {
-          allow: "GET,POST,PATCH,DELETE,OPTIONS",
+          allow: "GET,POST,PUT,PATCH,DELETE,OPTIONS",
         },
       }, corsHeaders);
     }
@@ -218,7 +218,8 @@ export async function handler(event) {
       route[0] === "google-drive" ||
       route[0] === "provider-keys" ||
       route[0] === "publications" ||
-      route[0] === "audit";
+      route[0] === "audit" ||
+      route[0] === "bibbi";
 
     if (isManagementRoute) {
       if (presentsApiKey) {

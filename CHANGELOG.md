@@ -6,6 +6,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.3.0] - 2026-12-21
+
+### Added
+- **bibbi's chat API** (refhub-io/refhub.io#447), for refhub's research assistant on the user's own LLM key. Session only.
+  - `GET/PUT /api/v1/bibbi/settings`: provider, model and reasoning effort. A chosen effort is checked with one small request, since providers don't publish which efforts a model accepts.
+  - `GET /api/v1/bibbi/models`: the provider's chat models.
+  - Conversations: list, create (about a vault the user owns, or none), read, delete, and export as Markdown (citations resolved to the user's paper titles) or JSON. A conversation is kept 7 days after its last message, then hidden at once and deleted by a daily scheduled function (`functions/bibbi-cleanup.mjs`).
+  - `POST /bibbi/turn` (`functions/bibbi-turn.mjs`) streams a turn as NDJSON: text, reasoning (DeepSeek's `reasoning_content`, Mistral's thinking parts), tool calls, done or error. The history comes from the database. DeepSeek gets its reasoning back on tool turns. A rejected or rate-limited key is marked failing.
+  - One custom OpenAI-compatible endpoint per user (`provider-keys/custom`: `base_url` plus an optional key). It must be https. Every request connects only to addresses checked as public at that moment (`src/bibbi/endpointFetch.js`, with no DNS-rebinding gap) and never follows a redirect, so the key can't leave for another host. Responses are capped at 8 MB, stream lines at 1 MB and model lists at 500 ids. bibbi can use it like any provider. Needs refhub.io 3.4.3's `base_url` column.
+  - Six read tools, run as the user through `POST /api/v1/bibbi/conversations/:id/tool-calls/:callId`, on vaults the user owns only: `list_vaults`, `search_papers`, `get_paper`, `list_tags`, `list_relations`, `find_papers`. A call runs only if it came from the last assistant message, and only once. After 8 tool rounds the model must answer.
+  - A CI test checks every tool's route against the route table (#445).
+  - A new message closes tool calls still pending after a stop or a reload as cancelled, instead of running them.
+  - `BIBBI_LLM_BASE_URL_OVERRIDE` (3.2.0) now takes effect only on a local stack: `SUPABASE_URL` and the override must both be loopback addresses. In production it's ignored with a warning, so a mistaken setting can't send users' keys anywhere.
+  - A turn stops itself after `BIBBI_TURN_DEADLINE_MS` (50 s by default), below Netlify's limit for streaming functions. It keeps what arrived and sends a `turn_too_long` error.
+  - Tool calls keep the provider's `extra_content` (Gemini 3's thought signature) and send it back.
+  - A tool call stores at most one result. A second request for the same call gets `409 tool_call_done`, enforced by refhub.io 3.4.3's unique index.
+  - bibbi's instructions carry the refhub-skill 1.5.6 guardrails.
+- `PUT` is an allowed CORS method, for the settings save, and `Content-Disposition` is exposed to cross-origin pages, so the web app can name bibbi's export download.
+
+### Changed
+- `src/generated/database.ts` includes the bibbi tables (refhub.io 3.4.3). Needs refhub.io 3.4.3's migration live first.
+
 ## [3.2.0] - 2026-12-21
 
 ### Added

@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+
+const { buildSystemPrompt } = await import("../src/bibbi/prompt/index.js");
+const { GUARDRAILS_SKILL_VERSION } = await import("../src/bibbi/prompt/guardrails.js");
+
+const vaults = [{ id: "v-1", name: "maps vs charts" }, { id: "v-2", name: "reading group" }];
+const now = new Date("2026-12-21T12:00:00Z");
+
+describe("bibbi's system prompt", () => {
+  it("names the refhub-skill version its guardrails were copied from", () => {
+    expect(GUARDRAILS_SKILL_VERSION).toBe("1.5.6");
+    expect(buildSystemPrompt({ vaults, scopeVault: null, now })).toContain("refhub-skill 1.5.6");
+  });
+
+  it("lists the user's own vaults with their ids, and no others", () => {
+    const prompt = buildSystemPrompt({ vaults, scopeVault: null, now });
+    expect(prompt).toContain("- maps vs charts (id: v-1)");
+    expect(prompt).toContain("- reading group (id: v-2)");
+    expect(prompt).not.toContain("v-3");
+    expect(prompt).toContain("2026-12-21");
+  });
+
+  it("keeps a vault chat about its vault, and says when there's none", () => {
+    const scoped = buildSystemPrompt({ vaults, scopeVault: vaults[0], now });
+    expect(scoped).toContain("this chat is about the vault \"maps vs charts\" (id: v-1)");
+    expect(scoped).toMatch(/say so when you look elsewhere/);
+    expect(buildSystemPrompt({ vaults, scopeVault: null, now })).toContain("no vault chosen");
+  });
+
+  it("explains the citation marker, that outside papers are never cited as items, and what bibbi can't do yet", () => {
+    const prompt = buildSystemPrompt({ vaults: [], scopeVault: null, now });
+    expect(prompt).toContain("[[item:<paper id>]]");
+    expect(prompt).toMatch(/find_papers.*never.*\[\[item:/s);
+    expect(prompt).toMatch(/can't change anything/);
+    expect(prompt).toMatch(/can't read pdf/i);
+    expect(prompt).toContain("the user has no vaults yet");
+  });
+});

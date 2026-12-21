@@ -24,6 +24,17 @@ DELETE /api/v1/provider-keys/:provider
 
 POST   /api/v1/semantic-scholar/*    ← discovery: also takes a session (see the data routes)
 
+GET    /api/v1/bibbi/settings           ← bibbi, refhub's research assistant (docs/API_USAGE.md#bibbi)
+PUT    /api/v1/bibbi/settings
+GET    /api/v1/bibbi/models?provider=
+GET    /api/v1/bibbi/conversations
+POST   /api/v1/bibbi/conversations
+GET    /api/v1/bibbi/conversations/:id
+DELETE /api/v1/bibbi/conversations/:id
+GET    /api/v1/bibbi/conversations/:id/export?format=markdown|json
+POST   /api/v1/bibbi/conversations/:id/tool-calls/:callId
+POST   /bibbi/turn                      ← streaming relay (functions/bibbi-turn.mjs), NDJSON
+
 removed in 3.0.0 (refhub-io/refhub.io#268), answering 410 route_removed: the root discovery routes
 /api/v1/recommendations, /references, /citations, /lookup, /doi-metadata and /search
 
@@ -211,7 +222,8 @@ users' own semantic scholar / openalex keys (optional; the feature is off withou
 
 ```
 PROVIDER_KEY_SECRET            ← encrypts the keys users save; changing it makes every saved key unreadable (they fall back to the shared keys until re-saved)
-BIBBI_LLM_BASE_URL_OVERRIDE    ← local integration tests only: points every bibbi llm provider at one base url (a fake provider); never set in production
+BIBBI_LLM_BASE_URL_OVERRIDE    ← local integration tests only: points every bibbi llm provider at one base url (a fake provider). takes effect only when SUPABASE_URL and the override are both local addresses, so it can't apply in production
+BIBBI_TURN_DEADLINE_MS         ← how long a bibbi turn may stream before it stops itself (default 50000); keep it under the site's function limit
 ```
 
 for local dev, the backend loads from `.env.local` then `.env` before `process.env`.

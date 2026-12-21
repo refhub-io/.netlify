@@ -6,8 +6,11 @@
  *   GET    /api/v1/provider-keys             each provider's key: configured, hint, status
  *   POST   /api/v1/provider-keys/:provider   { api_key }: checks it with the provider, then stores it
  *   DELETE /api/v1/provider-keys/:provider   back to refhub's shared key (an LLM key: none)
+ *
+ * `custom` is the user's one OpenAI-compatible endpoint: { base_url, api_key? }, base_url https.
  */
 import { errorResponse, json, parseJsonBody } from "../http.js";
+import { normalizeEndpointUrl } from "../bibbi/llmProviders.js";
 import {
   KEY_PROVIDERS,
   encryptProviderKey,
@@ -31,10 +34,10 @@ const unknownProvider = (/** @type {import('../types.js').RequestContext} */ con
 async function listKeys(supabase, userId) {
   const { data, error } = await supabase
     .from("user_provider_keys")
-    .select("provider, key_hint, status, last_error, last_used_at, updated_at")
+    .select("provider, key_hint, status, last_error, last_used_at, updated_at, base_url")
     .eq("user_id", userId);
   if (error) throw error;
-  /** @type {Record<string, { hint: string; status: string; last_error: string | null; last_used_at: string | null; updated_at: string } | null>} */
+  /** @type {Record<string, { hint: string | null; status: string; last_error: string | null; last_used_at: string | null; updated_at: string; base_url?: string | null } | null>} */
   const keys = Object.fromEntries(KEY_PROVIDERS.map((p) => [p, null]));
   for (const row of data ?? []) {
     if (!isKeyProvider(row.provider)) continue;
@@ -44,6 +47,7 @@ async function listKeys(supabase, userId) {
       last_error: row.last_error,
       last_used_at: row.last_used_at,
       updated_at: row.updated_at,
+      ...(row.provider === "custom" ? { base_url: row.base_url } : {}),
     };
   }
   return keys;
@@ -73,10 +77,23 @@ export async function handleSetProviderKey(supabase, principal, context, provide
   if (!providerKeysAvailable()) return notConfigured(context);
   const parsed = parseJsonBody(event);
   if (!parsed.ok) return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
-  const key = normalizeProviderKey(parsed.value?.api_key);
-  if (!key) return errorResponse(400, "invalid_body", "api_key must be the provider's key, without spaces", context.requestId);
+  const custom = provider === "custom";
+  const baseUrl = custom ? normalizeEndpointUrl(parsed.value?.base_url) : null;
+  if (custom && !baseUrl) {
+    return errorResponse(400, "invalid_base_url", "base_url must be a public https URL, without credentials, query or fragment", context.requestId);
+  }
+  const rawKey = parsed.value?.api_key;
+  const hasKey = !(custom && (rawKey === undefined || rawKey === null || rawKey === ""));
+  const key = hasKey ? normalizeProviderKey(rawKey) : "";
+  if (hasKey && !key) return errorResponse(400, "invalid_body", "api_key must be the provider's key, without spaces", context.requestId);
 
-  const verdict = await verifyProviderKey(provider, key);
+  const verdict = await verifyProviderKey(provider, key ?? "", baseUrl);
+  if (verdict === "endpoint_not_allowed") {
+    return errorResponse(422, "endpoint_not_allowed", "The endpoint must resolve to a public address", context.requestId);
+  }
+  if (verdict === "endpoint_redirected") {
+    return errorResponse(422, "endpoint_redirected", "The endpoint redirected; save its final URL", context.requestId);
+  }
   if (verdict === "rejected") {
     return errorResponse(422, "provider_key_rejected", "The provider didn't accept this key", context.requestId);
   }
@@ -87,8 +104,9 @@ export async function handleSetProviderKey(supabase, principal, context, provide
   const { error } = await supabase.from("user_provider_keys").upsert({
     user_id: principal.userId,
     provider,
-    encrypted_key: encryptProviderKey(key),
-    key_hint: keyHint(key),
+    encrypted_key: key ? encryptProviderKey(key) : null,
+    key_hint: key ? keyHint(key) : null,
+    base_url: baseUrl,
     status: "ok",
     last_error: null,
   }, { onConflict: "user_id,provider" });

@@ -1,8 +1,8 @@
 // bibbi's per-user model settings (refhub-io/refhub.io#447): which LLM provider and model it uses,
 // and the reasoning effort ("model default" when null). Stored in bibbi_settings, service role only.
-import { REASONING_EFFORTS, isLlmProvider, llmBaseUrl } from "./llmProviders.js";
+import { REASONING_EFFORTS, isChatProvider, llmRequest } from "./llmProviders.js";
 
-/** @typedef {import('./llmProviders.js').LlmProvider} LlmProvider */
+/** @typedef {import('./llmProviders.js').ChatProvider} LlmProvider */
 /** @typedef {{ provider: LlmProvider; model: string; reasoning_effort: string | null }} BibbiSettings */
 
 export const MODEL_ID = /^[A-Za-z0-9._:/-]{1,100}$/;
@@ -22,7 +22,7 @@ export async function getBibbiSettings(supabase, userId) {
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw error;
-  if (!data || !isLlmProvider(data.provider)) return null;
+  if (!data || !isChatProvider(data.provider)) return null;
   return { provider: data.provider, model: data.model, reasoning_effort: data.reasoning_effort ?? null };
 }
 
@@ -34,7 +34,7 @@ export async function getBibbiSettings(supabase, userId) {
 export function parseSettings(value) {
   const body = /** @type {Record<string, unknown> | null} */ (value && typeof value === "object" ? value : null);
   const provider = body?.provider;
-  if (!isLlmProvider(provider)) return { ok: false, message: "provider must be one of openai, mistral, deepseek, gemini" };
+  if (!isChatProvider(provider)) return { ok: false, message: "provider must be one of openai, mistral, deepseek, gemini, custom" };
   const model = typeof body?.model === "string" ? body.model.trim() : "";
   if (!MODEL_ID.test(model)) return { ok: false, message: "model must be the provider's model id: letters, digits and . _ : / -, at most 100" };
   const effort = body?.reasoning_effort ?? null;
@@ -50,22 +50,31 @@ export function parseSettings(value) {
  * accepted (it authenticated; the quota is just busy).
  * @param {BibbiSettings} settings
  * @param {string} key
- * @returns {Promise<"ok" | "reasoning_effort_unsupported" | "model_unavailable" | "llm_key_rejected" | "provider_unreachable">}
+ * @param {string | null} [baseUrl] the custom endpoint's
+ * @returns {Promise<"ok" | "reasoning_effort_unsupported" | "model_unavailable" | "llm_key_rejected" | "provider_unreachable" | "endpoint_not_allowed" | "endpoint_redirected">}
  */
-export async function checkReasoningEffort(settings, key) {
+export async function checkReasoningEffort(settings, key, baseUrl = null) {
   let response;
   try {
-    response = await fetch(`${llmBaseUrl(settings.provider)}/chat/completions`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: settings.model,
-        messages: [{ role: "user", content: "reply with ok" }],
-        reasoning_effort: settings.reasoning_effort,
-      }),
-      signal: AbortSignal.timeout(20000),
+    response = await llmRequest({
+      provider: settings.provider,
+      baseUrl,
+      path: "/chat/completions",
+      key,
+      init: {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: settings.model,
+          messages: [{ role: "user", content: "reply with ok" }],
+          reasoning_effort: settings.reasoning_effort,
+        }),
+        signal: AbortSignal.timeout(20000),
+      },
     });
-  } catch {
+  } catch (caught) {
+    const code = /** @type {{ code?: string }} */ (caught)?.code;
+    if (code === "endpoint_not_allowed" || code === "endpoint_redirected") return code;
     return "provider_unreachable";
   }
   if (response.ok || response.status === 429) return "ok";
@@ -81,19 +90,20 @@ export async function checkReasoningEffort(settings, key) {
  * The provider's chat models for this key, sorted.
  * @param {LlmProvider} provider
  * @param {string} key
- * @returns {Promise<{ ok: true; models: string[] } | { ok: false; code: "llm_key_rejected" | "provider_unreachable" }>}
+ * @param {string | null} [baseUrl] the custom endpoint's
+ * @returns {Promise<{ ok: true; models: string[] } | { ok: false; code: "llm_key_rejected" | "provider_unreachable" | "endpoint_not_allowed" | "endpoint_redirected" }>}
  */
-export async function listChatModels(provider, key) {
+export async function listChatModels(provider, key, baseUrl = null) {
   let response;
   try {
-    response = await fetch(`${llmBaseUrl(provider)}/models`, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch {
+    response = await llmRequest({ provider, baseUrl, path: "/models", key, init: { method: "GET", signal: AbortSignal.timeout(8000) } });
+  } catch (caught) {
+    const code = /** @type {{ code?: string }} */ (caught)?.code;
+    if (code === "endpoint_not_allowed" || code === "endpoint_redirected") return { ok: false, code };
     return { ok: false, code: "provider_unreachable" };
   }
+  // A custom endpoint may have no model list: its model is typed by hand.
+  if (provider === "custom" && response.status === 404) return { ok: true, models: [] };
   if (response.status === 400 || response.status === 401 || response.status === 403) return { ok: false, code: "llm_key_rejected" };
   if (!response.ok) return { ok: false, code: "provider_unreachable" };
   const payload = /** @type {{ data?: { id?: unknown }[] } | null} */ (await response.json().catch(() => null));

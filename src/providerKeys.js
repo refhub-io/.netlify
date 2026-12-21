@@ -12,7 +12,7 @@
 // fallback.
 import crypto from "node:crypto";
 import { getConfig } from "./config.js";
-import { LLM_PROVIDERS, isLlmProvider, verifyLlmKey } from "./bibbi/llmProviders.js";
+import { CHAT_PROVIDERS, isChatProvider, verifyLlmKey } from "./bibbi/llmProviders.js";
 
 /** @typedef {"semantic_scholar" | "openalex"} Provider */
 /** A user's key for a provider, and whether it last worked. @typedef {{ key: string; status: string }} OwnKey */
@@ -24,11 +24,11 @@ export const PROVIDERS = ["semantic_scholar", "openalex"];
 export const isProvider = (value) => PROVIDERS.includes(/** @type {Provider} */ (value));
 
 /** Every provider a user can store a key for: discovery first, then bibbi's LLM presets. */
-/** @type {(Provider | import('./bibbi/llmProviders.js').LlmProvider)[]} */
-export const KEY_PROVIDERS = [...PROVIDERS, ...LLM_PROVIDERS];
+/** @type {(Provider | import('./bibbi/llmProviders.js').ChatProvider)[]} */
+export const KEY_PROVIDERS = [...PROVIDERS, ...CHAT_PROVIDERS];
 
-/** @param {unknown} value @returns {value is Provider | import('./bibbi/llmProviders.js').LlmProvider} */
-export const isKeyProvider = (value) => isProvider(value) || isLlmProvider(value);
+/** @param {unknown} value @returns {value is Provider | import('./bibbi/llmProviders.js').ChatProvider} */
+export const isKeyProvider = (value) => isProvider(value) || isChatProvider(value);
 const MIN_KEY_LENGTH = 8;
 const MAX_KEY_LENGTH = 512;
 
@@ -110,21 +110,22 @@ export async function loadProviderKeys(supabase, userId) {
 /**
  * @param {import('./types.js').Supabase} supabase
  * @param {string} userId
- * @param {import('./bibbi/llmProviders.js').LlmProvider} provider
- * @returns {Promise<OwnKey | null>}
+ * @param {import('./bibbi/llmProviders.js').ChatProvider} provider
+ * @returns {Promise<(OwnKey & { baseUrl: string | null }) | null>}
  */
 export async function loadLlmKey(supabase, userId, provider) {
-  if (!userId || !providerKeysAvailable() || !isLlmProvider(provider)) return null;
+  if (!userId || !providerKeysAvailable() || !isChatProvider(provider)) return null;
   const { data, error } = await supabase
     .from("user_provider_keys")
-    .select("encrypted_key, status")
+    .select("encrypted_key, status, base_url")
     .eq("user_id", userId)
     .eq("provider", provider)
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
   try {
-    return { key: decryptProviderKey(data.encrypted_key), status: data.status };
+    // The custom endpoint may have no key: an empty one sends no Authorization header.
+    return { key: data.encrypted_key ? decryptProviderKey(data.encrypted_key) : "", status: data.status, baseUrl: data.base_url ?? null };
   } catch (decryptError) {
     console.error("LLM key could not be decrypted", { provider, message: /** @type {Error} */ (decryptError).message });
     return null;
@@ -144,7 +145,7 @@ export function isOwnKeyProblem(caught) {
  * Records whether a user's key last worked: "failing" with "rejected" or "rate_limited", or "ok".
  * @param {import('./types.js').Supabase} supabase
  * @param {string} userId
- * @param {Provider | import('./bibbi/llmProviders.js').LlmProvider} provider
+ * @param {Provider | import('./bibbi/llmProviders.js').ChatProvider} provider
  * @param {string} status
  * @param {string | null} lastError
  */
@@ -199,12 +200,13 @@ const TEST_DOI = "10.48550/arXiv.1706.03762";
  * accepted: the key authenticated, its quota is just busy.
  */
 /**
- * @param {Provider | import('./bibbi/llmProviders.js').LlmProvider} provider
+ * @param {Provider | import('./bibbi/llmProviders.js').ChatProvider} provider
  * @param {string} key
- * @returns {Promise<"ok" | "rejected" | "unverified">}
+ * @param {string | null} [baseUrl] the custom endpoint's
+ * @returns {Promise<"ok" | "rejected" | "unverified" | "endpoint_not_allowed" | "endpoint_redirected">}
  */
-export async function verifyProviderKey(provider, key) {
-  if (isLlmProvider(provider)) return verifyLlmKey(provider, key);
+export async function verifyProviderKey(provider, key, baseUrl = null) {
+  if (isChatProvider(provider)) return verifyLlmKey(provider, key, baseUrl);
   const request = provider === "semantic_scholar"
     ? fetch(`https://api.semanticscholar.org/graph/v1/paper/DOI:${TEST_DOI}?fields=title`, { headers: { "x-api-key": key }, signal: AbortSignal.timeout(8000) })
     : fetch(`https://api.openalex.org/works/doi:${TEST_DOI}?select=id&api_key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(8000) });

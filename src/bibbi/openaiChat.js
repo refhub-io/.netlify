@@ -4,7 +4,7 @@
 // assembled tool calls, usage, done. Errors become an LlmError with a code the relay acts on; the
 // key never appears in one.
 import { randomBytes } from "node:crypto";
-import { llmBaseUrl } from "./llmProviders.js";
+import { llmRequest } from "./llmProviders.js";
 
 /**
  * @typedef {{ type: "text"; delta: string }
@@ -74,12 +74,12 @@ function* contentEvents(content) {
 
 /**
  * @param {{
- *   provider: import('./llmProviders.js').LlmProvider; key: string; model: string;
+ *   provider: import('./llmProviders.js').ChatProvider; key: string; model: string; baseUrl?: string | null;
  *   reasoningEffort?: string | null; messages: unknown[]; tools?: unknown[]; signal?: AbortSignal;
  * }} options
  * @returns {AsyncGenerator<ChatEvent>}
  */
-export async function* streamChat({ provider, key, model, reasoningEffort = null, messages, tools = [], signal }) {
+export async function* streamChat({ provider, key, model, baseUrl = null, reasoningEffort = null, messages, tools = [], signal }) {
   /** @type {Record<string, unknown>} */
   const body = { model, messages, stream: true, stream_options: { include_usage: true } };
   if (tools.length) body.tools = tools;
@@ -87,14 +87,18 @@ export async function* streamChat({ provider, key, model, reasoningEffort = null
 
   let response;
   try {
-    response = await fetch(`${llmBaseUrl(provider)}/chat/completions`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify(body),
-      signal,
+    response = await llmRequest({
+      provider,
+      baseUrl,
+      path: "/chat/completions",
+      key,
+      init: { method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream" }, body: JSON.stringify(body), signal },
     });
   } catch (caught) {
     if (signal?.aborted) throw caught;
+    const code = /** @type {{ code?: string }} */ (caught)?.code;
+    if (code === "endpoint_not_allowed") throw new LlmError("llm_bad_request", undefined, "your endpoint isn't a public https address");
+    if (code === "endpoint_redirected") throw new LlmError("llm_bad_request", undefined, "your endpoint redirected; save its final URL");
     throw new LlmError("llm_unreachable", undefined, "the provider couldn't be reached");
   }
   if (!response.ok || !response.body) throw errorFor(response.status, await response.text().catch(() => ""));

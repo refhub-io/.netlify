@@ -35,6 +35,7 @@ describe("GET /bibbi/settings", () => {
     expect(body.data).toBeNull();
     expect(body.meta.reasoning_efforts).toEqual(REASONING_EFFORTS);
     expect(REASONING_EFFORTS).toEqual({
+      custom: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
       openai: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
       gemini: ["none", "low", "medium", "high"],
       deepseek: ["none", "low", "high", "max"],

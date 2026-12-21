@@ -153,7 +153,7 @@ describe("provider key routes", () => {
   it("lists each provider's key without the key itself", async () => {
     const supabase = fakeSupabase([{ provider: "openalex", key_hint: "ab12", status: "failing", last_error: "rejected", last_used_at: null, updated_at: "t" }]);
     const res = await routes.handleListProviderKeys(supabase, managementPrincipal, CTX);
-    expect(parseBody(res).data).toEqual({ available: true, keys: { semantic_scholar: null, openalex: { hint: "ab12", status: "failing", last_error: "rejected", last_used_at: null, updated_at: "t" }, openai: null, mistral: null, deepseek: null, gemini: null } });
+    expect(parseBody(res).data).toEqual({ available: true, keys: { semantic_scholar: null, openalex: { hint: "ab12", status: "failing", last_error: "rejected", last_used_at: null, updated_at: "t" }, openai: null, mistral: null, deepseek: null, gemini: null, custom: null } });
   });
 
   it("says when the server isn't set up for it", async () => {

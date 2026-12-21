@@ -12,7 +12,7 @@ import { getBibbiSettings } from "./settings.js";
 import { toolDefinitions } from "./tools.js";
 
 /** @typedef {import('./conversations.js').Message} Message */
-/** @typedef {import('./llmProviders.js').LlmProvider} LlmProvider */
+/** @typedef {import('./llmProviders.js').ChatProvider} LlmProvider */
 /**
  * @typedef {{ type: "start"; conversation_id: string }
  *   | { type: "text"; delta: string } | { type: "reasoning"; delta: string }
@@ -25,7 +25,7 @@ import { toolDefinitions } from "./tools.js";
  * @typedef {{
  *   ok: true; admin: import('../types.js').Supabase; principal: import('../types.js').Principal;
  *   conversation: import('./conversations.js').Conversation; settings: import('./settings.js').BibbiSettings;
- *   own: { key: string; status: string }; messages: Message[];
+ *   own: { key: string; status: string; baseUrl?: string | null }; messages: Message[];
  * }} PreparedTurn
  */
 
@@ -183,6 +183,7 @@ export async function* streamTurn(prepared, { signal, deadlineMs, deps = {} } = 
     for await (const event of streamChat({
       provider: settings.provider,
       key: own.key,
+      baseUrl: own.baseUrl,
       model: settings.model,
       reasoningEffort: settings.reasoning_effort,
       messages: [{ role: "system", content: system }, ...buildHistory(messages, settings.provider)],

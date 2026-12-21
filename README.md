@@ -24,6 +24,17 @@ DELETE /api/v1/provider-keys/:provider
 
 POST   /api/v1/semantic-scholar/*    ← discovery: also takes a session (see the data routes)
 
+GET    /api/v1/bibbi/settings           ← bibbi, refhub's research assistant (docs/API_USAGE.md#bibbi)
+PUT    /api/v1/bibbi/settings
+GET    /api/v1/bibbi/models?provider=
+GET    /api/v1/bibbi/conversations
+POST   /api/v1/bibbi/conversations
+GET    /api/v1/bibbi/conversations/:id
+DELETE /api/v1/bibbi/conversations/:id
+GET    /api/v1/bibbi/conversations/:id/export?format=markdown|json
+POST   /api/v1/bibbi/conversations/:id/tool-calls/:callId
+POST   /bibbi/turn                      ← streaming relay (functions/bibbi-turn.mjs), NDJSON
+
 removed in 3.0.0 (refhub-io/refhub.io#268), answering 410 route_removed: the root discovery routes
 /api/v1/recommendations, /references, /citations, /lookup, /doi-metadata and /search
 

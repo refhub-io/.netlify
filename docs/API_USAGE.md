@@ -797,6 +797,64 @@ Apply the API key migration to the target Supabase project before using manageme
 
 ---
 
+## bibbi
+
+bibbi is refhub's research assistant, run on the user's own LLM key (refhub-io/refhub.io#447). Every route below takes a **session JWT only**; an API key gets `401 refhub_api_key_not_supported`. Keys are saved with `POST /api/v1/provider-keys/:provider` (`openai`, `mistral`, `deepseek`, `gemini`).
+
+### Settings
+
+```bash
+# { provider, model, reasoning_effort } or null; meta.reasoning_efforts lists each provider's values
+curl -s -H "Authorization: Bearer $SUPABASE_JWT" https://refhub-api.netlify.app/api/v1/bibbi/settings
+
+# the provider's chat models, with the user's key
+curl -s -H "Authorization: Bearer $SUPABASE_JWT" "https://refhub-api.netlify.app/api/v1/bibbi/models?provider=openai"
+
+# choose; reasoning_effort null means the model's default
+curl -s -X PUT -H "Authorization: Bearer $SUPABASE_JWT" -H "Content-Type: application/json" \
+  https://refhub-api.netlify.app/api/v1/bibbi/settings -d '{"provider":"openai","model":"<model id>","reasoning_effort":"high"}'
+```
+
+A non-null `reasoning_effort` must be one of that provider's values, and is checked with one small chat request before it's saved. Errors: `409 llm_key_missing`, `422 reasoning_effort_unsupported`, `422 model_unavailable`, `422 llm_key_rejected` (the key is marked failing), `502 provider_unreachable`.
+
+### Conversations
+
+`GET /bibbi/conversations` lists the user's chats, newest first, with `expires_at`. `POST /bibbi/conversations` takes `{ vault_id? }`: a vault the user owns, or none. `GET /bibbi/conversations/:id` returns `{ conversation, messages }`. `DELETE` removes one. `GET …/export?format=markdown|json` downloads one; Markdown resolves citations to the titles of the user's own papers.
+
+A chat is kept **7 days after its last message**. After that every route answers `404 conversation_not_found`, as for another user's chat, and `functions/bibbi-cleanup.mjs`, a daily scheduled function, deletes it.
+
+### A turn
+
+`POST /bibbi/turn` (its own function, which streams) takes `{ conversation_id, message? }` and answers with NDJSON, one event per line:
+
+```
+{"type":"start","conversation_id":"…"}
+{"type":"reasoning","delta":"…"}          when the model shares its thinking
+{"type":"text","delta":"…"}
+{"type":"tool_calls","calls":[{"id":"call_…","name":"search_papers","arguments":"{…}"}]}
+{"type":"done","message_id":"…","usage":{"prompt_tokens":…,"completion_tokens":…}}
+{"type":"error","code":"llm_key_rejected","message":"…"}   instead of done
+```
+
+When the model asks for tools, run each one with `POST /api/v1/bibbi/conversations/:id/tool-calls/:callId`. That runs only calls from the chat's last assistant message, each only once (`404 tool_call_not_found`, `409 tool_call_done`). Then call `/bibbi/turn` again without a message to continue. After 8 tool rounds since the user's last message, the model gets no tools and has to answer.
+
+The tools are the API's own read routes, run as the user: `list_vaults`, `search_papers`, `get_paper`, `list_tags`, `list_relations` and `find_papers` (Semantic Scholar). They read **only vaults the user owns** in this version.
+
+Errors before streaming come as JSON:
+- `400 invalid_body`: a message is 1 to 8000 characters.
+- `404 conversation_not_found`
+- `409 bibbi_not_set_up`: no settings, or no key for the chosen provider.
+- `409 tool_calls_pending`: `details.tool_call_ids` lists calls that haven't run yet.
+- `409 nothing_to_continue`
+
+Errors during a turn come as an `error` event:
+- `llm_key_rejected`: the key is marked failing.
+- `llm_rate_limited`
+- `llm_bad_request`
+- `llm_unreachable`
+
+No answer is stored for a failed turn.
+
 ## Local development notes
 
 With `netlify dev`, the backend runs locally at:

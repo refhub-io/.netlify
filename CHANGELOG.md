@@ -6,6 +6,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.3.0] - 2026-12-21
+
+### Added
+- **bibbi's chat API** (refhub-io/refhub.io#447), for refhub's research assistant on the user's own LLM key. Session only.
+  - `GET/PUT /api/v1/bibbi/settings`: provider, model and reasoning effort. A chosen effort is checked with one small request, since providers don't publish which efforts a model accepts.
+  - `GET /api/v1/bibbi/models`: the provider's chat models.
+  - Conversations: list, create (about a vault the user owns, or none), read, delete, and export as Markdown (citations resolved to the user's paper titles) or JSON. A conversation is kept 7 days after its last message, then hidden at once and deleted by a daily scheduled function (`functions/bibbi-cleanup.mjs`).
+  - `POST /bibbi/turn` (`functions/bibbi-turn.mjs`) streams a turn as NDJSON: text, reasoning (DeepSeek's `reasoning_content`, Mistral's thinking parts), tool calls, done or error. The history comes from the database. DeepSeek gets its reasoning back on tool turns. A rejected or rate-limited key is marked failing.
+  - Six read tools, run as the user through `POST /api/v1/bibbi/conversations/:id/tool-calls/:callId`, on vaults the user owns only: `list_vaults`, `search_papers`, `get_paper`, `list_tags`, `list_relations`, `find_papers`. A call runs only if it came from the last assistant message, and only once. After 8 tool rounds the model must answer.
+  - A CI test checks every tool's route against the route table (#445).
+  - bibbi's instructions carry the refhub-skill 1.5.6 guardrails.
+- `PUT` is an allowed CORS method, for the settings save.
+
+### Changed
+- `src/generated/database.ts` includes the bibbi tables (refhub.io 3.4.3). Needs refhub.io 3.4.3's migration live first.
+
 ## [3.2.0] - 2026-12-21
 
 ### Added

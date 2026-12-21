@@ -22,6 +22,7 @@ import { handleCreateRelation, handleDeleteRelation, handleListRelations, handle
 import { handleGetVaultChanges, handleGetVaultStats, handleSearchItems } from "./routes/search.js";
 import { handleCreateSection, handleDeleteSection, handleListSections, handleUpdateSection } from "./routes/sections.js";
 import { handleSemanticScholarRoute } from "./routes/semantic-scholar.js";
+import { handleGetBibbiSettings, handleListBibbiModels, handlePutBibbiSettings } from "./routes/bibbi-settings.js";
 import { handleAttachTags, handleCreateTag, handleDeleteTag, handleDetachTags, handleListTags, handleUpdateTag } from "./routes/tags.js";
 import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDeleteVault, handleDeleteVaultShare, handleListVaultShares, handleListVaults, handleReadVault, handleUpdateVault, handleUpdateVaultShare, handleUpdateVaultVisibility } from "./routes/vaults.js";
 
@@ -95,6 +96,14 @@ export const SESSION_ROUTES = [
     run: ({ supabase, principal, context, event, params }) => handleCompletePublicationPdfDriveUpload(supabase, principal, context, event, params.publicationId) },
   { method: "GET", path: "/audit", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context, event }) => handleListGlobalAudit(supabase, principal, context, event) },
+  // bibbi, refhub's research assistant (refhub.io#447): settings, conversations and tool calls. The
+  // streaming relay itself is functions/bibbi-turn.mjs.
+  { method: "GET", path: "/bibbi/settings", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context }) => handleGetBibbiSettings(supabase, principal, context) },
+  { method: "PUT", path: "/bibbi/settings", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, event }) => handlePutBibbiSettings(supabase, principal, context, event) },
+  { method: "GET", path: "/bibbi/models", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, event }) => handleListBibbiModels(supabase, principal, context, event) },
 ];
 
 /** @type {Route[]} */

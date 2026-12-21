@@ -103,6 +103,34 @@ export async function loadProviderKeys(supabase, userId) {
   }
 }
 
+/**
+ * The user's own key for one of bibbi's LLM providers, decrypted, or null (none saved, the feature
+ * is off, or it can't be decrypted: logged, never thrown). There's no shared key to fall back to.
+ */
+/**
+ * @param {import('./types.js').Supabase} supabase
+ * @param {string} userId
+ * @param {import('./bibbi/llmProviders.js').LlmProvider} provider
+ * @returns {Promise<OwnKey | null>}
+ */
+export async function loadLlmKey(supabase, userId, provider) {
+  if (!userId || !providerKeysAvailable() || !isLlmProvider(provider)) return null;
+  const { data, error } = await supabase
+    .from("user_provider_keys")
+    .select("encrypted_key, status")
+    .eq("user_id", userId)
+    .eq("provider", provider)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  try {
+    return { key: decryptProviderKey(data.encrypted_key), status: data.status };
+  } catch (decryptError) {
+    console.error("LLM key could not be decrypted", { provider, message: /** @type {Error} */ (decryptError).message });
+    return null;
+  }
+}
+
 /** Whether an error means the user's own key was the problem: rejected, or at its own limit. */
 /** @param {unknown} caught */
 export function isOwnKeyProblem(caught) {
@@ -113,13 +141,14 @@ export function isOwnKeyProblem(caught) {
 }
 
 /**
+ * Records whether a user's key last worked: "failing" with "rejected" or "rate_limited", or "ok".
  * @param {import('./types.js').Supabase} supabase
  * @param {string} userId
- * @param {Provider} provider
+ * @param {Provider | import('./bibbi/llmProviders.js').LlmProvider} provider
  * @param {string} status
  * @param {string | null} lastError
  */
-async function setKeyStatus(supabase, userId, provider, status, lastError) {
+export async function markProviderKeyStatus(supabase, userId, provider, status, lastError) {
   const { error } = await supabase
     .from("user_provider_keys")
     .update({ status, last_error: lastError, last_used_at: new Date().toISOString() })
@@ -149,13 +178,13 @@ export async function withOwnKeyOr({ supabase, userId, provider, own, run, share
   if (!own?.key) return shared();
   try {
     const result = await run(own.key);
-    if (own.status === "failing") await setKeyStatus(supabase, userId, provider, "ok", null);
+    if (own.status === "failing") await markProviderKeyStatus(supabase, userId, provider, "ok", null);
     return result;
   } catch (caught) {
     if (!isOwnKeyProblem(caught)) throw caught;
     const error = /** @type {(Omit<import('./types.js').CodedError, "details"> & { details?: { upstream_status?: unknown } }) | null | undefined} */ (caught);
     const upstream = error?.details?.upstream_status ?? error?.status ?? null;
-    await setKeyStatus(supabase, userId, provider, "failing", upstream === 429 || error?.code === "semantic_scholar_rate_limited"
+    await markProviderKeyStatus(supabase, userId, provider, "failing", upstream === 429 || error?.code === "semantic_scholar_rate_limited"
       ? "rate_limited"
       : "rejected");
     return shared();

@@ -21,6 +21,18 @@ const BASE_URLS = {
 /** @type {LlmProvider[]} */
 export const LLM_PROVIDERS = ["openai", "mistral", "deepseek", "gemini"];
 
+/**
+ * The reasoning_effort values each provider documents (2026-12). Which ones a given model accepts
+ * isn't published anywhere, so a chosen effort is checked with one small request when it's saved.
+ * @type {Record<LlmProvider, string[]>}
+ */
+export const REASONING_EFFORTS = {
+  openai: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+  gemini: ["none", "low", "medium", "high"],
+  deepseek: ["none", "low", "high", "max"],
+  mistral: ["none", "low", "medium", "high"],
+};
+
 /** @param {unknown} value @returns {value is LlmProvider} */
 export const isLlmProvider = (value) => LLM_PROVIDERS.includes(/** @type {LlmProvider} */ (value));
 

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 
-const CORS_ALLOWED_METHODS = "GET,POST,PATCH,DELETE,OPTIONS";
+const CORS_ALLOWED_METHODS = "GET,POST,PUT,PATCH,DELETE,OPTIONS";
 const CORS_ALLOWED_HEADERS = "Authorization, Content-Type, X-Api-Key";
 
 /**

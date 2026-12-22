@@ -25,7 +25,8 @@ function invalidArguments(schema, args) {
     if (spec.type === "string" && typeof value !== "string") problems.push(`${name} must be a string`);
     if (spec.type === "number" && (typeof value !== "number" || !Number.isFinite(value))) problems.push(`${name} must be a number`);
     if (spec.type === "boolean" && typeof value !== "boolean") problems.push(`${name} must be true or false`);
-    if (spec.type === "array" && (!Array.isArray(value) || !value.every((v) => typeof v === "string"))) problems.push(`${name} must be a list of strings`);
+    if (spec.type === "array" && spec.items?.type === "object" && (!Array.isArray(value) || !value.every((v) => v && typeof v === "object" && !Array.isArray(v)))) problems.push(`${name} must be a list of objects`);
+    if (spec.type === "array" && spec.items?.type !== "object" && (!Array.isArray(value) || !value.every((v) => typeof v === "string"))) problems.push(`${name} must be a list of strings`);
     if (spec.enum && typeof value === "string" && !spec.enum.includes(value)) problems.push(`${name} must be one of ${spec.enum.join(", ")}`);
   }
   return problems;

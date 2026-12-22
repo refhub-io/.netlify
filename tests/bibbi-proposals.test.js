@@ -69,7 +69,7 @@ beforeEach(() => { callN = 0; });
 describe("propose tools", () => {
   it("are offered next to the read tools, each naming write routes", () => {
     const propose = TOOLS.filter((t) => t.kind === "propose").map((t) => t.name);
-    expect(propose).toEqual(["propose_tags", "propose_relation", "propose_inbox_capture", "propose_note", "propose_paper_state"]);
+    expect(propose).toEqual(["propose_tags", "propose_relation", "propose_inbox_capture", "propose_note", "propose_paper_state", "propose_sections", "propose_visibility"]);
   });
 
   it("store a pending proposal and change nothing", async () => {

@@ -7,7 +7,7 @@
 // bibbi reads the user's own vaults and shared ones whose owner allowed it; it proposes changes only
 // to those the user can edit.
 
-/** @typedef {{ type: "object"; properties: Record<string, { type: string; description: string; enum?: string[]; items?: { type: string } }>; required?: string[]; additionalProperties?: boolean }} Schema */
+/** @typedef {{ type: "object"; properties: Record<string, { type: string; description: string; enum?: string[]; items?: { type: string; properties?: Record<string, unknown>; required?: string[]; additionalProperties?: boolean } }>; required?: string[]; additionalProperties?: boolean }} Schema */
 /**
  * @typedef {{
  *   name: string; description: string; parameters: Schema; kind: "read";
@@ -43,7 +43,7 @@ const IN_VAULT = (/** @type {{ vaultName: string | null }} */ ctx) => (ctx.vault
 const READ_TOOLS = [
   {
     name: "list_vaults",
-    description: "List the vaults you can read for the user: their own, and vaults shared with them whose owner allowed bibbi (shared: true). Gives id, name, description and number of papers. Call this first to learn vault ids.",
+    description: "List the vaults you can read for the user: their own, and vaults shared with them whose owner allowed bibbi (shared: true). Gives id, name, description, number of papers and visibility (private: only the owner; protected: shared with specific people; public: anyone, listed in the codex). Call this first to learn vault ids.",
     parameters: { type: "object", properties: {}, additionalProperties: false },
     kind: "read",
     route: { method: "GET", path: "/vaults" },
@@ -51,7 +51,7 @@ const READ_TOOLS = [
     shape: (data) => ({
       vaults: (Array.isArray(data) ? data : [])
         .filter((v) => (v.permission === "owner" || v.bibbi_allowed === true) && !v.archived_at)
-        .map((v) => ({ id: v.id, name: v.name, description: v.description ?? null, item_count: v.item_count ?? 0, shared: v.permission !== "owner" })),
+        .map((v) => ({ id: v.id, name: v.name, description: v.description ?? null, item_count: v.item_count ?? 0, shared: v.permission !== "owner", visibility: v.visibility ?? null })),
     }),
     summary: () => "listing_vaults",
   },
@@ -84,6 +84,7 @@ const READ_TOOLS = [
       papers: (Array.isArray(data) ? data : []).map((p) => ({
         id: p.id, title: p.title, authors: firstAuthors(p.authors), year: p.year ?? null,
         venue: p.journal || p.booktitle || null, doi: p.doi || null, abstract: cut(p.abstract, 400),
+        section_id: p.section_id ?? null,
       })),
       total: meta?.total ?? null,
       page: meta?.page ?? 1,
@@ -127,6 +128,16 @@ const READ_TOOLS = [
     toRequest: (args) => ({ params: { vaultId: args.vault_id } }),
     shape: (data) => ({ relations: (Array.isArray(data) ? data : []).map((r) => ({ from_id: r.publication_id, to_id: r.related_publication_id, type: r.relation_type })) }),
     summary: (_args, ctx) => `mapping_relations${IN_VAULT(ctx)}`,
+  },
+  {
+    name: "list_sections",
+    description: "List the curated sections of one of the user's vaults, in order: the groups of papers visitors see on a public vault page. Each paper from search_papers says which section it's in (section_id, or null).",
+    parameters: { type: "object", properties: { vault_id: vaultParam }, required: ["vault_id"], additionalProperties: false },
+    kind: "read",
+    route: { method: "GET", path: "/vaults/:vaultId/sections" },
+    toRequest: (args) => ({ params: { vaultId: args.vault_id } }),
+    shape: (data) => ({ sections: (Array.isArray(data) ? data : []).map((x) => ({ id: x.id, name: x.name, description: x.description ?? null, position: x.position ?? 0 })) }),
+    summary: (_args, ctx) => `reading_sections${IN_VAULT(ctx)}`,
   },
   {
     name: "find_papers",
@@ -243,6 +254,58 @@ const PROPOSE_TOOLS = [
     kind: "propose",
     proposalKind: "paper_state",
     routes: [{ method: "PATCH", path: "/vaults/:vaultId/items/state" }],
+  },
+  {
+    name: "propose_sections",
+    description: `Propose a vault's curated sections: the ordered groups of papers visitors see on a public vault page. Give the whole layout, in order. Each section is either new (no section_id) or one the vault has (its section_id from list_sections, renamed or kept), with its papers in order; a section's papers become exactly the ones listed. Build it from the vault's tags and themes. remove_others: true removes the vault's sections you left out (a layout from scratch); otherwise they stay. Only the vault's owner can change sections. ${PROPOSES}`,
+    parameters: {
+      type: "object",
+      properties: {
+        vault_id: vaultParam,
+        sections: {
+          type: "array",
+          description: "The sections in order, at most 12, with at most 300 papers across them.",
+          items: {
+            type: "object",
+            properties: {
+              section_id: { type: "string", description: "An existing section's id, to keep or rename it. Leave out for a new section." },
+              name: { type: "string", description: "The section's name, at most 80 characters." },
+              description: { type: "string", description: "A line about the section, at most 300 characters." },
+              item_ids: { type: "array", items: { type: "string" }, description: "The section's papers in order (ids from search_papers). Each paper in one section at most." },
+            },
+            required: ["name", "item_ids"],
+            additionalProperties: false,
+          },
+        },
+        remove_others: { type: "boolean", description: "Remove the vault's sections that aren't in this layout." },
+      },
+      required: ["vault_id", "sections"],
+      additionalProperties: false,
+    },
+    kind: "propose",
+    proposalKind: "sections",
+    routes: [
+      { method: "POST", path: "/vaults/:vaultId/sections" },
+      { method: "PATCH", path: "/vaults/:vaultId/sections/:sectionId" },
+      { method: "DELETE", path: "/vaults/:vaultId/sections/:sectionId" },
+      { method: "PATCH", path: "/vaults/:vaultId/items/:itemId" },
+    ],
+  },
+  {
+    name: "propose_visibility",
+    description: `Propose who can see a vault: private (only the owner), protected (shared with specific people) or public (anyone can find and read it in the codex). Only when the user asks; only the vault's owner can change it. ${PROPOSES}`,
+    parameters: {
+      type: "object",
+      properties: {
+        vault_id: vaultParam,
+        visibility: { type: "string", enum: ["private", "protected", "public"], description: "Who can see the vault." },
+      },
+      required: ["vault_id", "visibility"],
+      additionalProperties: false,
+    },
+    kind: "propose",
+    proposalKind: "visibility",
+    routes: [{ method: "PATCH", path: "/vaults/:vaultId/visibility" }],
   },
 ];
 

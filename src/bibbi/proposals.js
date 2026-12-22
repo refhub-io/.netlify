@@ -180,7 +180,7 @@ export async function createProposal(supabase, p) {
   if (existing) return /** @type {ProposalRow} */ (existing);
   const { data, error } = await supabase.from(TABLE).insert({
     user_id: p.userId, conversation_id: p.conversationId, tool_call_id: p.toolCallId, kind: p.kind,
-    vault_id: p.vaultId, payload: /** @type {import('../generated/database.ts').Json} */ (p.payload), summary: p.summary.slice(0, 300), status: "pending",
+    vault_id: p.vaultId, payload: /** @type {NonNullable<import('../generated/database.ts').Json>} */ (p.payload), summary: p.summary.slice(0, 300), status: "pending",
     created_at: new Date().toISOString(),
   }).select("*").single();
   if (error) throw error;

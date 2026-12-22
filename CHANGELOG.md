@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.5.1] - 2026-12-22
+
+### Fixed
+- bibbi's tool results stay valid JSON when they're too long to store (refhub-io/refhub.io#447). Results over 12,000 characters were cut mid-way and marked `…[truncated]`, which a page of 20 papers with abstracts easily reached. The model then saw broken JSON, and the web chat couldn't read the papers in it, so its citations showed as "[paper not in your vaults]". Now long text (abstracts, notes) is shortened first, and if that isn't enough, papers are dropped off the end of the list with `truncated: true` and a note saying how many fit. Text that isn't JSON is cut as before.
+
 ## [3.5.0] - 2026-12-22
 
 ### Added

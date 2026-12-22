@@ -28,7 +28,7 @@ export async function handleRunToolCall(supabase, principal, context, conversati
   if (messages.some((m) => m.role === "tool" && m.tool_call_id === callId)) {
     return errorResponse(409, "tool_call_done", "That tool call has already run", context.requestId);
   }
-  const outcome = await runTool({ admin: supabase, principal, call, deps });
+  const outcome = await runTool({ admin: supabase, principal, call, conversationId: conversation.id, deps });
   try {
     await appendMessage(supabase, conversation.id, { role: "tool", content: JSON.stringify(outcome.result), tool_call_id: call.id, tool_name: call.name });
   } catch (caught) {
@@ -38,5 +38,5 @@ export async function handleRunToolCall(supabase, principal, context, conversati
     }
     throw caught;
   }
-  return json(200, { data: { tool_call_id: call.id, name: call.name, ok: outcome.ok, summary: outcome.summary }, meta: { request_id: context.requestId } });
+  return json(200, { data: { tool_call_id: call.id, name: call.name, ok: outcome.ok, summary: outcome.summary, ...(outcome.proposal ? { proposal: outcome.proposal } : {}) }, meta: { request_id: context.requestId } });
 }

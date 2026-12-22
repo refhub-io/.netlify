@@ -2,13 +2,13 @@
 // to vaults bibbi may read for the user (their own, or shared with them and allowed by the owner), runs the mapped API route's handler as the user (RLS) or, for an
 // external lookup, with the service role, and shapes the answer. Every failure is a short result
 // the model can read, never a throw that ends the chat.
-import { createRequestContext } from "../http.js";
-import { getUserSupabase } from "../userJwt.js";
+import { callRoute } from "./callRoute.js";
 import { getReadableVault } from "./conversations.js";
+import { createProposal, planProposal, publicProposal } from "./proposals.js";
 import { TOOLS } from "./tools.js";
 
 /**
- * @typedef {{ ok: boolean; name: string; result: unknown; summary: string }} ToolOutcome
+ * @typedef {{ ok: boolean; name: string; result: unknown; summary: string; proposal?: ReturnType<typeof publicProposal> }} ToolOutcome
  * @typedef {{ routes?: import('../router.js').Route[]; userSupabase?: (principal: import('../types.js').Principal) => import('../types.js').Supabase | null }} ToolDeps
  */
 
@@ -24,6 +24,9 @@ function invalidArguments(schema, args) {
     if (value === null || value === undefined) continue;
     if (spec.type === "string" && typeof value !== "string") problems.push(`${name} must be a string`);
     if (spec.type === "number" && (typeof value !== "number" || !Number.isFinite(value))) problems.push(`${name} must be a number`);
+    if (spec.type === "boolean" && typeof value !== "boolean") problems.push(`${name} must be true or false`);
+    if (spec.type === "array" && (!Array.isArray(value) || !value.every((v) => typeof v === "string"))) problems.push(`${name} must be a list of strings`);
+    if (spec.enum && typeof value === "string" && !spec.enum.includes(value)) problems.push(`${name} must be one of ${spec.enum.join(", ")}`);
   }
   return problems;
 }
@@ -33,11 +36,12 @@ function invalidArguments(schema, args) {
  *   admin: import('../types.js').Supabase;
  *   principal: import('../types.js').Principal;
  *   call: { id: string; name: string; arguments: string };
+ *   conversationId?: string;
  *   deps?: ToolDeps;
  * }} options
  * @returns {Promise<ToolOutcome>}
  */
-export async function runTool({ admin, principal, call, deps = {} }) {
+export async function runTool({ admin, principal, call, conversationId, deps = {} }) {
   const tool = TOOLS.find((t) => t.name === call.name);
   const fail = (/** @type {Record<string, unknown>} */ result, summary = `${call.name}: failed`) => ({ ok: false, name: call.name, result, summary });
   if (!tool) return fail({ error: "unknown_tool", message: `there's no tool named ${call.name}` });
@@ -54,6 +58,25 @@ export async function runTool({ admin, principal, call, deps = {} }) {
   const problems = invalidArguments(tool.parameters, args);
   if (problems.length) return fail({ error: "invalid_arguments", details: problems });
 
+  // A propose tool never writes: it checks the change and stores it for the user to approve.
+  if (tool.kind === "propose") {
+    if (!conversationId) return fail({ error: "tool_unavailable" });
+    const planned = await planProposal(tool.proposalKind, args, { admin, userId: principal.userId });
+    if (!planned.ok) return fail(planned.result);
+    const row = await createProposal(admin, {
+      userId: principal.userId, conversationId, toolCallId: call.id, kind: tool.proposalKind,
+      vaultId: planned.vaultId, payload: planned.payload, summary: planned.summary,
+    });
+    const proposal = publicProposal(row);
+    return {
+      ok: true,
+      name: call.name,
+      result: { proposal_id: proposal.id, status: proposal.status, summary: proposal.summary, message: "waiting for the user to approve" },
+      summary: `proposing: ${proposal.summary.slice(0, 80)}`,
+      proposal,
+    };
+  }
+
   /** @type {string | null} */
   let vaultName = null;
   if (typeof args.vault_id === "string") {
@@ -63,35 +86,17 @@ export async function runTool({ admin, principal, call, deps = {} }) {
   }
 
   const routes = deps.routes ?? (await import("../router.js")).API_KEY_ROUTES;
-  const route = routes.find((r) => r.method === tool.route.method && r.path === tool.route.path);
-  if (!route) return fail({ error: "tool_unavailable" });
-  const supabase = route.rls ? (deps.userSupabase ?? getUserSupabase)(principal) : admin;
-  if (!supabase) return fail({ error: "not_configured", message: "this server can't read vaults on your behalf" });
-
   const request = tool.toRequest(args);
-  const path = `/api/v1${tool.route.path.replace(/:(\w+)/g, (_m, name) => encodeURIComponent(request.params[name] ?? ""))}`;
-  /** @type {import('../types.js').NetlifyEvent} */
-  const event = /** @type {any} */ ({
-    httpMethod: tool.route.method,
-    path,
-    headers: {},
-    queryStringParameters: request.query ?? null,
-    body: request.body === undefined ? null : JSON.stringify(request.body),
-    isBase64Encoded: false,
+  const answer = await callRoute({
+    routes, method: tool.route.method, path: tool.route.path, params: request.params, query: request.query ?? null, body: request.body,
+    principal, admin, userSupabase: deps.userSupabase,
   });
-  const context = createRequestContext(event);
-  let response;
-  try {
-    response = await route.run({ supabase, principal, context, event, params: request.params });
-  } catch (caught) {
-    const error = /** @type {import('../types.js').CodedError} */ (caught);
-    console.error("bibbi tool failed", { tool: call.name, code: error?.code, message: error?.message });
-    return fail({ error: error?.code || "tool_failed" });
+  if (answer.status === 0) {
+    if (answer.error?.code === "not_configured") return fail({ error: "not_configured", message: "this server can't read vaults on your behalf" });
+    return fail({ error: answer.error?.code ?? "tool_failed" });
   }
-  let payload;
-  try { payload = JSON.parse(String(response.body ?? "null")); } catch { payload = null; }
-  if (response.statusCode < 200 || response.statusCode >= 300) {
-    return fail({ error: payload?.error?.code ?? `http_${response.statusCode}`, message: payload?.error?.message ?? null });
+  if (answer.status < 200 || answer.status >= 300) {
+    return fail({ error: answer.error?.code ?? `http_${answer.status}`, message: answer.error?.message ?? null });
   }
-  return { ok: true, name: call.name, result: tool.shape(payload?.data, payload?.meta), summary: tool.summary(args, { vaultName }) };
+  return { ok: true, name: call.name, result: tool.shape(answer.data, answer.meta), summary: tool.summary(args, { vaultName }) };
 }

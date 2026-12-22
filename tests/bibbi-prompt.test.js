@@ -27,11 +27,13 @@ describe("bibbi's system prompt", () => {
     expect(buildSystemPrompt({ vaults, scopeVault: null, now })).toContain("no vault chosen");
   });
 
-  it("explains the citation marker, that outside papers are never cited as items, and what bibbi can't do yet", () => {
+  it("explains the citation marker, that outside papers are never cited as items, that changes wait for approval, and what bibbi can't do yet", () => {
     const prompt = buildSystemPrompt({ vaults: [], scopeVault: null, now });
     expect(prompt).toContain("[[item:<paper id>]]");
     expect(prompt).toMatch(/find_papers.*never.*\[\[item:/s);
-    expect(prompt).toMatch(/can't change anything/);
+    expect(prompt).toMatch(/a proposal is not a change/);
+    expect(prompt).toMatch(/never say something is done until a tool result says it was approved/);
+    expect(prompt).toMatch(/you never edit or remove what the user wrote/);
     expect(prompt).toMatch(/can't read pdf/i);
     expect(prompt).toContain("the user has no vaults yet");
   });

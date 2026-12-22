@@ -8,6 +8,7 @@
  *   DELETE /api/v1/bibbi/conversations/:id
  *   GET    /api/v1/bibbi/conversations/:id/export?format=   markdown | json, as a download
  */
+import { listProposals } from "../bibbi/proposals.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
 import {
   createConversation,
@@ -51,7 +52,8 @@ export async function handleCreateConversation(supabase, principal, context, eve
 export async function handleGetConversation(supabase, principal, context, id) {
   const row = await getConversation(supabase, principal.userId, id);
   if (!row) return notFound(context);
-  return json(200, { data: { conversation: publicConversation(row), messages: await listMessages(supabase, row.id) }, meta: { request_id: context.requestId } });
+  const [messages, proposals] = await Promise.all([listMessages(supabase, row.id), listProposals(supabase, principal.userId, row.id)]);
+  return json(200, { data: { conversation: publicConversation(row), messages, proposals }, meta: { request_id: context.requestId } });
 }
 
 /** @param {Supabase} supabase @param {Principal} principal @param {RequestContext} context @param {string} id */
@@ -93,7 +95,7 @@ export async function handleExportConversation(supabase, principal, context, id,
     return {
       statusCode: 200,
       headers: { "content-type": "application/json; charset=utf-8", "content-disposition": `attachment; filename="${stem}.json"`, "cache-control": "no-store" },
-      body: JSON.stringify({ conversation: publicConversation(row), messages }, null, 2),
+      body: JSON.stringify({ conversation: publicConversation(row), messages, proposals: await listProposals(supabase, principal.userId, row.id) }, null, 2),
     };
   }
   const titles = await citedTitles(supabase, principal.userId, messages.flatMap((m) => (m.role === "assistant" ? citedItemIds(m.content) : [])));

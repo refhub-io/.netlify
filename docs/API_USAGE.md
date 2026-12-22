@@ -797,6 +797,17 @@ Apply the API key migration to the target Supabase project before using manageme
 
 ---
 
+## Papers' star and reading status in bulk
+
+`PATCH /api/v1/vaults/:vaultId/items/state` (write scope, editors and owners) sets `reading_state` (`unread`, `skimmed`, `read`) and/or `important` (the star) for chosen papers or all of a vault's papers in one update:
+
+```bash
+curl -s -X PATCH -H "Authorization: Bearer $REFHUB_API_KEY" -H "content-type: application/json" \
+  https://refhub-api.netlify.app/api/v1/vaults/$VAULT_ID/items/state -d '{"all":true,"reading_state":"read"}'
+```
+
+Give exactly one of `item_ids` (1–500) or `"all": true`. It answers `{ "data": { "updated": n } }`. Papers not in the vault: `404 item_not_found`, and nothing changes. Both fields live on the vault's copy of a paper, so in a shared vault the change is for every member.
+
 ## bibbi
 
 bibbi is refhub's research assistant, run on the user's own LLM key (refhub-io/refhub.io#447). Every route below takes a **session JWT only**; an API key gets `401 refhub_api_key_not_supported`. Keys are saved with `POST /api/v1/provider-keys/:provider` (`openai`, `mistral`, `deepseek`, `gemini`).
@@ -832,6 +843,16 @@ A non-null `reasoning_effort` must be one of that provider's values, and is chec
 A chat is kept **7 days after its last message**. After that every route answers `404 conversation_not_found`, as for another user's chat, and `functions/bibbi-cleanup.mjs`, a daily scheduled function, deletes it.
 
 ### A turn
+
+### Proposals
+
+bibbi never changes the library by itself. Its propose tools (`propose_tags`, `propose_relation`, `propose_inbox_capture`, `propose_note`, `propose_paper_state`) check the change and store a **proposal**. Running such a tool call answers the model `{ proposal_id, status: "pending", summary }`, and the tool-call route's response includes the `proposal`. `GET /bibbi/conversations/:id` returns the chat's `proposals`, oldest first, and so does the JSON export.
+
+- `POST /bibbi/proposals/:id/approve` runs it once, as the user, with edit access checked again. The answer is the proposal with `status: "approved"` and its `result`, or `status: "failed"` and an `error` when the change can't be made any more (access lost, paper gone, a relation that already exists). `409 proposal_decided` if it was already decided, `404 proposal_not_found` if it isn't yours.
+- `POST /bibbi/proposals/:id/reject` marks it rejected; nothing runs.
+- `POST /bibbi/conversations/:id/proposals/approve` with `{ "proposal_ids": [...] }` (1–20) approves them in order and returns each as it ends up. One failing doesn't stop the rest; ones already decided come back as they are.
+
+After a decision, the proposal's tool message is rewritten with the outcome, so the model knows on its next turn. Proposals need a vault bibbi may read **and** the user can edit (viewers get `read_only_vault`). A research note is only ever appended, under `## bibbi's research notes`. Proposals are deleted with their chat.
 
 `POST /bibbi/turn` (its own function, which streams) takes `{ conversation_id, message? }` and answers with NDJSON, one event per line:
 

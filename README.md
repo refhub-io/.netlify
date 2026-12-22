@@ -33,6 +33,9 @@ GET    /api/v1/bibbi/conversations/:id
 DELETE /api/v1/bibbi/conversations/:id
 GET    /api/v1/bibbi/conversations/:id/export?format=markdown|json
 POST   /api/v1/bibbi/conversations/:id/tool-calls/:callId
+POST   /api/v1/bibbi/proposals/:id/approve
+POST   /api/v1/bibbi/proposals/:id/reject
+POST   /api/v1/bibbi/conversations/:id/proposals/approve
 POST   /bibbi/turn                      ← streaming relay (functions/bibbi-turn.mjs), NDJSON
 
 removed in 3.0.0 (refhub-io/refhub.io#268), answering 410 route_removed: the root discovery routes
@@ -69,6 +72,7 @@ DELETE /api/v1/vaults/:vaultId/shares/:shareId
 GET    /api/v1/vaults/:vaultId/items
 POST   /api/v1/vaults/:vaultId/items
 GET    /api/v1/vaults/:vaultId/items/:itemId
+PATCH  /api/v1/vaults/:vaultId/items/state         ← star and reading status in bulk
 PATCH  /api/v1/vaults/:vaultId/items/:itemId
 DELETE /api/v1/vaults/:vaultId/items/:itemId
 POST   /api/v1/vaults/:vaultId/items/upsert

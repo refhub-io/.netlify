@@ -400,7 +400,7 @@ async function runProposal(row, { admin, principal, deps }) {
     }
     const moves = [
       .../** @type {any[]} */ (p.sections).flatMap((x, i) => x.item_ids.map((/** @type {string} */ itemId, /** @type {number} */ j) => ({ itemId, body: { section_id: ids[i], section_position: j } }))),
-      ...leftOut.map((itemId) => ({ itemId, body: { section_id: null, section_position: null } })),
+      ...leftOut.map((itemId) => ({ itemId, body: { section_id: null, section_position: 0 } })), // section_position is NOT NULL
     ];
     for (let k = 0; k < moves.length; k += PLACE_BATCH) {
       const answers = await Promise.all(moves.slice(k, k + PLACE_BATCH).map((m) => run("PATCH", "/vaults/:vaultId/items/:itemId", { vaultId, itemId: m.itemId }, m.body)));

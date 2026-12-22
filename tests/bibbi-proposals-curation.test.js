@@ -155,7 +155,7 @@ describe("propose_sections", () => {
     });
     const { proposal } = await propose(db, "propose_sections", { vault_id: "v-own", sections: [{ section_id: "sec-keep", name: "agents", item_ids: ["p1"] }] });
     expect(parseBody(await approve(db, proposal.id, routes)).data.result).toMatchObject({ placed: 1, emptied: 1, removed: 0 });
-    expect(seen.find((s) => s.params.itemId === "p2").body).toEqual({ section_id: null, section_position: null });
+    expect(seen.find((s) => s.params.itemId === "p2").body).toEqual({ section_id: null, section_position: 0 }); // section_position is NOT NULL
   });
 
   it("fails cleanly when the user no longer owns the vault", async () => {

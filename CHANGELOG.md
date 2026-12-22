@@ -6,6 +6,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.6.0] - 2026-12-22
+
+### Added
+- **bibbi proposes curated sections and visibility** (refhub-io/refhub.io#447), on vaults the user owns (others get `owner_only`, checked again on approval). Needs refhub.io's migration `20261228000000_bibbi_proposals_sections_visibility.sql`.
+  - `propose_sections`: a whole layout, from scratch (`remove_others`) or reworking the user's sections. Each section is new or an existing one renamed or kept, with its papers in order; a section's papers become exactly the listed ones. Approving creates/updates sections, moves papers through the item route, and removes only the sections the proposal listed.
+  - `propose_visibility`: private, protected or public. Going public keeps the vault's link name or makes one from its name, skipping taken ones.
+  - `list_sections` reads a vault's sections; `search_papers` gives each paper's `section_id`, and `list_vaults` each vault's `visibility`.
+  - bibbi's instructions: lay out sections by tags and themes, say what it adds, renames or removes; propose visibility only when asked, and say that public means anyone can read it.
+
+### Changed
+- Tool argument checks accept lists of objects where a tool's schema says so.
+
 ## [3.5.1] - 2026-12-22
 
 ### Fixed

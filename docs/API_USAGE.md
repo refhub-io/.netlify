@@ -846,13 +846,20 @@ A chat is kept **7 days after its last message**. After that every route answers
 
 ### Proposals
 
-bibbi never changes the library by itself. Its propose tools (`propose_tags`, `propose_relation`, `propose_inbox_capture`, `propose_note`, `propose_paper_state`) check the change and store a **proposal**. Running such a tool call answers the model `{ proposal_id, status: "pending", summary }`, and the tool-call route's response includes the `proposal`. `GET /bibbi/conversations/:id` returns the chat's `proposals`, oldest first, and so does the JSON export.
+bibbi never changes the library by itself. Its propose tools (`propose_tags`, `propose_relation`, `propose_inbox_capture`, `propose_note`, `propose_paper_state`, `propose_sections`, `propose_visibility`) check the change and store a **proposal**. Running such a tool call answers the model `{ proposal_id, status: "pending", summary }`, and the tool-call route's response includes the `proposal`. `GET /bibbi/conversations/:id` returns the chat's `proposals`, oldest first, and so does the JSON export.
 
 - `POST /bibbi/proposals/:id/approve` runs it once, as the user, with edit access checked again. The answer is the proposal with `status: "approved"` and its `result`, or `status: "failed"` and an `error` when the change can't be made any more (access lost, paper gone, a relation that already exists). `409 proposal_decided` if it was already decided, `404 proposal_not_found` if it isn't yours.
 - `POST /bibbi/proposals/:id/reject` marks it rejected; nothing runs.
 - `POST /bibbi/conversations/:id/proposals/approve` with `{ "proposal_ids": [...] }` (1–20) approves them in order and returns each as it ends up. One failing doesn't stop the rest; ones already decided come back as they are.
 
 After a decision, the proposal's tool message is rewritten with the outcome, so the model knows on its next turn. Proposals need a vault bibbi may read **and** the user can edit (viewers get `read_only_vault`). A research note is only ever appended, under `## bibbi's research notes`. Proposals are deleted with their chat.
+
+Curated sections and visibility are the vault owner's alone: other users get `owner_only`, and ownership is checked again on approval.
+
+- `propose_sections` takes the whole layout, in order: each section new, or an existing one by `section_id` (renamed or kept), with its papers in order. A section's papers become exactly the listed ones; a paper is in one section at most (at most 12 sections and 300 papers). With `remove_others: true` the vault's other sections are removed: only the ones the proposal listed as `removed` when it was made, never one added since. Approving creates or updates the sections, moves papers through `PATCH /vaults/:vaultId/items/:itemId` (8 at a time), then deletes the removed ones. The payload keeps each section's first titles and `renamed_from` for the card.
+- `propose_visibility` sets `private`, `protected` or `public` (`already_set` if it already is). Going public uses the vault's public link name if it has one, else one made from its name, with `-2`, `-3`… if taken, as the app does.
+
+A proposal that fails part-way (for example a paper deleted after it was proposed) ends `failed`; what ran before the failure stays.
 
 `POST /bibbi/turn` (its own function, which streams) takes `{ conversation_id, message? }` and answers with NDJSON, one event per line:
 
@@ -867,7 +874,7 @@ After a decision, the proposal's tool message is rewritten with the outcome, so 
 
 When the model asks for tools, run each one with `POST /api/v1/bibbi/conversations/:id/tool-calls/:callId`. That runs only calls from the chat's last assistant message, each only once (`404 tool_call_not_found`, `409 tool_call_done`). Then call `/bibbi/turn` again without a message to continue. After 8 tool rounds since the user's last message, the model gets no tools and has to answer. A tool on a vault bibbi may no longer read (the owner switched `bibbi_allowed` off, or the share was removed) answers the model `vault_not_available`, and the chat goes on.
 
-The tools are the API's own read routes, run as the user: `list_vaults`, `search_papers`, `get_paper`, `list_tags`, `list_relations` and `find_papers` (Semantic Scholar). They read **only vaults the user owns** in this version.
+The tools are the API's own read routes, run as the user: `list_vaults` (with each vault's `visibility`), `search_papers` (each paper with its `section_id`), `get_paper`, `list_tags`, `list_relations`, `list_sections` and `find_papers` (Semantic Scholar). They read vaults the user owns, and vaults shared with them whose owner allowed bibbi.
 
 Errors before streaming come as JSON:
 - `400 invalid_body`: a message is 1 to 8000 characters.

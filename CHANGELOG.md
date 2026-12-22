@@ -6,6 +6,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.5.0] - 2026-12-22
+
+### Added
+- **bibbi proposes, the user approves** (refhub-io/refhub.io#447). Five propose tools: tags on a paper (by name; new ones are created on approval, matched ignoring case), a relation between two papers, a paper for the inbox (DOI, BibTeX or title), a research note, and papers' star or reading status (chosen papers, or a whole vault). They store a proposal in `bibbi_proposals` and change nothing.
+  - `POST /api/v1/bibbi/proposals/:id/approve` and `/reject`, and `POST /api/v1/bibbi/conversations/:id/proposals/approve` for several at once. Approving claims the proposal once (`409 proposal_decided` after), checks edit access again and runs the API's own write routes as the user. A change that can't be made any more ends `failed` with a reason.
+  - The proposal's tool message is rewritten with the outcome, so bibbi knows on its next turn.
+  - Research notes are only appended, under `## bibbi's research notes` at the end of the paper's notes (`src/bibbi/researchNotes.js`).
+  - Proposals need a vault the user can edit; viewers get `read_only_vault`. `GET /bibbi/conversations/:id` and the JSON export include the chat's proposals.
+  - The drift check covers propose tools: every route they run exists, runs as the user, and writes only with write scope.
+  - Needs refhub.io 3.7.1's `bibbi_proposals` table.
+- `PATCH /api/v1/vaults/:vaultId/items/state`: papers' star (`important`) and reading status in one update, for up to 500 chosen papers or all of a vault's. Editors and owners.
+
+### Changed
+- bibbi's prompt: it can propose changes, a proposal isn't a change until approved, and it never edits what the user wrote.
+
 ## [3.4.0] - 2026-12-22
 
 ### Added

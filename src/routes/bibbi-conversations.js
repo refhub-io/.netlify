@@ -3,7 +3,7 @@
  * expired one (7 days after the last message) are both 404 conversation_not_found.
  *
  *   GET    /api/v1/bibbi/conversations                      the user's live conversations, newest first
- *   POST   /api/v1/bibbi/conversations                      { vault_id? }: a new one, about a vault the user owns
+ *   POST   /api/v1/bibbi/conversations                      { vault_id? }: a new one, about a vault bibbi may read (owned, or shared and allowed)
  *   GET    /api/v1/bibbi/conversations/:id                  { conversation, messages }
  *   DELETE /api/v1/bibbi/conversations/:id
  *   GET    /api/v1/bibbi/conversations/:id/export?format=   markdown | json, as a download
@@ -13,7 +13,8 @@ import {
   createConversation,
   deleteConversation,
   getConversation,
-  getOwnedVault,
+  getReadableVault,
+  listReadableVaultIds,
   listConversations,
   listMessages,
   publicConversation,
@@ -39,8 +40,8 @@ export async function handleCreateConversation(supabase, principal, context, eve
   if (!parsed.ok) return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   const vaultId = parsed.value?.vault_id ?? null;
   if (vaultId !== null && typeof vaultId !== "string") return errorResponse(400, "invalid_body", "vault_id must be a vault id or null", context.requestId);
-  if (vaultId && !(await getOwnedVault(supabase, principal.userId, vaultId))) {
-    return errorResponse(404, "vault_not_found", "bibbi can only be about a vault you own", context.requestId);
+  if (vaultId && !(await getReadableVault(supabase, principal.userId, vaultId))) {
+    return errorResponse(404, "vault_not_found", "bibbi can only be about a vault you own or one shared with you that allows bibbi", context.requestId);
   }
   const row = await createConversation(supabase, principal.userId, vaultId);
   return json(201, { data: publicConversation(row), meta: { request_id: context.requestId } });
@@ -62,18 +63,16 @@ export async function handleDeleteConversation(supabase, principal, context, id)
 }
 
 /**
- * Titles of cited papers in the user's own vaults.
+ * Titles of cited papers in vaults bibbi may read for the user.
  * @param {Supabase} supabase @param {string} userId @param {string[]} ids
  */
 async function citedTitles(supabase, userId, ids) {
   /** @type {Map<string, string>} */
   const titles = new Map();
   if (!ids.length) return titles;
-  const { data: vaults, error: vaultError } = await supabase.from("vaults").select("id").eq("user_id", userId);
-  if (vaultError) throw vaultError;
-  const owned = (vaults ?? []).map((v) => v.id);
-  if (!owned.length) return titles;
-  const { data, error } = await supabase.from("vault_publications").select("id, title, vault_id").in("id", [...new Set(ids)]).in("vault_id", owned);
+  const readable = await listReadableVaultIds(supabase, userId);
+  if (!readable.length) return titles;
+  const { data, error } = await supabase.from("vault_publications").select("id, title, vault_id").in("id", [...new Set(ids)]).in("vault_id", readable);
   if (error) throw error;
   for (const row of data ?? []) titles.set(row.id, row.title);
   return titles;

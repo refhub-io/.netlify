@@ -59,19 +59,52 @@ export async function listConversations(supabase, userId) {
 }
 
 /**
- * A vault the user owns, or null. bibbi only reads owned vaults in this version.
+ * A vault bibbi may read for this user, or null: one they own, or one shared with them (as viewer or
+ * editor) whose owner switched bibbi on (`vaults.bibbi_allowed`). A public vault they aren't a member
+ * of doesn't count, nor does a share made to an email that isn't linked to their account yet.
  * @param {Supabase} supabase @param {string} userId @param {string} vaultId
- * @returns {Promise<{ id: string; name: string } | null>}
+ * @returns {Promise<{ id: string; name: string; owned: boolean } | null>}
  */
-export async function getOwnedVault(supabase, userId, vaultId) {
-  const { data, error } = await supabase
+export async function getReadableVault(supabase, userId, vaultId) {
+  const { data: vault, error } = await supabase
     .from("vaults")
-    .select("id, name")
+    .select("id, name, user_id, bibbi_allowed")
     .eq("id", vaultId)
-    .eq("user_id", userId)
     .maybeSingle();
   if (error) throw error;
-  return data ? { id: String(data.id), name: String(data.name) } : null;
+  if (!vault) return null;
+  const found = { id: String(vault.id), name: String(vault.name) };
+  if (vault.user_id === userId) return { ...found, owned: true };
+  if (!vault.bibbi_allowed) return null;
+  const { data: share, error: shareError } = await supabase
+    .from("vault_shares")
+    .select("vault_id")
+    .eq("vault_id", vaultId)
+    .eq("shared_with_user_id", userId)
+    .maybeSingle();
+  if (shareError) throw shareError;
+  return share ? { ...found, owned: false } : null;
+}
+
+/**
+ * Ids of every vault bibbi may read for this user (see getReadableVault).
+ * @param {Supabase} supabase @param {string} userId
+ * @returns {Promise<string[]>}
+ */
+export async function listReadableVaultIds(supabase, userId) {
+  const { data: owned, error } = await supabase.from("vaults").select("id").eq("user_id", userId);
+  if (error) throw error;
+  const { data: shares, error: shareError } = await supabase.from("vault_shares").select("vault_id").eq("shared_with_user_id", userId);
+  if (shareError) throw shareError;
+  const sharedIds = [...new Set((shares ?? []).map((s) => String(s.vault_id)))];
+  /** @type {string[]} */
+  let allowed = [];
+  if (sharedIds.length) {
+    const { data, error: allowedError } = await supabase.from("vaults").select("id").in("id", sharedIds).eq("bibbi_allowed", true);
+    if (allowedError) throw allowedError;
+    allowed = (data ?? []).map((v) => String(v.id));
+  }
+  return [...new Set([...(owned ?? []).map((v) => String(v.id)), ...allowed])];
 }
 
 /** @param {Supabase} supabase @param {string} userId @param {string | null} vaultId */

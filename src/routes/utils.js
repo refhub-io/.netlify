@@ -6,7 +6,7 @@
  */
 
 export const VAULT_SELECT =
-  "id, user_id, name, description, color, public_slug, category, abstract, created_at, updated_at, visibility, archived_at";
+  "id, user_id, name, description, color, public_slug, category, abstract, created_at, updated_at, visibility, archived_at, bibbi_allowed";
 
 // The column lists are literal strings, so Supabase's types parse them: each select is checked
 // against the schema, and its rows come back typed. The field arrays are derived from them.

@@ -23,7 +23,15 @@ function fakeRoutes(handlers) {
 }
 
 const world = () => fakeDb({
-  vaults: [{ id: "v-own", user_id: "user-1", name: "maps vs charts" }, { id: "v-shared", user_id: "user-2", name: "shared with me" }],
+  vaults: [
+    { id: "v-own", user_id: "user-1", name: "maps vs charts", bibbi_allowed: false },
+    { id: "v-shared", user_id: "user-2", name: "shared with me", bibbi_allowed: false },
+    { id: "v-open", user_id: "user-2", name: "lab reading list", bibbi_allowed: true },
+  ],
+  vault_shares: [
+    { vault_id: "v-shared", shared_with_user_id: "user-1", role: "editor" },
+    { vault_id: "v-open", shared_with_user_id: "user-1", role: "viewer" },
+  ],
   bibbi_conversations: [{ id: "c1", user_id: "user-1", title: "t", vault_id: "v-own", created_at: new Date().toISOString(), last_message_at: new Date().toISOString() }],
   bibbi_messages: [],
 });
@@ -70,22 +78,45 @@ describe("runTool", () => {
     expect(result.summary).toBe('searching_papers: "maps" in maps vs charts');
   });
 
-  it("lists only the vaults the user owns", async () => {
+  it("lists the user's own vaults and shared ones whose owner allows bibbi, marking which are shared", async () => {
     const { routes } = fakeRoutes({
       "GET /vaults": () => ok([
-        { id: "v-own", name: "maps vs charts", description: "d", permission: "owner", item_count: 3 },
-        { id: "v-shared", name: "shared with me", description: null, permission: "editor", item_count: 9 },
+        { id: "v-own", name: "maps vs charts", description: "d", permission: "owner", item_count: 3, bibbi_allowed: false },
+        { id: "v-shared", name: "shared with me", description: null, permission: "editor", item_count: 9, bibbi_allowed: false },
+        { id: "v-open", name: "lab reading list", description: null, permission: "viewer", item_count: 4, bibbi_allowed: true },
+        { id: "v-gone", name: "archived", description: null, permission: "viewer", item_count: 1, bibbi_allowed: true, archived_at: "2026-12-01T00:00:00Z" },
       ]),
     });
     const result = await runTool({ admin: world(), principal, call: call("list_vaults", {}), deps: { routes, userSupabase: () => userDb } });
-    expect(result.result.vaults).toEqual([{ id: "v-own", name: "maps vs charts", description: "d", item_count: 3 }]);
+    expect(result.result.vaults).toEqual([
+      { id: "v-own", name: "maps vs charts", description: "d", item_count: 3, shared: false },
+      { id: "v-open", name: "lab reading list", description: null, item_count: 4, shared: true },
+    ]);
   });
 
-  it("refuses a vault the user doesn't own, without running the route", async () => {
+  it("runs search_papers on a shared vault whose owner allows bibbi", async () => {
+    const { routes, seen } = fakeRoutes({ "GET /vaults/:vaultId/search": () => ok([], { total: 0, page: 1 }) });
+    const result = await runTool({ admin: world(), principal, call: call("search_papers", { vault_id: "v-open", q: "maps" }), deps: { routes, userSupabase: () => userDb } });
+    expect(result.ok).toBe(true);
+    expect(seen[0].params).toEqual({ vaultId: "v-open" });
+    expect(result.summary).toBe('searching_papers: "maps" in lab reading list');
+  });
+
+  it("refuses a shared vault once the owner turns bibbi off", async () => {
+    const admin = world();
+    admin.tables.vaults.find((v) => v.id === "v-open").bibbi_allowed = false;
+    const { routes, seen } = fakeRoutes({ "GET /vaults/:vaultId/search": () => ok([]) });
+    const result = await runTool({ admin, principal, call: call("search_papers", { vault_id: "v-open", q: "maps" }), deps: { routes, userSupabase: () => userDb } });
+    expect(result.ok).toBe(false);
+    expect(result.result).toEqual({ error: "vault_not_available", message: "bibbi can't read this vault: it isn't yours, or its owner hasn't allowed bibbi" });
+    expect(seen).toEqual([]);
+  });
+
+  it("refuses a shared vault that doesn't allow bibbi, without running the route", async () => {
     const { routes, seen } = fakeRoutes({ "GET /vaults/:vaultId/tags": () => ok([]) });
     const result = await runTool({ admin: world(), principal, call: call("list_tags", { vault_id: "v-shared" }), deps: { routes, userSupabase: () => userDb } });
     expect(result.ok).toBe(false);
-    expect(result.result).toEqual({ error: "vault_not_owned", message: "bibbi can only read vaults you own in this version" });
+    expect(result.result).toEqual({ error: "vault_not_available", message: "bibbi can't read this vault: it isn't yours, or its owner hasn't allowed bibbi" });
     expect(seen).toEqual([]);
   });
 

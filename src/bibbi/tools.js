@@ -31,15 +31,15 @@ const IN_VAULT = (/** @type {{ vaultName: string | null }} */ ctx) => (ctx.vault
 export const TOOLS = [
   {
     name: "list_vaults",
-    description: "List the user's own vaults (id, name, description, number of papers). Call this first to learn vault ids.",
+    description: "List the vaults you can read for the user: their own, and vaults shared with them whose owner allowed bibbi (shared: true). Gives id, name, description and number of papers. Call this first to learn vault ids.",
     parameters: { type: "object", properties: {}, additionalProperties: false },
     kind: "read",
     route: { method: "GET", path: "/vaults" },
     toRequest: () => ({ params: {} }),
     shape: (data) => ({
       vaults: (Array.isArray(data) ? data : [])
-        .filter((v) => v.permission === "owner" && !v.archived_at)
-        .map((v) => ({ id: v.id, name: v.name, description: v.description ?? null, item_count: v.item_count ?? 0 })),
+        .filter((v) => (v.permission === "owner" || v.bibbi_allowed === true) && !v.archived_at)
+        .map((v) => ({ id: v.id, name: v.name, description: v.description ?? null, item_count: v.item_count ?? 0, shared: v.permission !== "owner" })),
     }),
     summary: () => "listing_vaults",
   },

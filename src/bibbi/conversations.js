@@ -1,6 +1,7 @@
 // bibbi's conversations and messages (refhub-io/refhub.io#447), in bibbi_conversations and
 // bibbi_messages (service role only). A conversation lives RETENTION_DAYS after its last message:
 // every read here treats an older one as gone, and the daily cleanup deletes it.
+import { fitToolResult } from "./fitToolResult.js";
 import { MAX_TOOL_RESULT_CHARS, RETENTION_DAYS, TITLE_CHARS } from "./limits.js";
 
 /** @typedef {import('../types.js').Supabase} Supabase */
@@ -130,7 +131,7 @@ export async function listMessages(supabase, conversationId) {
 }
 
 /** @param {string} text */
-const cutToolResult = (text) => (text.length > MAX_TOOL_RESULT_CHARS ? `${text.slice(0, MAX_TOOL_RESULT_CHARS)}…[truncated]` : text);
+const cutToolResult = (text) => fitToolResult(text, MAX_TOOL_RESULT_CHARS);
 
 /**
  * Adds a message at the end, bumps the conversation's last_message_at, and names the conversation

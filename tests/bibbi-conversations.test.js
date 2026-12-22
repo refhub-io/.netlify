@@ -113,6 +113,14 @@ describe("appendMessage", () => {
     expect(m.content.length).toBeLessThanOrEqual(12000 + 20);
     expect(m.content.endsWith("…[truncated]")).toBe(true);
   });
+
+  it("stores a long JSON tool result as valid JSON that fits", async () => {
+    const db = world();
+    const papers = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, title: `paper ${i}`, abstract: "a".repeat(900) }));
+    const m = await convo.appendMessage(db, "c-live", { role: "tool", content: JSON.stringify({ papers, total: 20 }), tool_call_id: "call_2", tool_name: "search_papers" });
+    expect(m.content.length).toBeLessThanOrEqual(12000);
+    expect(JSON.parse(m.content).papers).toHaveLength(20);
+  });
 });
 
 describe("export", () => {

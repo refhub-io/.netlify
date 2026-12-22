@@ -6,6 +6,7 @@
 // owner, so RLS decides what it may read and write, as for the web app; `serviceRole: "<why>"`
 // keeps the service role, with the reason. Session routes (API keys, provider keys, Google Drive
 // linking) all use the service role, scoped to the signed-in user in their handlers.
+import { handleApproveProposal, handleApproveProposals, handleRejectProposal } from "./routes/bibbi-proposals.js";
 import { handleUpdateItemStates } from "./routes/items-state.js";
 import { API_SCOPES, requireScope } from "./auth.js";
 import { getUserSupabase } from "./userJwt.js";
@@ -117,6 +118,12 @@ export const SESSION_ROUTES = [
     run: ({ supabase, principal, context, params }) => handleDeleteConversation(supabase, principal, context, params.conversationId) },
   { method: "GET", path: "/bibbi/conversations/:conversationId/export", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context, event, params }) => handleExportConversation(supabase, principal, context, params.conversationId, event) },
+  { method: "POST", path: "/bibbi/proposals/:proposalId/approve", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, params }) => handleApproveProposal(supabase, principal, context, params.proposalId) },
+  { method: "POST", path: "/bibbi/proposals/:proposalId/reject", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, params }) => handleRejectProposal(supabase, principal, context, params.proposalId) },
+  { method: "POST", path: "/bibbi/conversations/:conversationId/proposals/approve", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, event, params }) => handleApproveProposals(supabase, principal, context, params.conversationId, event) },
   { method: "POST", path: "/bibbi/conversations/:conversationId/tool-calls/:callId", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context, params }) => handleRunToolCall(supabase, principal, context, params.conversationId, params.callId) },
 ];

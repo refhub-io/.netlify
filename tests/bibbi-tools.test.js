@@ -46,7 +46,10 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("tool definitions", () => {
   it("offers the six read tools, as OpenAI-style function definitions", () => {
-    expect(TOOLS.map((t) => t.name)).toEqual(["list_vaults", "search_papers", "get_paper", "list_tags", "list_relations", "find_papers"]);
+    expect(TOOLS.map((t) => t.name)).toEqual([
+      "list_vaults", "search_papers", "get_paper", "list_tags", "list_relations", "find_papers",
+      "propose_tags", "propose_relation", "propose_inbox_capture", "propose_note", "propose_paper_state",
+    ]);
     for (const def of toolDefinitions()) {
       expect(def.type).toBe("function");
       expect(def.function.parameters.type).toBe("object");

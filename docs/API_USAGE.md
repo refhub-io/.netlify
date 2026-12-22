@@ -827,7 +827,7 @@ A non-null `reasoning_effort` must be one of that provider's values, and is chec
 
 ### Conversations
 
-`GET /bibbi/conversations` lists the user's chats, newest first, with `expires_at`. `POST /bibbi/conversations` takes `{ vault_id? }`: a vault the user owns, or none. `GET /bibbi/conversations/:id` returns `{ conversation, messages }`. `DELETE` removes one. `GET …/export?format=markdown|json` downloads one; Markdown resolves citations to the titles of the user's own papers.
+`GET /bibbi/conversations` lists the user's chats, newest first, with `expires_at`. `POST /bibbi/conversations` takes `{ vault_id? }`: a vault bibbi may read for the user, or none. That's a vault they own, or one shared with them (viewer or editor) whose owner switched on `bibbi_allowed`; anything else is `404 vault_not_found`. `GET /bibbi/conversations/:id` returns `{ conversation, messages }`. `DELETE` removes one. `GET …/export?format=markdown|json` downloads one; Markdown resolves citations to the titles of papers in those vaults.
 
 A chat is kept **7 days after its last message**. After that every route answers `404 conversation_not_found`, as for another user's chat, and `functions/bibbi-cleanup.mjs`, a daily scheduled function, deletes it.
 
@@ -844,7 +844,7 @@ A chat is kept **7 days after its last message**. After that every route answers
 {"type":"error","code":"llm_key_rejected","message":"…"}   instead of done
 ```
 
-When the model asks for tools, run each one with `POST /api/v1/bibbi/conversations/:id/tool-calls/:callId`. That runs only calls from the chat's last assistant message, each only once (`404 tool_call_not_found`, `409 tool_call_done`). Then call `/bibbi/turn` again without a message to continue. After 8 tool rounds since the user's last message, the model gets no tools and has to answer.
+When the model asks for tools, run each one with `POST /api/v1/bibbi/conversations/:id/tool-calls/:callId`. That runs only calls from the chat's last assistant message, each only once (`404 tool_call_not_found`, `409 tool_call_done`). Then call `/bibbi/turn` again without a message to continue. After 8 tool rounds since the user's last message, the model gets no tools and has to answer. A tool on a vault bibbi may no longer read (the owner switched `bibbi_allowed` off, or the share was removed) answers the model `vault_not_available`, and the chat goes on.
 
 The tools are the API's own read routes, run as the user: `list_vaults`, `search_papers`, `get_paper`, `list_tags`, `list_relations` and `find_papers` (Semantic Scholar). They read **only vaults the user owns** in this version.
 

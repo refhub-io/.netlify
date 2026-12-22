@@ -1,10 +1,10 @@
 // Runs one of bibbi's tool calls (refhub-io/refhub.io#447): checks the model's arguments, keeps it
-// to vaults the user owns, runs the mapped API route's handler as the user (RLS) or, for an
+// to vaults bibbi may read for the user (their own, or shared with them and allowed by the owner), runs the mapped API route's handler as the user (RLS) or, for an
 // external lookup, with the service role, and shapes the answer. Every failure is a short result
 // the model can read, never a throw that ends the chat.
 import { createRequestContext } from "../http.js";
 import { getUserSupabase } from "../userJwt.js";
-import { getOwnedVault } from "./conversations.js";
+import { getReadableVault } from "./conversations.js";
 import { TOOLS } from "./tools.js";
 
 /**
@@ -57,8 +57,8 @@ export async function runTool({ admin, principal, call, deps = {} }) {
   /** @type {string | null} */
   let vaultName = null;
   if (typeof args.vault_id === "string") {
-    const vault = await getOwnedVault(admin, principal.userId, args.vault_id);
-    if (!vault) return fail({ error: "vault_not_owned", message: "bibbi can only read vaults you own in this version" });
+    const vault = await getReadableVault(admin, principal.userId, args.vault_id);
+    if (!vault) return fail({ error: "vault_not_available", message: "bibbi can't read this vault: it isn't yours, or its owner hasn't allowed bibbi" });
     vaultName = vault.name;
   }
 

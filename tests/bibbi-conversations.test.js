@@ -160,3 +160,78 @@ describe("daily cleanup", () => {
     expect(mod.config).toEqual({ schedule: "@daily" });
   });
 });
+
+describe("shared vaults (owner opt-in)", () => {
+  // user-1 owns vault-own (switch off: owners don't need it). user-2 shares vault-open (bibbi on) with
+  // user-1 as viewer and vault-closed (bibbi off) as editor; vault-public is public, not shared;
+  // vault-email is on but shared only to an email that isn't linked to user-1.
+  const shared = () => fakeDb({
+    vaults: [
+      { id: "vault-own", user_id: "user-1", name: "mine", bibbi_allowed: false, visibility: "private" },
+      { id: "vault-open", user_id: "user-2", name: "open to bibbi", bibbi_allowed: true, visibility: "private" },
+      { id: "vault-closed", user_id: "user-2", name: "closed to bibbi", bibbi_allowed: false, visibility: "private" },
+      { id: "vault-public", user_id: "user-2", name: "public", bibbi_allowed: true, visibility: "public" },
+      { id: "vault-email", user_id: "user-2", name: "email share", bibbi_allowed: true, visibility: "private" },
+    ],
+    vault_shares: [
+      { vault_id: "vault-open", shared_with_user_id: "user-1", role: "viewer" },
+      { vault_id: "vault-closed", shared_with_user_id: "user-1", role: "editor" },
+      { vault_id: "vault-email", shared_with_user_id: null, shared_with_email: "one@example.org", role: "editor" },
+    ],
+    vault_publications: [
+      { id: "item-open", vault_id: "vault-open", title: "Shared and allowed" },
+      { id: "item-closed", vault_id: "vault-closed", title: "Shared, not allowed" },
+    ],
+    bibbi_conversations: [
+      { id: "c-open", user_id: "user-1", title: "open", vault_id: "vault-open", created_at: daysAgo(1), last_message_at: daysAgo(0) },
+    ],
+    bibbi_messages: [],
+  });
+
+  it("reads the user's own vault whatever the switch says", async () => {
+    expect(await convo.getReadableVault(shared(), "user-1", "vault-own")).toEqual({ id: "vault-own", name: "mine", owned: true });
+  });
+
+  it("reads a vault shared with the user when the owner allows bibbi", async () => {
+    expect(await convo.getReadableVault(shared(), "user-1", "vault-open")).toEqual({ id: "vault-open", name: "open to bibbi", owned: false });
+  });
+
+  it("refuses a shared vault when bibbi isn't allowed, even for an editor", async () => {
+    expect(await convo.getReadableVault(shared(), "user-1", "vault-closed")).toBeNull();
+  });
+
+  it("doesn't count a public vault the user isn't a member of", async () => {
+    expect(await convo.getReadableVault(shared(), "user-1", "vault-public")).toBeNull();
+  });
+
+  it("refuses a share made by email that isn't linked to the user", async () => {
+    expect(await convo.getReadableVault(shared(), "user-1", "vault-email")).toBeNull();
+    expect(await convo.getReadableVault(shared(), "user-1", "vault-missing")).toBeNull();
+  });
+
+  it("lists the vaults bibbi may read: owned, and shared ones that allow it", async () => {
+    expect((await convo.listReadableVaultIds(shared(), "user-1")).sort()).toEqual(["vault-open", "vault-own"]);
+  });
+
+  it("starts a chat about an allowed shared vault and refuses one that isn't allowed", async () => {
+    const db = shared();
+    expect((await routes.handleCreateConversation(db, principal, CTX, ev("POST", { vault_id: "vault-open" }))).statusCode).toBe(201);
+    const closed = await routes.handleCreateConversation(db, principal, CTX, ev("POST", { vault_id: "vault-closed" }));
+    expect(closed.statusCode).toBe(404);
+    expect(parseBody(closed).error).toMatchObject({
+      code: "vault_not_found",
+      message: "bibbi can only be about a vault you own or one shared with you that allows bibbi",
+    });
+  });
+
+  it("exports titles of papers cited from an allowed shared vault, not from one that isn't", async () => {
+    const db = shared();
+    db.tables.bibbi_messages.push(
+      { id: "m1", conversation_id: "c-open", seq: 1, role: "user", content: "which?", created_at: daysAgo(0) },
+      { id: "m2", conversation_id: "c-open", seq: 2, role: "assistant", content: "[[item:item-open]] and [[item:item-closed]]", created_at: daysAgo(0) },
+    );
+    const md = await routes.handleExportConversation(db, principal, CTX, "c-open", ev("GET", null, { format: "markdown" }));
+    expect(md.body).toContain("*Shared and allowed*");
+    expect(md.body).not.toContain("Shared, not allowed");
+  });
+});

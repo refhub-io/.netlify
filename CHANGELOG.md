@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.4.0] - 2026-12-22
+
+### Added
+- **bibbi on shared vaults** (refhub-io/refhub.io#447). Besides the user's own vaults, bibbi reads vaults shared with them (as viewer or editor) whose owner switched on `vaults.bibbi_allowed`. This covers creating a conversation, every vault tool, `list_vaults` (rows now say `shared`) and the titles in Markdown exports. A public vault the user isn't a member of doesn't count, nor does a share to an email not yet linked to their account. Needs refhub.io 3.6.1's `bibbi_allowed` column.
+- Vault rows from `GET /api/v1/vaults` and `GET /api/v1/vaults/:id` include `bibbi_allowed`.
+
+### Changed
+- A tool call on a vault bibbi can't read now answers `vault_not_available` ("it isn't yours, or its owner hasn't allowed bibbi") instead of `vault_not_owned`. If access ends mid-chat, the next call gets this and the chat goes on.
+
 ## [3.3.0] - 2026-12-21
 
 ### Added

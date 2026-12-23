@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.6.1] - 2026-12-23
+
+### Security
+- A paper's notes, reading state and star are for its vault's members only (refhub-io/refhub.io#463). An API key reading a public vault its owner doesn't belong to got them. The routes a viewer can call now read papers through refhub.io's `readable_vault_publications`, which blanks them (`notes: null`, `reading_state: "unread"`, `important: false`) for anyone outside the vault: get an item, search, vault stats, changes, read a vault, export, relations, import preview, and a paper's PDF. Members get them as before. Needs refhub.io's migration `20261229100000_readable_vault_publications.sql` applied first: without the view these routes fail.
+- `src/generated/database.ts` synced with refhub.io's types (the view).
+
 ## [3.6.0] - 2026-12-22
 
 ### Added

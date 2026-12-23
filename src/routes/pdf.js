@@ -12,6 +12,7 @@ import {
   uploadPdfToGoogleDriveForUser,
 } from "../google-drive.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
+import { READABLE_PAPERS } from "./utils.js";
 import { redactUrl } from "../safeFetch.js";
 
 // Raw application/pdf bodies are no longer accepted anywhere — client-held bytes
@@ -374,7 +375,7 @@ export async function handleGetItemPdfContent(supabase, principal, context, vaul
   }
 
   const { data: item, error: itemError } = await supabase
-    .from("vault_publications")
+    .from(READABLE_PAPERS)
     .select("id, original_publication_id")
     .eq("id", itemId)
     .eq("vault_id", vaultId)

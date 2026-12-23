@@ -189,7 +189,7 @@ function importSupabase(tags = [], vaultPapers = []) {
     {
       vaults: [{ data: vault, error: null }],
       tags: [{ data: tags.map((id) => ({ id })), error: null }],
-      vault_publications: [{ data: vaultPapers, error: null }],
+      readable_vault_publications: [{ data: vaultPapers, error: null }],
     },
     ["publication_tags"],
   );

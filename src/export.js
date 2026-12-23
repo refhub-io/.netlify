@@ -115,7 +115,12 @@ function normalizeKeyPart(value) {
     .replace(/[^a-z0-9]/g, "");
 }
 
-/** A paper as the export reads it: any of a vault copy's columns. @typedef {Partial<import('./types.js').Item>} ExportPaper */
+/**
+ * A paper as the export reads it: any of a vault copy's columns, read through
+ * readable_vault_publications, where reading_state and important are computed and so nullable.
+ * @typedef {Partial<Omit<import('./types.js').Item, 'important' | 'reading_state'>
+ *   & { important: boolean | null; reading_state: string | null }>} ExportPaper
+ */
 
 /** @param {ExportPaper} publication */
 export function generateBibtexKey(publication) {

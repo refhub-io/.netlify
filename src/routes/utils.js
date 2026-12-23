@@ -18,6 +18,13 @@ export const PUBLICATION_SELECT =
 export const PUBLICATION_FIELDS = PUBLICATION_SELECT.split(", ");
 
 /** A vault copy's own columns, then its bibliographic ones. */
+/**
+ * The papers a caller may read (#463): their own vaults, vaults shared with them and public vaults,
+ * with notes, reading_state and important blanked unless they belong to the vault. Reads a viewer
+ * can make go through it; vault_publications itself is for the vault's members and for writes.
+ */
+export const READABLE_PAPERS = "readable_vault_publications";
+
 export const VAULT_PUBLICATION_SELECT = /** @type {const} */ (
   `id, vault_id, original_publication_id, created_by, version, created_at, updated_at, section_id, section_position, featured, featured_note, ${PUBLICATION_SELECT}`
 );
@@ -325,7 +332,7 @@ export async function countItemsPerVault(supabase, vaultIds) {
   for (let start = 0; start < vaultIds.length; start += COUNT_CONCURRENCY) {
     const batch = vaultIds.slice(start, start + COUNT_CONCURRENCY);
     const results = await Promise.all(batch.map((vaultId) =>
-      supabase.from("vault_publications").select("id", { count: "exact", head: true }).eq("vault_id", vaultId)));
+      supabase.from(READABLE_PAPERS).select("id", { count: "exact", head: true }).eq("vault_id", vaultId)));
     results.forEach((result, index) => {
       if (result.error) throw result.error;
       counts.set(batch[index], result.count ?? 0);
@@ -421,7 +428,7 @@ export function normalizeDoi(doi) {
 export async function loadVaultPaperKeys(supabase, vaultId) {
   /** @type {VaultPaperKey[]} */
   const rows = await fetchAllRows(() => supabase
-    .from("vault_publications")
+    .from(READABLE_PAPERS)
     .select("id, title, doi, bibtex_key")
     .eq("vault_id", vaultId)
     .or("doi.not.is.null,bibtex_key.not.is.null")

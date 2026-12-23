@@ -25,7 +25,7 @@ describe("handleListRelations", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: [], error: null }],
+      readable_vault_publications: [{ data: [], error: null }],
     });
     const principal = makeApiKeyPrincipal();
 
@@ -41,7 +41,7 @@ describe("handleListRelations", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: [{ id: "p1" }], error: null }],
+      readable_vault_publications: [{ data: [{ id: "p1" }], error: null }],
       publication_relations: [{ data: relations, error: null }],
     });
     const principal = makeApiKeyPrincipal();

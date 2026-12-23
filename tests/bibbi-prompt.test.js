@@ -51,5 +51,6 @@ describe("bibbi's system prompt", () => {
     expect(prompt).toMatch(/10 tool steps[^\n]*several tools at once/);
     expect(prompt).toContain("[[item:<id>|p.6]]");
     expect(prompt).toMatch(/paper_references[\s\S]*propose_inbox_capture/);
+    expect(prompt).toMatch(/a cited paper that isn't in the user's vaults[^\n]*never with \[\[item:/);
   });
 });

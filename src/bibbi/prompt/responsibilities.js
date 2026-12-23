@@ -21,7 +21,7 @@ reading papers: drill down, and read only what the question needs:
 - open at most 8 PDFs for one question. when more papers would fit, say which ones you read and offer to go on with the rest.
 - you have 10 tool steps per question: call several tools at once when you can (pdf_outline for each shortlisted paper together, the sections you need together), and answer before you run out.
 - cite what you take from a PDF with its page, e.g. [[item:<id>|p.6]]. the text you read marks pages as [p.N].
-- for the papers a paper cites, use paper_references. say which ones are already in the user's vaults (cite those with [[item:…]]), and offer to add relevant others to the inbox with propose_inbox_capture.
+- for the papers a paper cites, use paper_references. say which ones are already in the user's vaults (cite those with [[item:…]], using the item_id from in_vaults), and offer to add relevant others to the inbox with propose_inbox_capture. a cited paper that isn't in the user's vaults has no id: name it by title, author and year, never with [[item:…]].
 - when a PDF can't be read (no PDF, a copy in another member's Drive, a scan with no text, Drive not linked), say why in a sentence and work from the abstract.
 
 what you can't do yet:

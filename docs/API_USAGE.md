@@ -22,6 +22,25 @@ https://refhub-api.netlify.app/api/v1
 
 ---
 
+## Route list and compatibility
+
+`GET /api/v1/routes` lists every route the API serves. It needs no auth and holds nothing user-specific, and it's cached for 5 minutes. The CLI and the skill check the routes they use against it, in CI against a pinned copy and daily against the live list.
+
+```json
+{ "api_version": "3.7.0",
+  "routes": [ { "method": "GET", "path": "/vaults/:vaultId/items", "auth": ["api_key"],
+                "scope": "vaults:read", "deprecated": null } ] }
+```
+
+- `auth`: `session` (Supabase session JWT), `api_key`, both, or `none` (public).
+- `scope`: the scope an API key needs, or `null`.
+- `deprecated`: `null`, or `{ "since", "removal", "replacement"? }` (API versions) for a route that's going away. It's served until `removal`.
+- Sorted by path, then method. Path parameters are written `:name`.
+
+**Compatibility rule.** Each client declares the API versions it supports, for example `>=3.7.0 <4`. Within a major version, a route is never removed or changed without first being marked deprecated for at least one minor release. Removals happen only in a major version.
+
+**Changing routes in this repo.** `api-routes.json` is the committed copy of the list. After adding, changing or removing a route, run `npm run routes:snapshot`. `tests/route-list.test.js` fails until the copy matches. A removed or changed route then shows up in review as a changed line in `api-routes.json`, next to its CHANGELOG entry.
+
 ## Authentication model
 
 The API has **two authentication modes**.

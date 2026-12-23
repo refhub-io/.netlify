@@ -1,0 +1,849 @@
+{
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/audit",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/bibbi/conversations",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/bibbi/conversations",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/bibbi/conversations/:conversationId",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/bibbi/conversations/:conversationId",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/bibbi/conversations/:conversationId/export",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/bibbi/conversations/:conversationId/proposals/approve",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/bibbi/conversations/:conversationId/tool-calls/:callId",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/bibbi/models",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/bibbi/proposals/:proposalId/approve",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/bibbi/proposals/:proposalId/reject",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/bibbi/settings",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "PUT",
+      "path": "/bibbi/settings",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/extension/google-drive-status",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/google-drive",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/google-drive",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/google-drive/callback",
+      "auth": [
+        "none"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/google-drive/connect",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/google-drive/folder",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/google-drive/vaults/:vaultId/items/:itemId/pdf",
+      "auth": [
+        "session"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/google-drive/vaults/:vaultId/items/:itemId/pdf/complete",
+      "auth": [
+        "session"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/google-drive/vaults/:vaultId/items/:itemId/pdf/session",
+      "auth": [
+        "session"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/inbox",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/inbox",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/inbox/:itemId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/inbox/:itemId/accept",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/inbox/:itemId/merge",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/inbox/:itemId/postpone",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/inbox/:itemId/reject",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/keys",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/keys",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/keys/:keyId",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/keys/:keyId/revoke",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/pdf-metadata",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/provider-keys",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/provider-keys/:provider",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/provider-keys/:provider",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/publications/:publicationId/pdf/complete",
+      "auth": [
+        "session"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/publications/:publicationId/pdf/session",
+      "auth": [
+        "session"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/routes",
+      "auth": [
+        "none"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/semantic-scholar/citations",
+      "auth": [
+        "api_key",
+        "session"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/semantic-scholar/cited-by",
+      "auth": [
+        "api_key",
+        "session"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/semantic-scholar/doi-metadata",
+      "auth": [
+        "api_key",
+        "session"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/semantic-scholar/lookup",
+      "auth": [
+        "api_key",
+        "session"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/semantic-scholar/recommendations",
+      "auth": [
+        "api_key",
+        "session"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/semantic-scholar/references",
+      "auth": [
+        "api_key",
+        "session"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/semantic-scholar/related",
+      "auth": [
+        "api_key",
+        "session"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/semantic-scholar/search",
+      "auth": [
+        "api_key",
+        "session"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/vaults/:vaultId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/vaults/:vaultId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/archive",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/audit",
+      "auth": [
+        "api_key"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/changes",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/export",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:export",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/import/bibtex",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/import/doi",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/import/url",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/items",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/items",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/vaults/:vaultId/items/:itemId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/items/:itemId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/vaults/:vaultId/items/:itemId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/items/:itemId/pdf",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/items/:itemId/pdf/complete",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/items/:itemId/pdf/content",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/items/:itemId/pdf/session",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/items/import-preview",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/vaults/:vaultId/items/state",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/items/upsert",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/relations",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/relations",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/vaults/:vaultId/relations/:relationId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/vaults/:vaultId/relations/:relationId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/search",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/sections",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/sections",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/vaults/:vaultId/sections/:sectionId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/vaults/:vaultId/sections/:sectionId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/shares",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/shares",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/vaults/:vaultId/shares/:shareId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/vaults/:vaultId/shares/:shareId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/stats",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/tags",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/tags",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/vaults/:vaultId/tags/:tagId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/vaults/:vaultId/tags/:tagId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/tags/attach",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/tags/detach",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/vaults/:vaultId/visibility",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    }
+  ]
+}

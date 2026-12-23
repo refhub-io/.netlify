@@ -42,7 +42,9 @@ import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDe
  */
 /**
  * One route. `scope: null` needs `scopeExempt`, the reason; an API-key route has `rls: true` or a
- * `serviceRole` reason (tests/route-table.test.js enforces both).
+ * `serviceRole` reason (tests/route-table.test.js enforces both). `deprecated` marks a route that's
+ * going away: it's still served until `removal`, and the route list (src/routeList.js) shows it so
+ * clients' drift checks warn first.
  * @typedef {{
  *   method: string;
  *   path: string;
@@ -50,6 +52,7 @@ import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDe
  *   scopeExempt?: string;
  *   rls?: boolean;
  *   serviceRole?: string;
+ *   deprecated?: { since: string; removal: string; replacement?: string };
  *   run: (args: RouteArgs) => Promise<import('./types.js').NetlifyResponse>;
  * }} Route
  */

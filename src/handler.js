@@ -9,6 +9,7 @@ import {
   errorResponse,
   getRequestBodySize,
   getRouteSegments,
+  json,
   withCors,
 } from "./http.js";
 import {
@@ -25,6 +26,7 @@ import {
 } from "./routes/pdf.js";
 import { isLegacySemanticScholarRoute } from "./routes/semantic-scholar.js";
 import { API_KEY_ROUTES, SESSION_ROUTES, matchRoute, runRoute } from "./router.js";
+import { buildRouteList } from "./routeList.js";
 import { checkRateLimit } from "./rateLimit.js";
 
 /** @param {import('./types.js').NetlifyEvent} event */
@@ -184,6 +186,11 @@ export async function handler(event) {
         errorResponse(413, "request_too_large", `Request body exceeds ${maxBodyBytes} bytes`, context.requestId),
         corsHeaders,
       );
+    }
+
+    // The route list (src/routeList.js): public, nothing user-specific, so before any auth.
+    if (route.length === 1 && route[0] === "routes" && event.httpMethod === "GET") {
+      return withCors(json(200, buildRouteList(), { "cache-control": "public, max-age=300" }), corsHeaders);
     }
 
     if (route.length === 2 && route[0] === "google-drive" && route[1] === "callback" && event.httpMethod === "GET") {

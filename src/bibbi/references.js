@@ -48,10 +48,11 @@ export function parsePdfReferences(text) {
  * @param {import('../types.js').Supabase} admin
  * @param {string} userId
  * @param {R[]} references
+ * @param {Set<string> | null} [restrictedVaultIds] an API key's vault limits: only these vaults are matched
  * @returns {Promise<(R & { in_vaults: { item_id: string; vault_id: string; vault: string }[] })[]>}
  */
-export async function matchReferencesToVaults(admin, userId, references) {
-  const vaultIds = await listReadableVaultIds(admin, userId);
+export async function matchReferencesToVaults(admin, userId, references, restrictedVaultIds = null) {
+  const vaultIds = (await listReadableVaultIds(admin, userId)).filter((id) => !restrictedVaultIds || restrictedVaultIds.has(id));
   if (vaultIds.length === 0 || references.length === 0) return references.map((r) => ({ ...r, in_vaults: [] }));
   const { data: vaultRows, error } = await admin.from("vaults").select("id, name").in("id", vaultIds);
   if (error) throw error;

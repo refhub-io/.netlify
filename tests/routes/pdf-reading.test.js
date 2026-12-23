@@ -78,6 +78,16 @@ describe("GET …/references", () => {
     expect(data.references[1].in_vaults).toEqual([]);
   });
 
+  it("doesn't reveal papers in vaults outside an API key's limits", async () => {
+    const fetchReferences = s2([{ title: "A cited paper title", external_ids: {} }]);
+    const twoVaults = db({ doi: "10.9/abc" });
+    twoVaults.tables.vaults.push({ id: "v9", user_id: "me", name: "secret", visibility: "private", archived_at: null, bibbi_allowed: false });
+    twoVaults.tables.vault_publications.push({ id: "i9", vault_id: "v9", title: "A cited paper title", doi: null });
+    const limited = makeApiKeyPrincipal({ userId: "me", restrictedVaultIds: new Set(["v1"]) });
+    const res = await handlePaperReferences(twoVaults, limited, CTX, "v1", "i1", { fetchReferences, loadPaperText: vi.fn() });
+    expect(parseBody(res).data.references[0].in_vaults.map((v) => v.vault_id)).toEqual(["v1"]);
+  });
+
   it("looks the paper up by title when it has no DOI", async () => {
     const lookupPaper = vi.fn(async () => "S2-123");
     const fetchReferences = s2([{ title: "Some work", external_ids: {} }]);

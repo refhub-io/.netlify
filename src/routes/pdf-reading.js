@@ -202,7 +202,9 @@ export async function handlePaperReferences(supabase, principal, context, vaultI
   }
 
   const total = references.length;
-  const matched = await matchReferencesToVaults(supabase, principal.userId, references.slice(0, MAX_REFERENCES));
+  // Runs as the service role, so an API key's vault limits are applied here: no match in a vault
+  // the key can't read.
+  const matched = await matchReferencesToVaults(supabase, principal.userId, references.slice(0, MAX_REFERENCES), principal.restrictedVaultIds ?? null);
   return json(200, {
     data: { item_id: item.id, source, total, truncated: total > MAX_REFERENCES, references: matched },
     meta: { request_id: context.requestId },

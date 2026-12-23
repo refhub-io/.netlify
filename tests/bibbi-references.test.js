@@ -71,6 +71,11 @@ describe("matchReferencesToVaults", () => {
     ]);
   });
 
+  it("only matches in the vaults an API key is limited to", async () => {
+    const refs = await matchReferencesToVaults(db(), "me", [{ title: "The mental map and memorability in dynamic graphs", doi: "10.1109/tvcg.2014.1" }], new Set(["v2"]));
+    expect(refs[0].in_vaults).toEqual([{ item_id: "p2", vault_id: "v2", vault: "shared, allowed" }]);
+  });
+
   it("matches a parsed PDF reference by the paper's title inside its text", async () => {
     const refs = await matchReferencesToVaults(db(), "me", [{ text: "D. Archambault. The mental map and memorability in dynamic graphs. In Proc. PacificVis, 2012.", doi: null }]);
     expect(refs[0].in_vaults).toEqual([{ item_id: "p1", vault_id: "v1", vault: "graphs" }]);

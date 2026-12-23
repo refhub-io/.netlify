@@ -44,10 +44,38 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
+describe("the PDF tools (bibbi reads PDFs)", () => {
+  const tool = (/** @type {string} */ name) => TOOLS.find((t) => t.name === name);
+
+  it("pdf_outline asks for the paper's outline", () => {
+    expect(tool("pdf_outline")?.route).toEqual({ method: "GET", path: "/vaults/:vaultId/items/:itemId/pdf/outline" });
+    expect(tool("pdf_outline")?.toRequest({ vault_id: "v", item_id: "i" }, {})).toEqual({ params: { vaultId: "v", itemId: "i" } });
+  });
+
+  it("read_pdf asks for a section or a page range, and a part", () => {
+    const read = tool("read_pdf");
+    expect(read?.route).toEqual({ method: "GET", path: "/vaults/:vaultId/items/:itemId/pdf/text" });
+    expect(read?.toRequest({ vault_id: "v", item_id: "i", section_id: "s3", part: 2 }, {})).toEqual({ params: { vaultId: "v", itemId: "i" }, query: { section: "s3", part: "2" } });
+    expect(read?.toRequest({ vault_id: "v", item_id: "i", from_page: 4, to_page: 6 }, {})).toEqual({ params: { vaultId: "v", itemId: "i" }, query: { pages: "4-6" } });
+  });
+
+  it("paper_references lists the paper's references, trimmed", () => {
+    const refs = tool("paper_references");
+    expect(refs?.route).toEqual({ method: "GET", path: "/vaults/:vaultId/items/:itemId/references" });
+    const shaped = refs?.shape({ source: "pdf", total: 1, truncated: false, references: [{ text: "x".repeat(600), year: 2020, doi: null, in_vaults: [] }] }, {});
+    expect(shaped.references[0].text.length).toBeLessThanOrEqual(301);
+  });
+
+  it("get_paper points at pdf_outline for the full text", () => {
+    expect(tool("get_paper")?.description).toMatch(/pdf_outline/);
+  });
+});
+
 describe("tool definitions", () => {
-  it("offers the seven read tools and the propose tools, as OpenAI-style function definitions", () => {
+  it("offers the ten read tools and the propose tools, as OpenAI-style function definitions", () => {
     expect(TOOLS.map((t) => t.name)).toEqual([
       "list_vaults", "search_papers", "get_paper", "list_tags", "list_relations", "list_sections", "find_papers",
+      "pdf_outline", "read_pdf", "paper_references",
       "propose_tags", "propose_relation", "propose_inbox_capture", "propose_note", "propose_paper_state", "propose_sections", "propose_visibility",
     ]);
     for (const def of toolDefinitions()) {

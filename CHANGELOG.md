@@ -11,6 +11,36 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 ### Changed
 - **Search by words** (refhub-io/refhub.io#447, found testing bibbi with a real model). `q` on `/vaults/:vaultId/search` and `/items` used to match only as one phrase in the title or abstract, so a question in plain words (bibbi's searches) found nothing. It now goes through refhub.io's `search_vault_paper_ids`: papers with every word, in any order, in the title, abstract, authors, venue or keywords, ignoring filler words, with part of a word matching. When none has every word, it returns the ones with the most words. Results are best first unless `sort` is given, and paging and the tag, author, year, DOI and type filters work as before. Needs refhub.io's migration `20261231000000_word_search.sql` applied first.
 - `src/generated/database.ts` synced with refhub.io's types (the new search functions).
+- bibbi's prompt now says what search does: it finds papers with all the words, or the most of them, best first. The line from 3.8.0 saying it matches one phrase is gone.
+## [3.8.0] - 2026-12-23
+
+### Added
+- **bibbi reads PDFs** (refhub-io/refhub.io#447, slice 3).
+  - New read routes:
+    - `GET /vaults/:vaultId/items/:itemId/pdf/outline`, which lists the paper's sections with their pages;
+    - `GET …/pdf/text`, which returns a section or a page range as text with `[p.N]` markers, in parts of at most 8,000 characters;
+    - `GET …/references`, from Semantic Scholar (by DOI, an arXiv DOI by its arXiv id, else by title, up to 100), else parsed from the PDF. Each reference says which papers in your vaults it matches.
+  - The routes run as the service role and check vault access with `resolveVaultAccess`. Matches respect an API key's vault limits.
+  - New tools for bibbi: `pdf_outline`, `read_pdf` and `paper_references`. The prompt now describes a drill-down:
+    - a mention (`[[item:<id>]]` in your message) points at a paper directly;
+    - otherwise bibbi narrows down by metadata, then reads outlines, then only the sections a question needs;
+    - it opens at most 8 PDFs per question;
+    - it cites pages (`[[item:<id>|p.6]]`) and suggests cited papers for the inbox.
+- `src/bibbi/pdfText.js` extracts text per page with `unpdf` (a pdf.js build for servers), drops running headers and footers, joins hyphenated words, and finds sections by their headings. On 6 sample papers (two-column IEEE/Elsevier, arXiv, HAL, a 1995 journal paper), this took 0.3–0.7 s and about 110–130 MB.
+- `src/bibbi/pdfSource.js` takes your own Drive copy, else the paper's `pdf_url`, and keeps the text in refhub.io's `bibbi_pdf_texts` for 7 days, re-reading a Drive file that changed. The daily `bibbi-cleanup` job deletes expired rows. Needs refhub.io's migration `20261230000000_bibbi_pdf_texts.sql`.
+- `docs/API_USAGE.md` documents the three routes.
+
+### Changed
+- `get_paper` points at `pdf_outline` for the text, and the prompt no longer says bibbi can't read PDFs.
+- Drive file metadata includes `modifiedTime`.
+- `normalizePaperListRequest` takes a higher limit for internal callers. The public `/semantic-scholar/*` routes stay at 25.
+- Stored tool results that are too long drop references off the end of a list, as they already did for papers.
+- A chat's title shows a mentioned paper (`[[item:<id>]]`, from the chat's @) as `@` and its title, not the marker.
+- `api-routes.json` now lists 96 routes.
+- A question gets 10 tool rounds, up from 8, so a drill-down fits for a model that calls one tool at a time. The prompt asks bibbi to call several tools at once. When the rounds run out, the model is told to answer from what it has read, and a tool call written out as text (as qwen3-coder did once in testing) is kept out of the saved answer, with a line that bibbi ran out of steps.
+
+### Fixed (found testing with a real model)
+- A reference parsed from a PDF could "match" the citing paper itself: an IEEE running header with the paper's title had landed mid-column in the References. Long running headers are now removed wherever they appear on a page, and a paper's references never match the paper itself.
 
 ## [3.7.0] - 2026-12-23
 

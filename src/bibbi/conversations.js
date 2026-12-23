@@ -133,6 +133,26 @@ export async function listMessages(supabase, conversationId) {
 /** @param {string} text */
 const cutToolResult = (text) => fitToolResult(text, MAX_TOOL_RESULT_CHARS);
 
+const MENTION = /\[\[item:([0-9a-zA-Z-]+)(?:\|[^\]]{1,40})?\]\]/g;
+
+/**
+ * A message with each mentioned paper ([[item:<id>]], picked with the chat's at sign) written as an
+ * at sign and its title, for the chat's title; "paper" stands in for one that can't be found. This
+ * runs as the service role, so only papers in vaults bibbi may read for the chat's owner are named:
+ * a mention of any other id never shows its title.
+ * @param {Supabase} supabase @param {string} userId @param {string} text
+ */
+async function withMentionTitles(supabase, userId, text) {
+  const ids = [...new Set([...text.matchAll(MENTION)].map((m) => m[1]))];
+  if (!ids.length) return text;
+  const readable = await listReadableVaultIds(supabase, userId);
+  const { data } = readable.length
+    ? await supabase.from("vault_publications").select("id, title").in("id", ids).in("vault_id", readable)
+    : { data: [] };
+  const titles = new Map((data ?? []).map((row) => [String(row.id), String(row.title ?? "").trim()]));
+  return text.replace(MENTION, (_whole, id) => `@${titles.get(id) || "paper"}`);
+}
+
 /**
  * Adds a message at the end, bumps the conversation's last_message_at, and names the conversation
  * after its first user message. A clash on seq (writes at once) is retried up to five times; a
@@ -177,8 +197,8 @@ export async function appendMessage(supabase, conversationId, message) {
     /** @type {Record<string, string>} */
     const patch = { last_message_at: new Date().toISOString() };
     if (message.role === "user") {
-      const { data: convo } = await supabase.from("bibbi_conversations").select("title").eq("id", conversationId).maybeSingle();
-      if (convo && !convo.title) patch.title = String(message.content).replace(/\s+/g, " ").trim().slice(0, TITLE_CHARS);
+      const { data: convo } = await supabase.from("bibbi_conversations").select("title, user_id").eq("id", conversationId).maybeSingle();
+      if (convo && !convo.title) patch.title = (await withMentionTitles(supabase, String(convo.user_id), String(message.content))).replace(/\s+/g, " ").trim().slice(0, TITLE_CHARS);
     }
     const { error: bumpError } = await supabase.from("bibbi_conversations").update(patch).eq("id", conversationId);
     if (bumpError) throw bumpError;

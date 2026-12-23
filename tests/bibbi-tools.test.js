@@ -45,10 +45,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("tool definitions", () => {
-  it("offers the six read tools, as OpenAI-style function definitions", () => {
+  it("offers the seven read tools and the propose tools, as OpenAI-style function definitions", () => {
     expect(TOOLS.map((t) => t.name)).toEqual([
-      "list_vaults", "search_papers", "get_paper", "list_tags", "list_relations", "find_papers",
-      "propose_tags", "propose_relation", "propose_inbox_capture", "propose_note", "propose_paper_state",
+      "list_vaults", "search_papers", "get_paper", "list_tags", "list_relations", "list_sections", "find_papers",
+      "propose_tags", "propose_relation", "propose_inbox_capture", "propose_note", "propose_paper_state", "propose_sections", "propose_visibility",
     ]);
     for (const def of toolDefinitions()) {
       expect(def.type).toBe("function");
@@ -92,8 +92,8 @@ describe("runTool", () => {
     });
     const result = await runTool({ admin: world(), principal, call: call("list_vaults", {}), deps: { routes, userSupabase: () => userDb } });
     expect(result.result.vaults).toEqual([
-      { id: "v-own", name: "maps vs charts", description: "d", item_count: 3, shared: false },
-      { id: "v-open", name: "lab reading list", description: null, item_count: 4, shared: true },
+      { id: "v-own", name: "maps vs charts", description: "d", item_count: 3, shared: false, visibility: null },
+      { id: "v-open", name: "lab reading list", description: null, item_count: 4, shared: true, visibility: null },
     ]);
   });
 

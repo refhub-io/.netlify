@@ -10,7 +10,7 @@ import { getReadableVault } from "./conversations.js";
 import { appendResearchNote } from "./researchNotes.js";
 
 /** @typedef {import('../types.js').Supabase} Supabase */
-/** @typedef {"tags" | "relation" | "inbox" | "note" | "paper_state"} ProposalKind */
+/** @typedef {"tags" | "relation" | "inbox" | "note" | "paper_state" | "sections" | "visibility"} ProposalKind */
 /** @typedef {{ id: string; user_id: string; conversation_id: string; tool_call_id: string; kind: ProposalKind; vault_id: string | null; payload: any; summary: string; status: string; result: unknown; error: string | null; created_at: string; decided_at: string | null }} ProposalRow */
 /** @typedef {{ ok: true; vaultId: string | null; payload: Record<string, unknown>; summary: string } | { ok: false; result: { error: string; message?: string; details?: string[] } }} Plan */
 
@@ -18,6 +18,17 @@ const TABLE = "bibbi_proposals";
 export const MAX_NOTE_CHARS = 2000;
 export const MAX_TAGS_PER_SIDE = 10;
 const TAG_NAME_CHARS = 50;
+export const MAX_SECTIONS = 12;
+export const MAX_SECTION_ITEMS = 300;
+const SECTION_NAME_CHARS = 80;
+const SECTION_DESCRIPTION_CHARS = 300;
+/** Titles kept per section for the card; the count comes from item_ids. */
+const SECTION_TITLES = 5;
+/** Paper moves run this many at a time. */
+const PLACE_BATCH = 8;
+const VISIBILITIES = ["private", "protected", "public"];
+/** Kinds only the vault's owner may propose or approve. */
+const OWNER_ONLY = new Set(["sections", "visibility"]);
 
 const cut = (/** @type {unknown} */ text, /** @type {number} */ n) => {
   const s = typeof text === "string" ? text : "";
@@ -49,6 +60,37 @@ export async function getEditableVault(supabase, userId, vaultId) {
   if (error) throw error;
   if (share?.role !== "editor") return { ok: false, error: "read_only_vault", message: "the user can only view this vault, so bibbi can't propose changes to it" };
   return { ok: true, vault: readable };
+}
+
+/**
+ * A vault bibbi may read that the user owns: sections and visibility are the owner's alone.
+ * @param {Supabase} supabase @param {string} userId @param {string} vaultId
+ * @returns {Promise<{ ok: true; vault: { id: string; name: string } } | { ok: false; error: string; message: string }>}
+ */
+export async function getOwnedVault(supabase, userId, vaultId) {
+  const readable = await getReadableVault(supabase, userId, vaultId);
+  if (!readable) return { ok: false, error: "vault_not_available", message: "bibbi can't read this vault: it isn't yours, or its owner hasn't allowed bibbi" };
+  if (!readable.owned) return { ok: false, error: "owner_only", message: "only the vault's owner can change its sections or who can see it" };
+  return { ok: true, vault: readable };
+}
+
+/** The address part of a public vault's link, as the app makes it from the name. @param {string} value */
+export const normalizePublicSlug = (value) => value.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 50).replace(/-$/g, "");
+
+/** The vault's public link name: the one it has, else one from its name that no other vault uses. @param {Supabase} supabase @param {string} vaultId */
+async function publicSlugFor(supabase, vaultId) {
+  const { data: vault, error } = await supabase.from("vaults").select("name, public_slug").eq("id", vaultId).maybeSingle();
+  if (error) throw error;
+  if (vault?.public_slug) return String(vault.public_slug);
+  const base = normalizePublicSlug(String(vault?.name ?? "")) || `vault-${Math.random().toString(16).slice(2, 10)}`;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const suffix = attempt === 0 ? "" : `-${attempt + 1}`;
+    const candidate = `${base.slice(0, 50 - suffix.length)}${suffix}`;
+    const { data: taken, error: takenError } = await supabase.from("vaults").select("id").eq("public_slug", candidate).maybeSingle();
+    if (takenError) throw takenError;
+    if (!taken || taken.id === vaultId) return candidate;
+  }
+  return `${base.slice(0, 41)}-${Date.now().toString(36)}`;
 }
 
 /** Titles of these papers in the vault, by id; a missing id is missing from the vault. @param {Supabase} supabase @param {string} vaultId @param {string[]} ids */
@@ -88,7 +130,7 @@ export async function planProposal(kind, args, { admin, userId }) {
 
   const vaultId = String(args.vault_id);
   // Arguments first, so a bad call is refused for what it is, whatever the vault.
-  /** @type {() => Promise<Plan>} */
+  /** @type {(vault: { id: string; name: string }) => Promise<Plan>} */
   let plan;
   if (kind === "tags") {
     const add = tagNames(args.add);
@@ -159,13 +201,76 @@ export async function planProposal(kind, args, { admin, userId }) {
       if (args.important !== undefined) payload.important = args.important;
       return { ok: true, vaultId, payload, summary };
     };
+  } else if (kind === "sections") {
+    const list = Array.isArray(args.sections) ? args.sections : [];
+    if (list.length < 1 || list.length > MAX_SECTIONS) return invalid([`sections must be 1 to ${MAX_SECTIONS} sections`]);
+    /** @type {string[]} */
+    const problems = [];
+    const names = new Set();
+    const sectionIds = new Set();
+    const placed = new Set();
+    const sections = list.map((/** @type {any} */ x, /** @type {number} */ i) => {
+      const name = typeof x?.name === "string" ? x.name.trim() : "";
+      if (!name || name.length > SECTION_NAME_CHARS) problems.push(`section ${i + 1}: name must be 1–${SECTION_NAME_CHARS} characters`);
+      if (name && names.has(name.toLowerCase())) problems.push(`two sections are named "${name}"`);
+      names.add(name.toLowerCase());
+      const description = typeof x?.description === "string" && x.description.trim() ? x.description.trim() : null;
+      if (description && description.length > SECTION_DESCRIPTION_CHARS) problems.push(`section ${i + 1}: description must be at most ${SECTION_DESCRIPTION_CHARS} characters`);
+      const sectionId = typeof x?.section_id === "string" && x.section_id ? x.section_id : null;
+      if (sectionId && sectionIds.has(sectionId)) problems.push(`section ${sectionId} is listed twice`);
+      if (sectionId) sectionIds.add(sectionId);
+      const ids = Array.isArray(x?.item_ids) && x.item_ids.every((/** @type {unknown} */ v) => typeof v === "string") ? /** @type {string[]} */ (x.item_ids) : null;
+      if (!ids) problems.push(`section ${i + 1}: item_ids must be a list of paper ids`);
+      for (const id of ids ?? []) {
+        if (placed.has(id)) problems.push(`paper ${id} is in more than one section`);
+        placed.add(id);
+      }
+      return { section_id: sectionId, name, description, item_ids: ids ?? [] };
+    });
+    if (placed.size > MAX_SECTION_ITEMS) problems.push(`at most ${MAX_SECTION_ITEMS} papers across the sections`);
+    if (problems.length) return invalid([...new Set(problems)]);
+    const removeOthers = args.remove_others === true;
+    plan = async (vault) => {
+      const { data: existing, error } = await admin.from("vault_sections").select("id, name").eq("vault_id", vaultId);
+      if (error) throw error;
+      const nameOf = new Map((existing ?? []).map((r) => [String(r.id), String(r.name)]));
+      if (sections.some((x) => x.section_id && !nameOf.has(x.section_id))) return refuse("section_not_found", "that section isn't in this vault; list_sections gives the vault's sections");
+      const papers = placed.size ? await papersIn(admin, vaultId, [...placed]) : new Map();
+      if (papers.size !== placed.size) return refuse("paper_not_found", "some of these papers aren't in this vault");
+      const removed = removeOthers ? (existing ?? []).filter((r) => !sectionIds.has(String(r.id))).map((r) => ({ id: String(r.id), name: String(r.name) })) : [];
+      const payloadSections = sections.map((x) => ({
+        ...x,
+        titles: x.item_ids.slice(0, SECTION_TITLES).map((id) => cut(papers.get(id), 80)),
+        renamed_from: x.section_id && nameOf.get(x.section_id) !== x.name ? nameOf.get(x.section_id) ?? null : null,
+      }));
+      const added = sections.filter((x) => !x.section_id).length;
+      const kept = sections.length - added;
+      const counts = [added ? `${added} new` : "", kept ? `${kept} kept` : ""].filter(Boolean).join(", ");
+      const summary = `sections in ${cut(vault.name, 60)}: ${sections.length} (${counts})`
+        + (placed.size ? `, ${placed.size} ${placed.size === 1 ? "paper" : "papers"} placed` : "")
+        + (removed.length ? `, ${removed.length} removed` : "");
+      return { ok: true, vaultId, payload: { remove_others: removeOthers, sections: payloadSections, removed }, summary: cut(summary, 300) };
+    };
+  } else if (kind === "visibility") {
+    if (!VISIBILITIES.includes(args.visibility)) return invalid([`visibility must be one of ${VISIBILITIES.join(", ")}`]);
+    plan = async (vault) => {
+      const { data, error } = await admin.from("vaults").select("visibility").eq("id", vaultId).maybeSingle();
+      if (error) throw error;
+      const from = data?.visibility ?? null;
+      const name = cut(vault.name, 80);
+      if (from === args.visibility) return refuse("already_set", `${name} is already ${args.visibility}`);
+      const summary = args.visibility === "public" ? `make ${name} public: anyone can find and read it in the codex`
+        : args.visibility === "private" ? `make ${name} private: only you`
+          : `share ${name} with specific people only`;
+      return { ok: true, vaultId, payload: { visibility: args.visibility, from }, summary };
+    };
   } else {
     return invalid([`unknown kind ${kind}`]);
   }
 
-  const editable = await getEditableVault(admin, userId, vaultId);
-  if (!editable.ok) return refuse(editable.error, editable.message);
-  return plan();
+  const access = OWNER_ONLY.has(kind) ? await getOwnedVault(admin, userId, vaultId) : await getEditableVault(admin, userId, vaultId);
+  if (!access.ok) return refuse(access.error, access.message);
+  return plan(access.vault);
 }
 
 /**
@@ -209,8 +314,8 @@ async function rewriteToolMessage(supabase, row) {
  */
 async function runProposal(row, { admin, principal, deps }) {
   if (row.vault_id) {
-    const editable = await getEditableVault(admin, principal.userId, row.vault_id);
-    if (!editable.ok) return { ok: false, error: "you can no longer change this vault" };
+    const access = OWNER_ONLY.has(row.kind) ? await getOwnedVault(admin, principal.userId, row.vault_id) : await getEditableVault(admin, principal.userId, row.vault_id);
+    if (!access.ok) return { ok: false, error: "you can no longer change this vault" };
   }
   const routes = deps.routes ?? (await import("../router.js")).API_KEY_ROUTES;
   const vaultId = String(row.vault_id ?? "");
@@ -271,6 +376,50 @@ async function runProposal(row, { admin, principal, deps }) {
     if (p.important !== undefined) body.important = p.important;
     const done = await run("PATCH", "/vaults/:vaultId/items/state", { vaultId }, body);
     return succeeded(done) ? { ok: true, result: done.data } : failure(done);
+  }
+  if (row.kind === "sections") {
+    /** @type {string[]} */
+    const ids = [];
+    for (const [i, x] of /** @type {any[]} */ (p.sections).entries()) {
+      const body = { name: x.name, description: x.description, position: i };
+      const answer = x.section_id
+        ? await run("PATCH", "/vaults/:vaultId/sections/:sectionId", { vaultId, sectionId: x.section_id }, body)
+        : await run("POST", "/vaults/:vaultId/sections", { vaultId }, body);
+      if (!succeeded(answer)) return failure(answer);
+      ids.push(x.section_id ?? String(answer.data?.id));
+    }
+    // A kept section's papers become exactly the listed ones: the rest leave it.
+    const listed = new Set(/** @type {any[]} */ (p.sections).flatMap((x) => x.item_ids));
+    const keptIds = /** @type {any[]} */ (p.sections).map((x) => x.section_id).filter(Boolean);
+    /** @type {string[]} */
+    let leftOut = [];
+    if (keptIds.length) {
+      const { data, error } = await admin.from("vault_publications").select("id").eq("vault_id", vaultId).in("section_id", keptIds);
+      if (error) throw error;
+      leftOut = (data ?? []).map((r) => String(r.id)).filter((id) => !listed.has(id));
+    }
+    const moves = [
+      .../** @type {any[]} */ (p.sections).flatMap((x, i) => x.item_ids.map((/** @type {string} */ itemId, /** @type {number} */ j) => ({ itemId, body: { section_id: ids[i], section_position: j } }))),
+      ...leftOut.map((itemId) => ({ itemId, body: { section_id: null, section_position: 0 } })), // section_position is NOT NULL
+    ];
+    for (let k = 0; k < moves.length; k += PLACE_BATCH) {
+      const answers = await Promise.all(moves.slice(k, k + PLACE_BATCH).map((m) => run("PATCH", "/vaults/:vaultId/items/:itemId", { vaultId, itemId: m.itemId }, m.body)));
+      const bad = answers.find((a) => !succeeded(a));
+      if (bad) return failure(bad);
+    }
+    // Only the sections the card listed as removed: never one made since.
+    for (const r of p.removed ?? []) {
+      const gone = await run("DELETE", "/vaults/:vaultId/sections/:sectionId", { vaultId, sectionId: r.id }, undefined);
+      if (!succeeded(gone) && gone.status !== 404) return failure(gone);
+    }
+    return { ok: true, result: { sections: ids.length, section_ids: ids, placed: listed.size, emptied: leftOut.length, removed: (p.removed ?? []).length } };
+  }
+  if (row.kind === "visibility") {
+    /** @type {Record<string, unknown>} */
+    const body = { visibility: p.visibility };
+    if (p.visibility === "public") body.public_slug = await publicSlugFor(admin, vaultId);
+    const done = await run("PATCH", "/vaults/:vaultId/visibility", { vaultId }, body);
+    return succeeded(done) ? { ok: true, result: { visibility: p.visibility, public_slug: body.public_slug ?? null } } : failure(done);
   }
   return { ok: false, error: "unknown proposal" };
 }

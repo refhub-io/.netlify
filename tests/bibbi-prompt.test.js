@@ -34,6 +34,9 @@ describe("bibbi's system prompt", () => {
     expect(prompt).toMatch(/a proposal is not a change/);
     expect(prompt).toMatch(/never say something is done until a tool result says it was approved/);
     expect(prompt).toMatch(/you never edit or remove what the user wrote/);
+    expect(prompt).toMatch(/propose_sections/);
+    expect(prompt).toMatch(/visibility only when the user asks/);
+    expect(prompt).not.toMatch(/change vault settings/);
     expect(prompt).toMatch(/can't read pdf/i);
     expect(prompt).toContain("the user has no vaults yet");
   });

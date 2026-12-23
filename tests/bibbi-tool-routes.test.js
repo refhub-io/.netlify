@@ -21,7 +21,9 @@ describe("bibbi tools match the API's routes", () => {
       const route = API_KEY_ROUTES.find((r) => r.method === method && r.path === path);
       expect(route, `${method} ${path} is not in API_KEY_ROUTES`).toBeDefined();
       expect(route?.rls, `${method} ${path} must run as the user`).toBe(true);
-      if (method !== "GET") expect(route?.scope).toBe(API_SCOPES.WRITE);
+      // Sections and visibility are the owner's: their section/visibility routes are admin scope (papers move at write scope). Everything else writes at write scope.
+      const ownerOnly = tool.proposalKind === "sections" || tool.proposalKind === "visibility";
+      if (method !== "GET") expect(ownerOnly ? [API_SCOPES.WRITE, API_SCOPES.ADMIN] : [API_SCOPES.WRITE]).toContain(route?.scope);
     }
   });
 

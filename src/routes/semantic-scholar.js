@@ -299,14 +299,15 @@ async function takeOpenAlexBudgetOrFallback(config, cost) {
  * @param {import('../types.js').Supabase} supabase
  * @param {"references" | "citations"} routeName
  * @param {typeof fetchSemanticScholarReferences} fetcher
+ * @param {{ maxLimit?: number }} [options] a higher limit for internal callers (bibbi's references)
  */
-async function handleSemanticScholarPaperRoute(context, event, principal, supabase, routeName, fetcher) {
+async function handleSemanticScholarPaperRoute(context, event, principal, supabase, routeName, fetcher, { maxLimit } = {}) {
   const parsedBody = parseJsonBody(event);
   if (!parsedBody.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
-  const normalizedRequest = normalizePaperListRequest(parsedBody.value || {});
+  const normalizedRequest = normalizePaperListRequest(parsedBody.value || {}, maxLimit);
   if (normalizedRequest.error) {
     return errorResponse(400, normalizedRequest.error, normalizedRequest.message, context.requestId);
   }
@@ -536,6 +537,23 @@ async function handlePaperRecommendations(context, event, principal, supabase) {
  */
 async function handlePaperReferences(context, event, principal, supabase) {
   return handleSemanticScholarPaperRoute(context, event, principal, supabase, "references", fetchSemanticScholarReferences);
+}
+
+/** Most references bibbi asks Semantic Scholar for at once; the public route stays at 25. */
+export const BIBBI_REFERENCES_LIMIT = 100;
+
+/**
+ * A paper's references for bibbi's paper_references (refhub-io/refhub.io#447): the references route,
+ * same keys, rate limit, cache and OpenAlex fallback, with up to BIBBI_REFERENCES_LIMIT at once.
+ * @param {import('../types.js').RequestContext} context
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} paperId a Semantic Scholar id, or DOI:<doi>
+ */
+export async function fetchReferencesForBibbi(context, principal, supabase, paperId) {
+  const event = /** @type {import('../types.js').NetlifyEvent} */ ({ httpMethod: "POST", path: "/semantic-scholar/references", headers: {}, queryStringParameters: null,
+    body: JSON.stringify({ paper_id: paperId, limit: BIBBI_REFERENCES_LIMIT }), isBase64Encoded: false });
+  return handleSemanticScholarPaperRoute(context, event, principal, supabase, "references", fetchSemanticScholarReferences, { maxLimit: BIBBI_REFERENCES_LIMIT });
 }
 
 /**

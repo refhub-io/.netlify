@@ -37,7 +37,21 @@ describe("bibbi's system prompt", () => {
     expect(prompt).toMatch(/propose_sections/);
     expect(prompt).toMatch(/visibility only when the user asks/);
     expect(prompt).not.toMatch(/change vault settings/);
-    expect(prompt).toMatch(/can't read pdf/i);
+    expect(prompt).not.toMatch(/can't read pdf/i);
     expect(prompt).toContain("the user has no vaults yet");
+  });
+
+  it("explains reading PDFs as a drill-down: mentions, metadata first, outline, sections, a cap, page citations, references", () => {
+    const prompt = buildSystemPrompt({ vaults: [], scopeVault: null, now });
+    expect(prompt).toMatch(/\[\[item:<id>\]\] in the user's message/);
+    expect(prompt).toMatch(/narrow down first/);
+    expect(prompt).toMatch(/search_papers matches your query as one phrase[^\n]*a keyword or two/);
+    expect(prompt).toMatch(/pdf_outline[\s\S]*read_pdf/);
+    expect(prompt).toMatch(/future work[^\n]*discussion/i);
+    expect(prompt).toMatch(/at most 8 pdfs/i);
+    expect(prompt).toMatch(/10 tool steps[^\n]*several tools at once/);
+    expect(prompt).toContain("[[item:<id>|p.6]]");
+    expect(prompt).toMatch(/paper_references[\s\S]*propose_inbox_capture/);
+    expect(prompt).toMatch(/a cited paper that isn't in the user's vaults[^\n]*never with \[\[item:/);
   });
 });

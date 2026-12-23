@@ -140,15 +140,38 @@ describe("streamTurn", () => {
     ]);
   });
 
-  it("offers no tools once the model has used tools 8 times since the user last spoke", async () => {
+  it("offers no tools once the model has used tools 10 times since the user last spoke, and says to answer now", async () => {
     const messages = [{ role: "user", content: "loop" }];
-    for (let i = 1; i <= 8; i += 1) {
+    for (let i = 1; i <= 10; i += 1) {
       messages.push({ role: "assistant", tool_calls: [{ id: `call_${i}`, name: "list_vaults", arguments: "{}" }] });
       messages.push({ role: "tool", content: "{}", tool_call_id: `call_${i}`, tool_name: "list_vaults" });
     }
     const stream = fakeStream([{ type: "text", delta: "ok, enough" }, { type: "done", finish_reason: "stop" }]);
     await run(world({ messages }), { conversation_id: "c1" }, stream);
     expect(stream.calls[0].tools).toEqual([]);
+    expect(stream.calls[0].messages.at(-1)).toMatchObject({ role: "system", content: expect.stringMatching(/no more tool steps[\s\S]*answer now/) });
+  });
+
+  it("still offers tools after 9 rounds (a drill-down: search, outlines, sections)", async () => {
+    const messages = [{ role: "user", content: "loop" }];
+    for (let i = 1; i <= 9; i += 1) {
+      messages.push({ role: "assistant", tool_calls: [{ id: `call_${i}`, name: "list_vaults", arguments: "{}" }] });
+      messages.push({ role: "tool", content: "{}", tool_call_id: `call_${i}`, tool_name: "list_vaults" });
+    }
+    const stream = fakeStream([{ type: "text", delta: "ok" }, { type: "done", finish_reason: "stop" }]);
+    await run(world({ messages }), { conversation_id: "c1" }, stream);
+    expect(stream.calls[0].tools.length).toBeGreaterThan(0);
+  });
+
+  it("keeps a tool call written out as text (as some models do) out of the saved answer", async () => {
+    const db = world();
+    const written = "let me read more:\n\n<tool_call>\n<function=read_pdf>\n<parameter=item_id>\nx\n</parameter>\n</function>\n</tool_call>";
+    const stream = fakeStream([{ type: "text", delta: written }, { type: "done", finish_reason: "stop" }]);
+    await run(db, { conversation_id: "c1", message: "go on" }, stream);
+    const saved = String(db.tables.bibbi_messages.at(-1).content);
+    expect(saved).not.toContain("<tool_call>");
+    expect(saved).toContain("let me read more:");
+    expect(saved).toMatch(/ran out of steps/);
   });
 
   it("forwards and stores the model's reasoning", async () => {

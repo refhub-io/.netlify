@@ -1392,11 +1392,11 @@ async function getDriveAccessTokenForUser(supabase, userId) {
  * @param {import('./types.js').Supabase} supabase
  * @param {string} userId
  * @param {string} fileId
- * @returns {Promise<{ id?: string; name?: string; mimeType?: string; size?: string; trashed?: boolean }>}
+ * @returns {Promise<{ id?: string; name?: string; mimeType?: string; size?: string; trashed?: boolean; modifiedTime?: string }>}
  */
 export async function getDriveFileMetadataForUser(supabase, userId, fileId) {
   const accessToken = await getDriveAccessTokenForUser(supabase, userId);
-  return driveRequest(accessToken, `/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,trashed`);
+  return driveRequest(accessToken, `/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,trashed,modifiedTime`);
 }
 
 /**

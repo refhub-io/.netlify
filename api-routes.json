@@ -621,12 +621,39 @@
       "deprecated": null
     },
     {
+      "method": "GET",
+      "path": "/vaults/:vaultId/items/:itemId/pdf/outline",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
       "method": "POST",
       "path": "/vaults/:vaultId/items/:itemId/pdf/session",
       "auth": [
         "api_key"
       ],
       "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/items/:itemId/pdf/text",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
+      "method": "GET",
+      "path": "/vaults/:vaultId/items/:itemId/references",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
       "deprecated": null
     },
     {

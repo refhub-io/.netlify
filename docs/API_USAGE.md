@@ -277,6 +277,8 @@ curl -s \
 
 These routes require a **RefHub API key**.
 
+A key reads the vaults its owner can open, public vaults included. In a vault the owner doesn't belong to (a public vault that isn't theirs and isn't shared with them), each paper's `notes` is `null`, `reading_state` is `"unread"` and `important` is `false`. Those are the vault members' own; `featured_note` is meant for visitors and comes through.
+
 Set one in your shell for examples:
 
 ```bash

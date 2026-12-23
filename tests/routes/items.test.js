@@ -60,7 +60,7 @@ describe("handleGetItem", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: item, error: null }],
+      readable_vault_publications: [{ data: item, error: null }],
     });
     const principal = makeApiKeyPrincipal();
 
@@ -77,7 +77,7 @@ describe("handleGetItem", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: null, error: null }],
+      readable_vault_publications: [{ data: null, error: null }],
     });
     const principal = makeApiKeyPrincipal();
 
@@ -93,7 +93,7 @@ describe("handleGetItem", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: item, error: null }],
+      readable_vault_publications: [{ data: item, error: null }],
       publication_pdf_assets: [
         { data: [{ vault_publication_id: "pub1", stored_pdf_url: "https://drive.example/view" }], error: null },
       ],
@@ -291,7 +291,7 @@ describe("handleImportPreview", () => {
     const vault = makeMockVault();
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
-      vault_publications: [{ data: [], error: null }],
+      readable_vault_publications: [{ data: [], error: null }],
     });
     const principal = makeApiKeyPrincipal({ scopes: ["vaults:read"] });
     const event = makeEvent({ body: JSON.stringify({ items: [{ title: "T", doi: "10.1/x" }] }) });
@@ -307,7 +307,7 @@ describe("handleImportPreview", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: [], error: null }], // no existing DOI matches
+      readable_vault_publications: [{ data: [], error: null }], // no existing DOI matches
     });
     const principal = makeApiKeyPrincipal();
     const event = makeEvent({
@@ -328,7 +328,7 @@ describe("handleImportPreview", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: [existing], error: null }],
+      readable_vault_publications: [{ data: [existing], error: null }],
     });
     const principal = makeApiKeyPrincipal();
     const event = makeEvent({

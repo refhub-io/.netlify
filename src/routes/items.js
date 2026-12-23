@@ -12,6 +12,7 @@ import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { getConfig } from "../config.js";
 import {
+  READABLE_PAPERS,
   VAULT_PUBLICATION_SELECT,
   createVaultPublicationAs,
   pickPublicationFields,
@@ -43,7 +44,7 @@ export async function handleGetItem(supabase, principal, context, vaultId, itemI
   }
 
   const { data: item, error } = await supabase
-    .from("vault_publications")
+    .from(READABLE_PAPERS)
     .select(VAULT_PUBLICATION_SELECT)
     .eq("id", itemId)
     .eq("vault_id", vaultId)
@@ -272,7 +273,7 @@ export async function handleImportPreview(supabase, principal, context, vaultId,
 
   if (dois.length > 0) {
     const { data, error } = await supabase
-      .from("vault_publications")
+      .from(READABLE_PAPERS)
       .select("id, doi, title")
       .eq("vault_id", vaultId)
       .in("doi", dois);
@@ -282,7 +283,7 @@ export async function handleImportPreview(supabase, principal, context, vaultId,
 
   if (bibtexKeys.length > 0) {
     const { data, error } = await supabase
-      .from("vault_publications")
+      .from(READABLE_PAPERS)
       .select("id, bibtex_key, title")
       .eq("vault_id", vaultId)
       .in("bibtex_key", bibtexKeys);

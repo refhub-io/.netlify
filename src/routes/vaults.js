@@ -15,7 +15,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
-import { VAULT_PUBLICATION_SELECT, VAULT_SELECT, attachDrivePdfUrls, countItemsPerVault, fetchAllRows, fetchRelationsTouching, fetchRowsForIds } from "./utils.js";
+import { READABLE_PAPERS, VAULT_PUBLICATION_SELECT, VAULT_SELECT, attachDrivePdfUrls, countItemsPerVault, fetchAllRows, fetchRelationsTouching, fetchRowsForIds } from "./utils.js";
 
 const VALID_VISIBILITIES = ["private", "protected", "public"];
 const VALID_SHARE_ROLES = ["viewer", "editor"];
@@ -401,7 +401,7 @@ export async function loadVaultContents(supabase, vaultId, userId) {
   // Paged and batched (fetchAllRows, fetchRowsForIds): a large vault passes PostgREST's row limit
   // and URL length, which cut the answer short or refuse it (900 papers, 11,000 tag links).
   const rawPublications = await fetchAllRows(() => supabase
-    .from("vault_publications")
+    .from(READABLE_PAPERS)
     .select(VAULT_PUBLICATION_SELECT)
     .eq("vault_id", vaultId)
     .order("created_at", { ascending: true })

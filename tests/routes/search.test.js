@@ -30,7 +30,7 @@ describe("handleSearchItems", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: items, error: null, count: 1 }],
+      readable_vault_publications: [{ data: items, error: null, count: 1 }],
     });
     const principal = makeApiKeyPrincipal();
 
@@ -67,7 +67,7 @@ describe("handleSearchItems", () => {
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
       publication_tags: [{ data: [{ vault_publication_id: "pub1" }], error: null }],
-      vault_publications: [{ data: items, error: null, count: 1 }],
+      readable_vault_publications: [{ data: items, error: null, count: 1 }],
     });
     const principal = makeApiKeyPrincipal();
     const event = makeEvent({ query: { limit: "7", tag_id: "tag-1", doi: "10.1/x" } });
@@ -87,7 +87,7 @@ describe("handleGetVaultStats", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [
+      readable_vault_publications: [
         { data: null, error: null, count: 1 }, // items count
         { data: [{ id: "p1" }], error: null }, // pub IDs list
       ],
@@ -111,7 +111,7 @@ describe("handleGetVaultStats", () => {
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
       // Three parallel queries: items count, tags count, pubIds list
-      vault_publications: [
+      readable_vault_publications: [
         { data: null, error: null, count: 5 },
         { data: [{ id: "p1" }], error: null },
       ],
@@ -165,7 +165,7 @@ describe("handleGetVaultChanges", () => {
     const supabase = makeMockSupabaseMulti({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: items, error: null }],
+      readable_vault_publications: [{ data: items, error: null }],
     });
     const principal = makeApiKeyPrincipal();
     const event = makeEvent({ query: { since: "2025-01-01T00:00:00Z" } });
@@ -204,14 +204,14 @@ describe("handleSearchItems tag filter", () => {
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
       publication_tags: [{ data: [{ vault_publication_id: null }, { vault_publication_id: "pub1" }], error: null }],
-      vault_publications: [{ data: [{ id: "pub1", title: "Tagged" }], error: null, count: 1 }],
+      readable_vault_publications: [{ data: [{ id: "pub1", title: "Tagged" }], error: null, count: 1 }],
     });
 
     const res = await handleSearchItems(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { tag: "tag-1" } }));
 
     expect(res.statusCode).toBe(200);
     expect(calls).toContainEqual({ table: "publication_tags", method: "not", args: ["vault_publication_id", "is", null] });
-    expect(calls).toContainEqual({ table: "vault_publications", method: "in", args: ["id", ["pub1"]] });
+    expect(calls).toContainEqual({ table: "readable_vault_publications", method: "in", args: ["id", ["pub1"]] });
   });
 });
 
@@ -222,24 +222,24 @@ describe("handleSearchItems doi filter", () => {
     const { supabase, calls } = recordingSupabase({
       vaults: [{ data: vault, error: null }],
       vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: [], error: null, count: 0 }],
+      readable_vault_publications: [{ data: [], error: null, count: 0 }],
     });
     const res = await handleSearchItems(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { doi } }));
     expect(res.statusCode).toBe(200);
-    return calls.filter((c) => c.table === "vault_publications" && (c.method === "ilike" || c.method === "eq") && c.args[0] === "doi");
+    return calls.filter((c) => c.table === "readable_vault_publications" && (c.method === "ilike" || c.method === "eq") && c.args[0] === "doi");
   };
 
   it("is a case-insensitive match on the DOI without its prefix", async () => {
     for (const doi of ["10.1038/NATURE14539", "https://doi.org/10.1038/NATURE14539", "doi: 10.1038/NATURE14539", "HTTPS://DX.DOI.ORG/10.1038/NATURE14539"]) {
-      expect(await search(doi)).toEqual([{ table: "vault_publications", method: "ilike", args: ["doi", "10.1038/NATURE14539"] }]);
+      expect(await search(doi)).toEqual([{ table: "readable_vault_publications", method: "ilike", args: ["doi", "10.1038/NATURE14539"] }]);
     }
   });
 
   it("escapes LIKE's wildcards, so _ and % in a DOI match only themselves", async () => {
-    expect(await search("10.1000/a_b%c")).toEqual([{ table: "vault_publications", method: "ilike", args: ["doi", "10.1000/a\\_b\\%c"] }]);
+    expect(await search("10.1000/a_b%c")).toEqual([{ table: "readable_vault_publications", method: "ilike", args: ["doi", "10.1000/a\\_b\\%c"] }]);
   });
 
   it("matches a DOI with a * exactly, since PostgREST can't escape it", async () => {
-    expect(await search("10.1000/a*b")).toEqual([{ table: "vault_publications", method: "eq", args: ["doi", "10.1000/a*b"] }]);
+    expect(await search("10.1000/a*b")).toEqual([{ table: "readable_vault_publications", method: "eq", args: ["doi", "10.1000/a*b"] }]);
   });
 });

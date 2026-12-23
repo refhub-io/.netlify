@@ -10,7 +10,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse } from "../http.js";
-import { VAULT_PUBLICATION_SELECT, fetchAllRows, fetchPage, fetchRelationsTouching, parsePagination, stripDoiPrefix } from "./utils.js";
+import { READABLE_PAPERS, VAULT_PUBLICATION_SELECT, fetchAllRows, fetchPage, fetchRelationsTouching, parsePagination, stripDoiPrefix } from "./utils.js";
 
 const VALID_SORT_FIELDS = ["created_at", "updated_at", "year", "title"];
 
@@ -61,7 +61,7 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
   }
 
   let query = supabase
-    .from("vault_publications")
+    .from(READABLE_PAPERS)
     .select(VAULT_PUBLICATION_SELECT, { count: "exact" })
     .eq("vault_id", vaultId);
 
@@ -130,7 +130,7 @@ export async function handleGetVaultStats(supabase, principal, context, vaultId)
 
   const [itemsResult, tagsResult, pubIdRows] = await Promise.all([
     supabase
-      .from("vault_publications")
+      .from(READABLE_PAPERS)
       .select("id", { count: "exact", head: true })
       .eq("vault_id", vaultId),
     supabase
@@ -138,7 +138,7 @@ export async function handleGetVaultStats(supabase, principal, context, vaultId)
       .select("id", { count: "exact", head: true })
       .eq("vault_id", vaultId),
     // Every id, not the first 1000 (fetchAllRows).
-    fetchAllRows(() => supabase.from("vault_publications").select("id").eq("vault_id", vaultId).order("id", { ascending: true })),
+    fetchAllRows(() => supabase.from(READABLE_PAPERS).select("id").eq("vault_id", vaultId).order("id", { ascending: true })),
   ]);
 
   if (itemsResult.error) throw itemsResult.error;
@@ -185,7 +185,7 @@ export async function handleGetVaultChanges(supabase, principal, context, vaultI
   }
 
   const { data, error } = await supabase
-    .from("vault_publications")
+    .from(READABLE_PAPERS)
     .select(VAULT_PUBLICATION_SELECT)
     .eq("vault_id", vaultId)
     .gt("updated_at", sinceDate.toISOString())

@@ -14,7 +14,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
-import { fetchAllRows, fetchRelationsTouching, touchVaultUpdatedAt } from "./utils.js";
+import { READABLE_PAPERS, fetchAllRows, fetchRelationsTouching, touchVaultUpdatedAt } from "./utils.js";
 
 const RELATION_SELECT = "id, publication_id, related_publication_id, relation_type, created_at, created_by";
 
@@ -50,7 +50,7 @@ export async function handleListRelations(supabase, principal, context, vaultId,
 
   // Every item id in the vault, not just the first 1000 (fetchAllRows).
   const vaultPubs = await fetchAllRows(() => supabase
-    .from("vault_publications")
+    .from(READABLE_PAPERS)
     .select("id")
     .eq("vault_id", vaultId)
     .order("id", { ascending: true }));

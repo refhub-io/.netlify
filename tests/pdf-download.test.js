@@ -84,7 +84,7 @@ describe("GET /vaults/:vaultId/items/:itemId/pdf/content", () => {
   const supabaseWith = ({ item = { id: "i1", original_publication_id: "p1" }, vaultAsset = null, paperAsset = null } = {}) =>
     makeMockSupabaseMulti({
       vaults: [{ data: makeMockVault({ id: "v1" }), error: null }],
-      vault_publications: [{ data: item, error: null }],
+      readable_vault_publications: [{ data: item, error: null }],
       publication_pdf_assets: [{ data: vaultAsset, error: null }, { data: paperAsset, error: null }],
     });
   const get = (supabase) => handleGetItemPdfContent(supabase, makeApiKeyPrincipal(), CTX, "v1", "i1");

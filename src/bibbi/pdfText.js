@@ -27,12 +27,8 @@ export async function extractPages(buffer) {
   // Loaded when needed: unpdf is ESM-only and sizeable, and most API requests never read a PDF.
   const { extractText, getDocumentProxy } = await import("unpdf");
   const pdf = await getDocumentProxy(new Uint8Array(buffer));
-  try {
-    const { text } = await extractText(pdf, { mergePages: false });
-    return Array.isArray(text) ? text : [String(text)];
-  } finally {
-    await pdf.destroy?.();
-  }
+  const { text } = await extractText(pdf, { mergePages: false });
+  return Array.isArray(text) ? text : [String(text)];
 }
 
 /** Whether the PDF has text to read at all: a scanned paper's pages come out (nearly) empty. */

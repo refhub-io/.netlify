@@ -17,6 +17,8 @@ import { appendResearchNote } from "./researchNotes.js";
 const TABLE = "bibbi_proposals";
 export const MAX_NOTE_CHARS = 2000;
 export const MAX_TAGS_PER_SIDE = 10;
+/** The most papers one tags proposal covers (item_ids). */
+export const MAX_TAG_ITEMS = 50;
 const TAG_NAME_CHARS = 50;
 export const MAX_SECTIONS = 12;
 export const MAX_SECTION_ITEMS = 300;
@@ -138,12 +140,22 @@ export async function planProposal(kind, args, { admin, userId }) {
     if (!add || !remove) return invalid([`add and remove are lists of tag names of 1–${TAG_NAME_CHARS} characters`]);
     if (!add.length && !remove.length) return invalid(["give tags to add, to remove, or both"]);
     if (add.length > MAX_TAGS_PER_SIDE || remove.length > MAX_TAGS_PER_SIDE) return invalid([`at most ${MAX_TAGS_PER_SIDE} tags to add and ${MAX_TAGS_PER_SIDE} to remove`]);
+    // One paper (item_id) or several (item_ids), all getting the same tags, as one card.
+    const ids = Array.isArray(args.item_ids)
+      ? [...new Set(args.item_ids.filter((/** @type {unknown} */ id) => typeof id === "string" && id).map(String))]
+      : typeof args.item_id === "string" && args.item_id ? [args.item_id] : [];
+    if (!ids.length) return invalid(["give the paper (item_id) or papers (item_ids) to tag"]);
+    if (ids.length > MAX_TAG_ITEMS) return invalid([`at most ${MAX_TAG_ITEMS} papers in one proposal`]);
     plan = async () => {
-      const papers = await papersIn(admin, vaultId, [String(args.item_id)]);
-      const title = papers.get(String(args.item_id));
-      if (!title) return refuse("paper_not_found", "that paper isn't in this vault");
-      const summary = `tags: ${[...add.map((n) => `+${n}`), ...remove.map((n) => `−${n}`)].join(" ")} on ${cut(title, 80)}`;
-      return { ok: true, vaultId, payload: { item_id: String(args.item_id), add, remove }, summary };
+      const papers = await papersIn(admin, vaultId, ids);
+      const missing = ids.filter((id) => !papers.has(id));
+      if (missing.length) return refuse("paper_not_found", missing.length === ids.length ? "that paper isn't in this vault" : `${missing.length} of these papers aren't in this vault`);
+      const titles = ids.map((id) => /** @type {string} */ (papers.get(id)));
+      const change = [...add.map((n) => `+${n}`), ...remove.map((n) => `−${n}`)].join(" ");
+      const on = ids.length === 1
+        ? cut(titles[0], 80)
+        : `${ids.length} papers: ${titles.slice(0, 3).map((t) => cut(t, 40)).join(", ")}${ids.length > 3 ? `, +${ids.length - 3} more` : ""}`;
+      return { ok: true, vaultId, payload: { item_ids: ids, titles: titles.slice(0, 20), add, remove }, summary: `tags: ${change} on ${on}` };
     };
   } else if (kind === "relation") {
     const from = String(args.publication_id);
@@ -343,16 +355,21 @@ async function runProposal(row, { admin, principal, deps }) {
       }
       if (!attach.includes(id)) attach.push(id);
     }
-    if (attach.length) {
-      const attached = await run("POST", "/vaults/:vaultId/tags/attach", { vaultId }, { item_id: p.item_id, tag_ids: attach });
-      if (!succeeded(attached)) return failure(attached);
-    }
     const detach = (p.remove ?? []).map((/** @type {string} */ n) => byName.get(n.toLowerCase())).filter(Boolean);
-    if (detach.length) {
-      const detached = await run("POST", "/vaults/:vaultId/tags/detach", { vaultId }, { item_id: p.item_id, tag_ids: detach });
-      if (!succeeded(detached)) return failure(detached);
+    // Each paper in turn (an older proposal names one, as item_id). A failure part-way leaves the
+    // papers before it tagged, as the card's failure says.
+    const items = Array.isArray(p.item_ids) ? p.item_ids : [p.item_id];
+    for (const itemId of items) {
+      if (attach.length) {
+        const attached = await run("POST", "/vaults/:vaultId/tags/attach", { vaultId }, { item_id: itemId, tag_ids: attach });
+        if (!succeeded(attached)) return failure(attached);
+      }
+      if (detach.length) {
+        const detached = await run("POST", "/vaults/:vaultId/tags/detach", { vaultId }, { item_id: itemId, tag_ids: detach });
+        if (!succeeded(detached)) return failure(detached);
+      }
     }
-    return { ok: true, result: { attached: attach.length, detached: detach.length, created } };
+    return { ok: true, result: { papers: items.length, attached: attach.length, detached: detach.length, created } };
   }
   if (row.kind === "relation") {
     const made = await run("POST", "/vaults/:vaultId/relations", { vaultId }, { publication_id: p.publication_id, related_publication_id: p.related_publication_id, relation_type: p.relation_type });

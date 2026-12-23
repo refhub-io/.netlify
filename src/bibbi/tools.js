@@ -169,15 +169,16 @@ const paperParam = { type: "string", description: "The paper's id, from search_p
 const PROPOSE_TOOLS = [
   {
     name: "propose_tags",
-    description: `Propose adding tags to, or removing tags from, one paper. Use tag names; names the vault doesn't have yet are created on approval. ${PROPOSES}`,
+    description: `Propose adding tags to, or removing tags from, one paper (item_id) or several at once (item_ids, up to 50, all getting the same tags): several papers make one card the user approves once. Use tag names; names the vault doesn't have yet are created on approval. ${PROPOSES}`,
     parameters: {
       type: "object",
       properties: {
         vault_id: vaultParam, item_id: paperParam,
+        item_ids: { type: "array", items: { type: "string" }, description: "Several papers' ids (up to 50), instead of item_id, to tag them the same way in one proposal." },
         add: { type: "array", items: { type: "string" }, description: "Tag names to add, at most 10." },
         remove: { type: "array", items: { type: "string" }, description: "Tag names to remove, at most 10." },
       },
-      required: ["vault_id", "item_id"],
+      required: ["vault_id"],
       additionalProperties: false,
     },
     kind: "propose",

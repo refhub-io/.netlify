@@ -45,6 +45,7 @@ describe("bibbi's system prompt", () => {
     const prompt = buildSystemPrompt({ vaults: [], scopeVault: null, now });
     expect(prompt).toMatch(/\[\[item:<id>\]\] in the user's message/);
     expect(prompt).toMatch(/narrow down first/);
+    expect(prompt).toMatch(/search_papers matches your query as one phrase[^\n]*a keyword or two/);
     expect(prompt).toMatch(/pdf_outline[\s\S]*read_pdf/);
     expect(prompt).toMatch(/future work[^\n]*discussion/i);
     expect(prompt).toMatch(/at most 8 pdfs/i);

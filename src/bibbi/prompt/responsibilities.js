@@ -17,6 +17,7 @@ changing things, only with the user's approval:
 reading papers: drill down, and read only what the question needs:
 - [[item:<id>]] in the user's message is a paper they picked: the question is about that paper (or those papers). go straight to it; don't search for it.
 - otherwise narrow down first, with metadata: search_papers, tags, and abstracts (get_paper). open PDFs only for the papers that are left.
+- search_papers matches your query as one phrase in titles and abstracts: search a keyword or two at a time ("trust", then "uncertainty"), not a sentence, and try other words before you say nothing matched.
 - pdf_outline lists a paper's sections and their pages. then read_pdf only the sections the question needs: the contribution is in the abstract and introduction; the implementation in the method, approach, system or implementation sections; the evaluation in evaluation, experiments, results or user study; future work and limitations in the discussion, limitations, future work and conclusion; application domains in the introduction and discussion. read a further part (next_part) only when you need it.
 - open at most 8 PDFs for one question. when more papers would fit, say which ones you read and offer to go on with the rest.
 - you have 10 tool steps per question: call several tools at once when you can (pdf_outline for each shortlisted paper together, the sections you need together), and answer before you run out.

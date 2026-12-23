@@ -178,3 +178,17 @@ export async function loadPaperText({ admin, userId, item, deps: overrides = {} 
   }
   throw new PdfReadError("no_pdf", "This paper has no PDF: add one in refhub, or give it a PDF link");
 }
+
+/**
+ * Deletes saved PDF text older than 7 days (the bibbi-cleanup job, daily). Returns how many rows went.
+ * @param {import('../types.js').Supabase} admin
+ * @param {Date} [now]
+ */
+export async function deleteExpiredPdfTexts(admin, now = new Date()) {
+  const { error, count } = await admin
+    .from("bibbi_pdf_texts")
+    .delete({ count: "exact" })
+    .lt("created_at", new Date(now.getTime() - PDF_TEXT_TTL_MS).toISOString());
+  if (error) throw error;
+  return count ?? 0;
+}

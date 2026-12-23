@@ -163,20 +163,28 @@ export async function handlePaperReferences(supabase, principal, context, vaultI
   /** @type {"semantic_scholar" | "pdf"} */
   let source = "semantic_scholar";
   try {
-    const paperId = item.doi
-      ? `DOI:${String(item.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")}`
-      : item.title ? await (deps.lookupPaper ?? ((title) => lookupByTitle(context, principal, supabase, title)))(String(item.title)) : null;
-    if (paperId) {
-      const res = await (deps.fetchReferences ?? realFetchReferences)(context, principal, supabase, paperId);
-      if (res.statusCode === 200) {
-        const papers = JSON.parse(res.body)?.data ?? [];
-        references = papers.filter((/** @type {any} */ p) => p?.title).map((/** @type {any} */ p) => ({
-          title: p.title,
-          authors: (p.authors ?? []).slice(0, 3).map((/** @type {any} */ a) => a?.name ?? String(a)).filter(Boolean),
-          year: p.year ?? null,
-          doi: p.external_ids?.DOI ?? null,
-        }));
-      }
+    const fetchReferences = deps.fetchReferences ?? realFetchReferences;
+    const lookup = deps.lookupPaper ?? ((/** @type {string} */ title) => lookupByTitle(context, principal, supabase, title));
+    /** @param {string} paperId */
+    const referencesOf = async (paperId) => {
+      const res = await fetchReferences(context, principal, supabase, paperId);
+      if (res.statusCode !== 200) return [];
+      const papers = JSON.parse(res.body)?.data ?? [];
+      return papers.filter((/** @type {any} */ p) => p?.title).map((/** @type {any} */ p) => ({
+        title: p.title,
+        authors: (p.authors ?? []).slice(0, 3).map((/** @type {any} */ a) => a?.name ?? String(a)).filter(Boolean),
+        year: p.year ?? null,
+        doi: p.external_ids?.DOI ?? null,
+      }));
+    };
+    // By DOI first (an arXiv DOI by its arXiv id: Semantic Scholar doesn't resolve those DOIs), then,
+    // when that finds nothing, by title.
+    const doi = item.doi ? String(item.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").trim() : null;
+    const arxiv = doi?.match(/^10\.48550\/arxiv\.(.+)$/i)?.[1];
+    if (doi) references = await referencesOf(arxiv ? `ARXIV:${arxiv}` : `DOI:${doi}`);
+    if (references.length === 0 && item.title) {
+      const paperId = await lookup(String(item.title));
+      if (paperId) references = await referencesOf(paperId);
     }
   } catch {
     // Semantic Scholar unavailable: the PDF is the fallback.

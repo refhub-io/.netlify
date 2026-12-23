@@ -1,6 +1,7 @@
 // Tool results are stored and sent back to the model at most MAX_TOOL_RESULT_CHARS long. Cutting the
 // JSON text mid-way left it unreadable, to the model and to the chat's citations (refhub-io/refhub.io#447).
-// This keeps it valid JSON: long text is shortened first, then papers are dropped off the end of a list.
+// This keeps it valid JSON: long text is shortened first, then papers (or references) are dropped off
+// the end of a list.
 
 /** Steps for the longest a string may stay, longest first. */
 const STRING_CAPS = [4000, 2000, 1000, 400, 200, 100];
@@ -31,12 +32,18 @@ export function fitToolResult(text, max) {
     if (out.length <= max) return out;
   }
 
-  if (value && typeof value === "object" && !Array.isArray(value) && Array.isArray(value.papers)) {
-    const all = value.papers;
-    const total = typeof value.total === "number" ? value.total : all.length;
+  // A list of papers (search results) or references (paper_references): drop items off the end.
+  const listKey = value && typeof value === "object" && !Array.isArray(value)
+    ? ["papers", "references"].find((key) => Array.isArray(/** @type {Record<string, unknown>} */ (value)[key]))
+    : undefined;
+  if (listKey) {
+    const record = /** @type {Record<string, unknown>} */ (value);
+    const all = /** @type {unknown[]} */ (record[listKey]);
+    const total = typeof record.total === "number" ? record.total : all.length;
+    const advice = listKey === "papers" ? "ask for a narrower search or the next page for the rest" : "ask about the ones you need";
     // Fewest dropped that fits: find the largest prefix by halving.
     let lo = 0, hi = all.length;
-    const withFirst = (/** @type {number} */ n) => JSON.stringify({ ...value, papers: all.slice(0, n), truncated: true, note: `only the first ${n} of ${total} papers fit; ask for a narrower search or the next page for the rest` });
+    const withFirst = (/** @type {number} */ n) => JSON.stringify({ ...record, [listKey]: all.slice(0, n), truncated: true, note: `only the first ${n} of ${total} ${listKey} fit; ${advice}` });
     while (lo < hi) {
       const mid = Math.ceil((lo + hi) / 2);
       if (withFirst(mid).length <= max) lo = mid; else hi = mid - 1;

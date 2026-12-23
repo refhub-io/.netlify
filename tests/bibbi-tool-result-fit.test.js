@@ -33,6 +33,18 @@ describe("fitToolResult", () => {
     expect(value.note).toMatch(/only the first \d+ of 120 papers fit/);
   });
 
+  it("drops references off the end of a reference list the same way, and says so", () => {
+    const references = Array.from({ length: 100 }, (_, i) => ({ title: `Cited work number ${i} with a reasonably long title here`, authors: ["A. Author", "B. Author", "C. Author"], year: 2000 + (i % 20), doi: `10.1000/${i}`, in_vaults: [] }));
+    const out = fitToolResult(JSON.stringify({ item_id: "i1", source: "semantic_scholar", total: 100, references }), 12000);
+    expect(out.length).toBeLessThanOrEqual(12000);
+    const parsed = JSON.parse(out);
+    expect(parsed.references.length).toBeGreaterThan(20);
+    expect(parsed.references.length).toBeLessThan(100);
+    expect(parsed.references[0].title).toBe(references[0].title);
+    expect(parsed).toMatchObject({ truncated: true, item_id: "i1" });
+    expect(parsed.note).toMatch(new RegExp(`only the first ${parsed.references.length} of 100 references fit`));
+  });
+
   it("shortens a long single paper (notes, abstract) without losing its id or title", () => {
     const text = JSON.stringify({ id: "p1", title: "One long paper", notes: "n".repeat(30000), abstract: "a".repeat(9000) });
     const value = JSON.parse(fitToolResult(text, MAX));

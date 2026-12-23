@@ -116,3 +116,15 @@ describe("loadPaperText", () => {
     expect(text.text_layer).toBe(false);
   });
 });
+
+describe("deleteExpiredPdfTexts", () => {
+  it("deletes saved text older than 7 days, and keeps the rest", async () => {
+    const { deleteExpiredPdfTexts } = await import("../src/bibbi/pdfSource.js");
+    const db = fakeDb({ bibbi_pdf_texts: [
+      { id: "old", created_at: "2026-12-15T11:59:00.000Z" },
+      { id: "new", created_at: "2026-12-20T00:00:00.000Z" },
+    ] });
+    expect(await deleteExpiredPdfTexts(db, NOW)).toBe(1);
+    expect(db.tables.bibbi_pdf_texts.map((r) => r.id)).toEqual(["new"]);
+  });
+});

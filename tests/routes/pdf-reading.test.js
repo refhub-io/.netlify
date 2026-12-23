@@ -88,6 +88,22 @@ describe("GET …/references", () => {
     expect(parseBody(res).data.references[0].in_vaults.map((v) => v.vault_id)).toEqual(["v1"]);
   });
 
+  it("asks for an arXiv DOI by its arXiv id, which Semantic Scholar knows", async () => {
+    const fetchReferences = s2([{ title: "Some work", external_ids: {} }]);
+    await handlePaperReferences(db({ doi: "10.48550/arXiv.2205.14135" }), principal, CTX, "v1", "i1", { fetchReferences, loadPaperText: vi.fn() });
+    expect(fetchReferences).toHaveBeenCalledWith(CTX, principal, expect.anything(), "ARXIV:2205.14135");
+  });
+
+  it("tries the title when Semantic Scholar doesn't know the DOI", async () => {
+    const fetchReferences = vi.fn(async (_c, _p, _s, id) => (id.startsWith("DOI:")
+      ? { statusCode: 404, headers: {}, body: JSON.stringify({ error: { code: "paper_not_found" } }) }
+      : { statusCode: 200, headers: {}, body: JSON.stringify({ data: [{ title: "Found by title", external_ids: {} }] }) }));
+    const lookupPaper = vi.fn(async () => "S2-9");
+    const res = await handlePaperReferences(db({ doi: "10.9/unknown" }), principal, CTX, "v1", "i1", { fetchReferences, lookupPaper, loadPaperText: vi.fn() });
+    expect(lookupPaper).toHaveBeenCalledWith("A paper");
+    expect(parseBody(res).data).toMatchObject({ source: "semantic_scholar", references: [{ title: "Found by title" }] });
+  });
+
   it("looks the paper up by title when it has no DOI", async () => {
     const lookupPaper = vi.fn(async () => "S2-123");
     const fetchReferences = s2([{ title: "Some work", external_ids: {} }]);
@@ -97,7 +113,7 @@ describe("GET …/references", () => {
   });
 
   it("falls back to the PDF's References section when Semantic Scholar has nothing", async () => {
-    const res = await handlePaperReferences(db({ doi: "10.9/abc" }), principal, CTX, "v1", "i1", { fetchReferences: s2([]), loadPaperText: vi.fn(async () => TEXT) });
+    const res = await handlePaperReferences(db({ doi: "10.9/abc" }), principal, CTX, "v1", "i1", { fetchReferences: s2([]), lookupPaper: vi.fn(async () => null), loadPaperText: vi.fn(async () => TEXT) });
     const { data } = parseBody(res);
     expect(data.source).toBe("pdf");
     expect(data.references.map((r) => r.year)).toEqual([2020, 2021]);

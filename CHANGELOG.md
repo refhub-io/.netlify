@@ -6,6 +6,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.8.0] - 2026-12-23
+
+### Added
+- **bibbi reads PDFs** (refhub-io/refhub.io#447, slice 3).
+  - New read routes:
+    - `GET /vaults/:vaultId/items/:itemId/pdf/outline`, which lists the paper's sections with their pages;
+    - `GET …/pdf/text`, which returns a section or a page range as text with `[p.N]` markers, in parts of at most 8,000 characters;
+    - `GET …/references`, from Semantic Scholar (by DOI, an arXiv DOI by its arXiv id, else by title, up to 100), else parsed from the PDF. Each reference says which papers in your vaults it matches.
+  - The routes run as the service role and check vault access with `resolveVaultAccess`. Matches respect an API key's vault limits.
+  - New tools for bibbi: `pdf_outline`, `read_pdf` and `paper_references`. The prompt now describes a drill-down:
+    - a mention (`[[item:<id>]]` in your message) points at a paper directly;
+    - otherwise bibbi narrows down by metadata, then reads outlines, then only the sections a question needs;
+    - it opens at most 8 PDFs per question;
+    - it cites pages (`[[item:<id>|p.6]]`) and suggests cited papers for the inbox.
+- `src/bibbi/pdfText.js` extracts text per page with `unpdf` (a pdf.js build for servers), drops running headers and footers, joins hyphenated words, and finds sections by their headings. On 6 sample papers (two-column IEEE/Elsevier, arXiv, HAL, a 1995 journal paper), this took 0.3–0.7 s and about 110–130 MB.
+- `src/bibbi/pdfSource.js` takes your own Drive copy, else the paper's `pdf_url`, and keeps the text in refhub.io's `bibbi_pdf_texts` for 7 days, re-reading a Drive file that changed. The daily `bibbi-cleanup` job deletes expired rows. Needs refhub.io's migration `20261230000000_bibbi_pdf_texts.sql`.
+- `docs/API_USAGE.md` documents the three routes.
+
+### Changed
+- `get_paper` points at `pdf_outline` for the text, and the prompt no longer says bibbi can't read PDFs.
+- Drive file metadata includes `modifiedTime`.
+- `normalizePaperListRequest` takes a higher limit for internal callers. The public `/semantic-scholar/*` routes stay at 25.
+- Stored tool results that are too long drop references off the end of a list, as they already did for papers.
+- `api-routes.json` now lists 96 routes.
+
 ## [3.7.0] - 2026-12-23
 
 ### Added

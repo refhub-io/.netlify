@@ -534,6 +534,32 @@ No Google token is ever sent to the client: the API streams the file with your D
 | `413` | `pdf_too_large` | Over 20 MB, the most a download can stream; `details.drive_pdf_url` links to it in Drive |
 | `410` | `download_link_expired` | The link is older than a minute, or altered; request it again |
 
+### Reading a paper's PDF: outline, text, references
+
+These are for bibbi, and work for any API key with `vaults:read` (API 3.8.0+). The PDF is your own Google Drive copy of the paper (the vault copy's, else its library paper's), else the paper's `pdf_url`. A copy in another member's Drive is never read. The text is extracted once, split into sections by its headings, and kept for 7 days, so later reads are quick. A Drive file that changed is read again.
+
+```bash
+curl -sS -H "Authorization: Bearer $RHK" https://refhub-api.netlify.app/api/v1/vaults/$VAULT_ID/items/$ITEM_ID/pdf/outline
+curl -sS -H "Authorization: Bearer $RHK" "https://refhub-api.netlify.app/api/v1/vaults/$VAULT_ID/items/$ITEM_ID/pdf/text?section=s6"
+curl -sS -H "Authorization: Bearer $RHK" "https://refhub-api.netlify.app/api/v1/vaults/$VAULT_ID/items/$ITEM_ID/pdf/text?pages=3-5&part=2"
+curl -sS -H "Authorization: Bearer $RHK" https://refhub-api.netlify.app/api/v1/vaults/$VAULT_ID/items/$ITEM_ID/references
+```
+
+- `GET …/pdf/outline` returns `{ item_id, source: "drive"|"link", pages, text_layer, sections: [{ id, title, level, pages: [from, to], chars }] }`.
+  - Sections come from numbered headings in sequence (`3.2 Results`) and the usual unnumbered ones (Abstract, References, Appendix…), and a section includes its subsections.
+  - Without readable headings, the paper is split into groups of 3 pages.
+  - `text_layer: false` means a scan with no text.
+- `GET …/pdf/text` reads `section=<id>`, or `pages=<from>-<to>`, as `{ title, pages, text, part, parts, next_part }`. The text marks each page as `[p.N]`. A part is at most 8,000 characters, split between lines, so ask for `part=2` and so on until `next_part` is `null`.
+- `GET …/references` returns `{ source: "semantic_scholar"|"pdf", total, truncated, references: [{ title, authors, year, doi, in_vaults: [{ item_id, vault_id, vault }] }] }`, at most 120 references.
+  - They come from Semantic Scholar, by DOI (an arXiv DOI goes by its arXiv id), else by title, with the same keys, rate limit and OpenAlex fallback as `/semantic-scholar/references`, up to 100.
+  - Failing that, they come from the PDF's References section, each as `{ text, year, doi }`.
+  - `in_vaults` lists the papers in your vaults (those bibbi may read, and within an API key's vault limits) that match by DOI or title.
+- Errors:
+  - `no_pdf` (404); `pdf_not_found` (404, the file is gone from your Drive or in its trash);
+  - `pdf_not_reachable` (409, only another member has a copy); `google_drive_not_linked` (409);
+  - `pdf_too_large` (413, over 20 MB); `pdf_unreadable` (422, damaged or encrypted); `no_text_layer` (422, `…/pdf/text` on a scan);
+  - `pdf_link_failed` (502); `section_not_found` (404); `part_not_found` (400); `no_references` (404).
+
 ### Export a vault as JSON
 
 Requires scope: `vaults:export`
@@ -895,7 +921,7 @@ A proposal that fails part-way (for example a paper deleted after it was propose
 
 When the model asks for tools, run each one with `POST /api/v1/bibbi/conversations/:id/tool-calls/:callId`. That runs only calls from the chat's last assistant message, each only once (`404 tool_call_not_found`, `409 tool_call_done`). Then call `/bibbi/turn` again without a message to continue. After 8 tool rounds since the user's last message, the model gets no tools and has to answer. A tool on a vault bibbi may no longer read (the owner switched `bibbi_allowed` off, or the share was removed) answers the model `vault_not_available`, and the chat goes on.
 
-The tools are the API's own read routes, run as the user: `list_vaults` (with each vault's `visibility`), `search_papers` (each paper with its `section_id`), `get_paper`, `list_tags`, `list_relations`, `list_sections` and `find_papers` (Semantic Scholar). They read vaults the user owns, and vaults shared with them whose owner allowed bibbi.
+The tools are the API's own read routes, run as the user: `list_vaults` (with each vault's `visibility`), `search_papers` (each paper with its `section_id`), `get_paper`, `list_tags`, `list_relations`, `list_sections`, `find_papers` (Semantic Scholar), and, for reading papers, `pdf_outline`, `read_pdf` and `paper_references` (the routes above). They read vaults the user owns, and vaults shared with them whose owner allowed bibbi.
 
 Errors before streaming come as JSON:
 - `400 invalid_body`: a message is 1 to 8000 characters.

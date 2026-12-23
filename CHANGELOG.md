@@ -29,6 +29,7 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 - Drive file metadata includes `modifiedTime`.
 - `normalizePaperListRequest` takes a higher limit for internal callers. The public `/semantic-scholar/*` routes stay at 25.
 - Stored tool results that are too long drop references off the end of a list, as they already did for papers.
+- A chat's title shows a mentioned paper (`[[item:<id>]]`, from the chat's @) as `@` and its title, not the marker.
 - `api-routes.json` now lists 96 routes.
 
 ## [3.7.0] - 2026-12-23

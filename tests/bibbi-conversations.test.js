@@ -88,6 +88,13 @@ describe("appendMessage", () => {
     expect(m2).toMatchObject({ reasoning: "hmm", tool_calls: [{ id: "call_1" }] });
   });
 
+  it("names a chat with a mention after the mentioned paper's title, not its marker", async () => {
+    const db = world();
+    db.tables.bibbi_conversations.find((c) => c.id === "c-live").title = "";
+    await convo.appendMessage(db, "c-live", { role: "user", content: "future work in [[item:item-1]] and [[item:gone]]?" });
+    expect(db.tables.bibbi_conversations.find((c) => c.id === "c-live").title).toBe("future work in @Maps beat charts? and @paper?");
+  });
+
   it("retries a clash on seq a few times when several writes land at once", async () => {
     const db = world();
     const realFrom = db.from;

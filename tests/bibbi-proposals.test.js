@@ -278,3 +278,53 @@ describe("in the conversation", () => {
 });
 
 vi.restoreAllMocks();
+
+describe("tags for several papers in one proposal", () => {
+  const tagRoutes = () => fakeRoutes({
+    "GET /vaults/:vaultId/tags": () => res(200, [{ id: "t-maps", name: "maps" }]),
+    "POST /vaults/:vaultId/tags": (a) => res(201, { id: "t-new", name: JSON.parse(a.event.body).name }),
+    "POST /vaults/:vaultId/tags/attach": () => res(200, {}),
+    "POST /vaults/:vaultId/tags/detach": () => res(200, {}),
+  });
+
+  it("proposes the same tags for several papers as one card, naming them", async () => {
+    const db = world();
+    const out = await propose(db, "propose_tags", { vault_id: "v-own", item_ids: ["p1", "p2", "p3", "p1"], add: ["maps"] });
+    expect(out.ok).toBe(true);
+    expect(out.result.summary).toBe("tags: +maps on 3 papers: Maps beat charts?, Charts win, A third");
+    expect(db.tables.bibbi_proposals).toHaveLength(1);
+    expect(db.tables.bibbi_proposals[0].payload).toMatchObject({ item_ids: ["p1", "p2", "p3"], titles: ["Maps beat charts?", "Charts win", "A third"], add: ["maps"], remove: [] });
+  });
+
+  it("refuses papers outside the vault, an empty list, and more than 50", async () => {
+    const db = world();
+    expect((await propose(db, "propose_tags", { vault_id: "v-own", item_ids: ["p1", "s1"], add: ["maps"] })).result).toMatchObject({ error: "paper_not_found" });
+    expect((await propose(db, "propose_tags", { vault_id: "v-own", item_ids: [], add: ["maps"] })).result).toMatchObject({ error: "invalid_arguments" });
+    expect((await propose(db, "propose_tags", { vault_id: "v-own", add: ["maps"] })).result).toMatchObject({ error: "invalid_arguments" });
+    const many = Array.from({ length: 51 }, (_, i) => `p${i}`);
+    expect((await propose(db, "propose_tags", { vault_id: "v-own", item_ids: many, add: ["maps"] })).result).toMatchObject({ error: "invalid_arguments" });
+  });
+
+  it("approving tags every paper, creating a missing tag once", async () => {
+    const db = world();
+    const { routes, seen } = tagRoutes();
+    const { proposal } = await propose(db, "propose_tags", { vault_id: "v-own", item_ids: ["p1", "p2"], add: ["maps", "fresh"] });
+    const out = await approve(db, proposal.id, routes);
+    expect(parseBody(out).data.status).toBe("approved");
+    expect(seen.filter((s) => s.key === "POST /vaults/:vaultId/tags").map((s) => s.body)).toEqual([{ name: "fresh" }]);
+    expect(seen.filter((s) => s.key === "POST /vaults/:vaultId/tags/attach").map((s) => s.body)).toEqual([
+      { item_id: "p1", tag_ids: ["t-maps", "t-new"] },
+      { item_id: "p2", tag_ids: ["t-maps", "t-new"] },
+    ]);
+    expect(db.tables.bibbi_proposals[0].result).toMatchObject({ papers: 2, created: ["fresh"] });
+  });
+
+  it("still applies a waiting proposal stored for one paper (item_id)", async () => {
+    const db = world();
+    const { routes, seen } = tagRoutes();
+    const { proposal } = await propose(db, "propose_tags", { vault_id: "v-own", item_id: "p1", add: ["maps"] });
+    db.tables.bibbi_proposals[0].payload = { item_id: "p1", add: ["maps"], remove: [] };
+    expect(parseBody(await approve(db, proposal.id, routes)).data.status).toBe("approved");
+    expect(seen.filter((s) => s.key === "POST /vaults/:vaultId/tags/attach").map((s) => s.body)).toEqual([{ item_id: "p1", tag_ids: ["t-maps"] }]);
+  });
+});

@@ -899,7 +899,7 @@ A chat is kept **7 days after its last message**. After that every route answers
 
 ### Proposals
 
-bibbi never changes the library by itself. Its propose tools (`propose_tags`, `propose_relation`, `propose_inbox_capture`, `propose_note`, `propose_paper_state`, `propose_sections`, `propose_visibility`) check the change and store a **proposal**. Running such a tool call answers the model `{ proposal_id, status: "pending", summary }`, and the tool-call route's response includes the `proposal`. `GET /bibbi/conversations/:id` returns the chat's `proposals`, oldest first, and so does the JSON export.
+bibbi never changes the library by itself. (`propose_tags` takes one paper, `item_id`, or up to 50, `item_ids`, all getting the same tags, as one proposal.) Its propose tools (`propose_tags`, `propose_relation`, `propose_inbox_capture`, `propose_note`, `propose_paper_state`, `propose_sections`, `propose_visibility`) check the change and store a **proposal**. Running such a tool call answers the model `{ proposal_id, status: "pending", summary }`, and the tool-call route's response includes the `proposal`. `GET /bibbi/conversations/:id` returns the chat's `proposals`, oldest first, and so does the JSON export.
 
 - `POST /bibbi/proposals/:id/approve` runs it once, as the user, with edit access checked again. The answer is the proposal with `status: "approved"` and its `result`, or `status: "failed"` and an `error` when the change can't be made any more (access lost, paper gone, a relation that already exists). `409 proposal_decided` if it was already decided, `404 proposal_not_found` if it isn't yours.
 - `POST /bibbi/proposals/:id/reject` marks it rejected; nothing runs.

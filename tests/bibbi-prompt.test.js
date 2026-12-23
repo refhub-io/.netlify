@@ -35,6 +35,7 @@ describe("bibbi's system prompt", () => {
     expect(prompt).toMatch(/never say something is done until a tool result says it was approved/);
     expect(prompt).toMatch(/you never edit or remove what the user wrote/);
     expect(prompt).toMatch(/propose_sections/);
+    expect(prompt).toMatch(/several papers the same way[^\n]*one propose_tags with item_ids/);
     expect(prompt).toMatch(/visibility only when the user asks/);
     expect(prompt).not.toMatch(/change vault settings/);
     expect(prompt).not.toMatch(/can't read pdf/i);

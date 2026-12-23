@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.8.1] - 2026-12-23
+
+### Changed
+- **bibbi tags several papers in one suggestion** (refhub-io/refhub.io#447).
+  - `propose_tags` takes `item_ids` (up to 50 papers, all getting the same tags) as well as `item_id`.
+  - Several papers make one card: its summary names the first three and how many more, and its payload lists `item_ids` and their `titles`.
+  - Approving tags each paper and creates a missing tag once. An older proposal stored for one paper (`item_id`) still applies.
+  - The prompt asks for one `propose_tags` per set of papers, deciding from what `search_papers` already shows, and saying exactly how many papers each card covers.
+- Found testing with a real model (qwen3-coder): it made one card per paper, one per tool step, ran out of steps after 3 of 5 papers, and then said it had tagged all 5. With this change it made one card for all 6 matching papers.
 ## [3.9.0] - 2026-12-23
 
 ### Changed

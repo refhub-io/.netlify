@@ -95,6 +95,13 @@ describe("appendMessage", () => {
     expect(db.tables.bibbi_conversations.find((c) => c.id === "c-live").title).toBe("future work in @Maps beat charts? and @paper?");
   });
 
+  it("never names a chat after a paper in a vault bibbi can't read for its owner", async () => {
+    const db = world();
+    db.tables.bibbi_conversations.find((c) => c.id === "c-live").title = "";
+    await convo.appendMessage(db, "c-live", { role: "user", content: "what about [[item:item-2]]" });
+    expect(db.tables.bibbi_conversations.find((c) => c.id === "c-live").title).toBe("what about @paper");
+  });
+
   it("retries a clash on seq a few times when several writes land at once", async () => {
     const db = world();
     const realFrom = db.from;

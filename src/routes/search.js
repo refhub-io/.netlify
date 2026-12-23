@@ -10,7 +10,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse } from "../http.js";
-import { READABLE_PAPERS, VAULT_PUBLICATION_SELECT, fetchAllRows, fetchPage, fetchRelationsTouching, parsePagination, stripDoiPrefix } from "./utils.js";
+import { READABLE_PAPERS, VAULT_PUBLICATION_SELECT, fetchAllRows, fetchPage, fetchRelationsTouching, fetchRowsForIds, parsePagination, stripDoiPrefix } from "./utils.js";
 
 const VALID_SORT_FIELDS = ["created_at", "updated_at", "year", "title"];
 
@@ -60,43 +60,43 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
     }
   }
 
-  let query = supabase
+  // Words (refhub-io/refhub.io#447): search_vault_paper_ids finds the papers with every word of q, or
+  // the most of them, best first, in what the caller may read. The other filters apply on top, and
+  // the results keep that order unless a sort is asked for.
+  if (params.q && params.q.trim()) {
+    const { data: hits, error: searchError } = await supabase.rpc("search_vault_paper_ids", { p_vault_id: vaultId, p_query: params.q });
+    if (searchError) throw searchError;
+    let ids = (hits ?? []).map((hit) => String(hit.id));
+    if (tagFilterIds) {
+      const tagged = new Set(tagFilterIds);
+      ids = ids.filter((id) => tagged.has(id));
+    }
+    if (ids.length === 0) {
+      return json(200, { data: [], meta: { request_id: context.requestId, vault_id: vaultId, total: 0, page, per_page: perPage } });
+    }
+    const rank = new Map(ids.map((id, i) => [id, i]));
+    const fetched = await fetchRowsForIds(ids, (batch) => withFilters(supabase.from(READABLE_PAPERS).select(VAULT_PUBLICATION_SELECT).eq("vault_id", vaultId).in("id", batch), params).order("id", { ascending: true }));
+    const rows = fetched.filter((row) => rank.has(String(row.id)));
+    const explicitSort = VALID_SORT_FIELDS.includes(requestedSort);
+    rows.sort((a, b) => {
+      if (!explicitSort) return (rank.get(String(a.id)) ?? 0) - (rank.get(String(b.id)) ?? 0);
+      const x = /** @type {any} */ (a)[sortField];
+      const y = /** @type {any} */ (b)[sortField];
+      const order = x === y ? 0 : x === null || x === undefined ? 1 : y === null || y === undefined ? -1 : x < y ? -1 : 1;
+      return (ascending ? order : -order) || String(a.id).localeCompare(String(b.id));
+    });
+    return json(200, {
+      data: rows.slice(from, to + 1),
+      meta: { request_id: context.requestId, vault_id: vaultId, total: rows.length, page, per_page: perPage },
+    });
+  }
+
+  let query = withFilters(supabase
     .from(READABLE_PAPERS)
     .select(VAULT_PUBLICATION_SELECT, { count: "exact" })
-    .eq("vault_id", vaultId);
+    .eq("vault_id", vaultId), params);
 
   if (tagFilterIds) query = query.in("id", tagFilterIds);
-
-  if (params.q) {
-    // Strip PostgREST filter-syntax characters (commas, parens) from q before
-    // interpolating into the OR filter, preventing filter injection.
-    const safeQ = params.q.replace(/[(),]/g, " ").trim();
-    if (safeQ) {
-      query = query.or(`title.ilike.%${safeQ}%,abstract.ilike.%${safeQ}%`);
-    }
-  }
-
-  if (params.author) {
-    // authors is a text[] column; use array-containment (exact element match)
-    query = query.contains("authors", [params.author]);
-  }
-
-  if (params.year) {
-    const yr = parseInt(params.year, 10);
-    if (!isNaN(yr)) query = query.eq("year", yr);
-  }
-
-  if (params.doi) {
-    // DOIs are case-insensitive, and a caller may pass a doi.org URL or a `doi:` prefix. ilike with
-    // LIKE's wildcards escaped is a case-insensitive exact match; PostgREST reads `*` as a wildcard
-    // it can't escape, so a DOI with one (very rare) stays an exact, case-sensitive match.
-    const doi = stripDoiPrefix(params.doi);
-    query = doi.includes("*") ? query.eq("doi", doi) : query.ilike("doi", doi.replace(/[\\%_]/g, "\\$&"));
-  }
-
-  if (params.type) {
-    query = query.eq("publication_type", params.type);
-  }
 
   const { data, error, count } = await fetchPage(query.order(sortField, { ascending }).order("id", { ascending: true }), from, to);
 
@@ -112,6 +112,39 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
       per_page: perPage,
     },
   });
+}
+
+/**
+ * The author, year, DOI and type filters of a search, on a query of the readable papers.
+ * @template Q
+ * @param {Q} query
+ * @param {Record<string, string | undefined>} params
+ * @returns {Q}
+ */
+function withFilters(query, params) {
+  let q = /** @type {any} */ (query);
+  if (params.author) {
+    // authors is a text[] column; use array-containment (exact element match)
+    q = q.contains("authors", [params.author]);
+  }
+
+  if (params.year) {
+    const yr = parseInt(params.year, 10);
+    if (!isNaN(yr)) q = q.eq("year", yr);
+  }
+
+  if (params.doi) {
+    // DOIs are case-insensitive, and a caller may pass a doi.org URL or a `doi:` prefix. ilike with
+    // LIKE's wildcards escaped is a case-insensitive exact match; PostgREST reads `*` as a wildcard
+    // it can't escape, so a DOI with one (very rare) stays an exact, case-sensitive match.
+    const doi = stripDoiPrefix(params.doi);
+    q = doi.includes("*") ? q.eq("doi", doi) : q.ilike("doi", doi.replace(/[\\%_]/g, "\\$&"));
+  }
+
+  if (params.type) {
+    q = q.eq("publication_type", params.type);
+  }
+  return q;
 }
 
 // ─── Stats ────────────────────────────────────────────────────────────────────

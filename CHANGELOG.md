@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.9.0] - 2026-12-23
+
+### Changed
+- **Search by words** (refhub-io/refhub.io#447, found testing bibbi with a real model). `q` on `/vaults/:vaultId/search` and `/items` used to match only as one phrase in the title or abstract, so a question in plain words (bibbi's searches) found nothing. It now goes through refhub.io's `search_vault_paper_ids`: papers with every word, in any order, in the title, abstract, authors, venue or keywords, ignoring filler words, with part of a word matching. When none has every word, it returns the ones with the most words. Results are best first unless `sort` is given, and paging and the tag, author, year, DOI and type filters work as before. Needs refhub.io's migration `20261231000000_word_search.sql` applied first.
+- `src/generated/database.ts` synced with refhub.io's types (the new search functions).
+- bibbi's prompt now says what search does: it finds papers with all the words, or the most of them, best first. The line from 3.8.0 saying it matches one phrase is gone.
 ## [3.8.0] - 2026-12-23
 
 ### Added

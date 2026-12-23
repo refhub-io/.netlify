@@ -472,6 +472,12 @@ Requires scope: `vaults:read`
 
 `GET /api/v1/vaults/<VAULT_ID>/items` and `GET /api/v1/vaults/<VAULT_ID>/search` support `page`, `per_page` (or `limit` alias), `q`, `author`, `year`, `doi`, `tag` (or `tag_id` alias), `type`, `sort`, and `order`.
 
+`q` searches by words (API 3.9.0+), through refhub.io's `search_vault_paper_ids`:
+- It finds papers with every word of the query, in any order, in their title, abstract, authors, venue or keywords.
+- Filler words ("and", "in", "the"…) are ignored, and part of a word matches ("flash" finds FlashAttention).
+- When no paper has every word, the ones with the most words come back instead.
+- Results are best first, unless `sort` is given. The other filters apply on top.
+
 ### Update an item
 
 Requires scope: `vaults:write`

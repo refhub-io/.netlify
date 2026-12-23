@@ -17,6 +17,18 @@ describe("cleanPages", () => {
     expect(cleaned[1]).toContain("2 RELATED WORK");
   });
 
+  it("drops a running header that lands mid-page too (two-column text puts it anywhere)", () => {
+    const header = "SACHA ET AL.: THE ROLE OF UNCERTAINTY IN VISUAL ANALYTICS";
+    const pages = [
+      `${header}\nIntro text here.\nMore intro.`,
+      `${header}\nMethod text.\nMore method.`,
+      `[1] A. B. First reference.\n[2] B. C. Second.\n[3] C. D. Third.\n${header}\n[4] D. E. Right column.\n[5] E. F. Fifth.\n[6] F. G. Sixth.`,
+      `${header}\nConclusion.\nThe end.`,
+    ];
+    expect(cleanPages(pages).every((p) => !p.includes("SACHA ET AL."))).toBe(true);
+    expect(cleanPages(pages)[2]).toContain("[4] D. E. Right column.");
+  });
+
   it("joins a word hyphenated across a line break", () => {
     expect(cleanPages(paper)[1]).toContain("transformation of graphs");
   });

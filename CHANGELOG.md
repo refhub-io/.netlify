@@ -31,6 +31,10 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 - Stored tool results that are too long drop references off the end of a list, as they already did for papers.
 - A chat's title shows a mentioned paper (`[[item:<id>]]`, from the chat's @) as `@` and its title, not the marker.
 - `api-routes.json` now lists 96 routes.
+- A question gets 10 tool rounds, up from 8, so a drill-down fits for a model that calls one tool at a time. The prompt asks bibbi to call several tools at once. When the rounds run out, the model is told to answer from what it has read, and a tool call written out as text (as qwen3-coder did once in testing) is kept out of the saved answer, with a line that bibbi ran out of steps.
+
+### Fixed (found testing with a real model)
+- A reference parsed from a PDF could "match" the citing paper itself: an IEEE running header with the paper's title had landed mid-column in the References. Long running headers are now removed wherever they appear on a page, and a paper's references never match the paper itself.
 
 ## [3.7.0] - 2026-12-23
 

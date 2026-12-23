@@ -49,9 +49,10 @@ export function parsePdfReferences(text) {
  * @param {string} userId
  * @param {R[]} references
  * @param {Set<string> | null} [restrictedVaultIds] an API key's vault limits: only these vaults are matched
+ * @param {string | null} [citingItemId] the paper whose references these are: never matched to itself
  * @returns {Promise<(R & { in_vaults: { item_id: string; vault_id: string; vault: string }[] })[]>}
  */
-export async function matchReferencesToVaults(admin, userId, references, restrictedVaultIds = null) {
+export async function matchReferencesToVaults(admin, userId, references, restrictedVaultIds = null, citingItemId = null) {
   const vaultIds = (await listReadableVaultIds(admin, userId)).filter((id) => !restrictedVaultIds || restrictedVaultIds.has(id));
   if (vaultIds.length === 0 || references.length === 0) return references.map((r) => ({ ...r, in_vaults: [] }));
   const { data: vaultRows, error } = await admin.from("vaults").select("id, name").in("id", vaultIds);
@@ -75,6 +76,7 @@ export async function matchReferencesToVaults(admin, userId, references, restric
       const haystack = ` ${normalizeTitle(reference.text)} `;
       for (const title of titles) if (haystack.includes(` ${title} `)) for (const paper of byTitle.get(title)) found.set(paper.id, paper);
     }
+    if (citingItemId) found.delete(citingItemId);
     const in_vaults = [...found.values()].map((p) => ({ item_id: String(p.id), vault_id: String(p.vault_id), vault: vaultNames.get(String(p.vault_id)) ?? "" }));
     return { ...reference, in_vaults };
   });

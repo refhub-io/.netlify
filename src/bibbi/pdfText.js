@@ -38,8 +38,8 @@ export function hasTextLayer(/** @type {string[]} */ pages) {
 
 /**
  * Pages without running headers and footers (a line among a page's first or last two that recurs,
- * page numbers aside, on at least half the pages, and on 3 or more), and with words hyphenated
- * across a line break joined.
+ * page numbers aside, on at least half the pages, and on 3 or more; a long one is also dropped where
+ * it appears mid-page), and with words hyphenated across a line break joined.
  * @param {string[]} pages
  * @returns {string[]}
  */
@@ -59,7 +59,14 @@ export function cleanPages(pages) {
     const lines = page.split("\n");
     const nonEmpty = lines.map((l, j) => (l.trim() ? j : -1)).filter((j) => j >= 0);
     const edgeIndexes = new Set([...nonEmpty.slice(0, 2), ...nonEmpty.slice(-2)]);
-    const kept = lines.filter((line, j) => !(edgeIndexes.has(j) && running.has(key(line)) && edges[i].has(key(line))));
+    // A substantial running header (12+ characters) goes wherever it is: two-column text can put it
+    // mid-page. A short one (a page number) only at the page's edges, so numbers in tables stay.
+    const kept = lines.filter((line, j) => {
+      const k = key(line);
+      if (!running.has(k)) return true;
+      if (k.length >= 12) return false;
+      return !(edgeIndexes.has(j) && edges[i].has(k));
+    });
     return kept.join("\n").replace(/([A-Za-z])-\n([a-z])/g, "$1$2");
   });
 }

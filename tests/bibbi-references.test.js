@@ -71,6 +71,11 @@ describe("matchReferencesToVaults", () => {
     ]);
   });
 
+  it("never matches a reference to the citing paper itself", async () => {
+    const refs = await matchReferencesToVaults(db(), "me", [{ text: "D. Kahneman. Subjective probability. THE MENTAL MAP AND MEMORABILITY IN DYNAMIC GRAPHS 1974.", doi: null }], null, "p1");
+    expect(refs[0].in_vaults).toEqual([]);
+  });
+
   it("only matches in the vaults an API key is limited to", async () => {
     const refs = await matchReferencesToVaults(db(), "me", [{ title: "The mental map and memorability in dynamic graphs", doi: "10.1109/tvcg.2014.1" }], new Set(["v2"]));
     expect(refs[0].in_vaults).toEqual([{ item_id: "p2", vault_id: "v2", vault: "shared, allowed" }]);

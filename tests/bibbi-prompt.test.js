@@ -48,6 +48,7 @@ describe("bibbi's system prompt", () => {
     expect(prompt).toMatch(/pdf_outline[\s\S]*read_pdf/);
     expect(prompt).toMatch(/future work[^\n]*discussion/i);
     expect(prompt).toMatch(/at most 8 pdfs/i);
+    expect(prompt).toMatch(/10 tool steps[^\n]*several tools at once/);
     expect(prompt).toContain("[[item:<id>|p.6]]");
     expect(prompt).toMatch(/paper_references[\s\S]*propose_inbox_capture/);
   });

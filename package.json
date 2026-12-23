@@ -1,7 +1,7 @@
 {
   "name": "@refhub/api",
   "private": true,
-  "version": "3.7.1",
+  "version": "3.8.1",
   "type": "module",
   "description": "refhub netlify api",
   "scripts": {
@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.89.0",
-    "pdf-parse": "^1.1.4"
+    "pdf-parse": "^1.1.4",
+    "unpdf": "^3.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

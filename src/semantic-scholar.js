@@ -258,7 +258,7 @@ export function isRefHubApiKeyValue(value) {
  * @param {JsonBody} body
  * @returns {Normalized<"invalid_paper_id" | "invalid_limit", { seedPaperId: string; limit: number }>}
  */
-export function normalizePaperListRequest(body) {
+export function normalizePaperListRequest(body, maxLimit = MAX_PAPER_LIST_LIMIT) {
   const seedPaperId = typeof body?.paper_id === "string" ? body.paper_id.trim() : "";
   if (!seedPaperId) {
     return {
@@ -280,14 +280,14 @@ export function normalizePaperListRequest(body) {
   if (!Number.isInteger(rawLimit)) {
     return {
       error: "invalid_limit",
-      message: `limit must be an integer between 1 and ${MAX_PAPER_LIST_LIMIT}`,
+      message: `limit must be an integer between 1 and ${maxLimit}`,
     };
   }
 
-  if (rawLimit < 1 || rawLimit > MAX_PAPER_LIST_LIMIT) {
+  if (rawLimit < 1 || rawLimit > maxLimit) {
     return {
       error: "invalid_limit",
-      message: `limit must be an integer between 1 and ${MAX_PAPER_LIST_LIMIT}`,
+      message: `limit must be an integer between 1 and ${maxLimit}`,
     };
   }
 

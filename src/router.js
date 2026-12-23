@@ -26,6 +26,7 @@ import { handleCreateSection, handleDeleteSection, handleListSections, handleUpd
 import { handleSemanticScholarRoute } from "./routes/semantic-scholar.js";
 import { handleGetBibbiSettings, handleListBibbiModels, handlePutBibbiSettings } from "./routes/bibbi-settings.js";
 import { handleRunToolCall } from "./routes/bibbi-tool-calls.js";
+import { handlePaperReferences, handlePdfOutline, handlePdfText } from "./routes/pdf-reading.js";
 import { handleCreateConversation, handleDeleteConversation, handleExportConversation, handleGetConversation, handleListConversations } from "./routes/bibbi-conversations.js";
 import { handleAttachTags, handleCreateTag, handleDeleteTag, handleDetachTags, handleListTags, handleUpdateTag } from "./routes/tags.js";
 import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDeleteVault, handleDeleteVaultShare, handleListVaultShares, handleListVaults, handleReadVault, handleUpdateVault, handleUpdateVaultShare, handleUpdateVaultVisibility } from "./routes/vaults.js";
@@ -235,6 +236,13 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event, params }) => handleCompletePdfDriveUpload(supabase, principal, context, event, params.vaultId, params.itemId) },
   { method: "GET", path: "/vaults/:vaultId/items/:itemId/pdf/content", serviceRole: "uses the caller's stored Google Drive tokens server-side; vault access is checked by resolveVaultAccess", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, params }) => handleGetItemPdfContent(supabase, principal, context, params.vaultId, params.itemId) },
+  // bibbi reads PDFs (refhub-io/refhub.io#447): a paper's outline, a section of its text, its references.
+  { method: "GET", path: "/vaults/:vaultId/items/:itemId/pdf/outline", serviceRole: "reads the caller's own Google Drive copy with their stored tokens and keeps the text in bibbi_pdf_texts, both the service role's; vault access is checked by resolveVaultAccess", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, params }) => handlePdfOutline(supabase, principal, context, params.vaultId, params.itemId) },
+  { method: "GET", path: "/vaults/:vaultId/items/:itemId/pdf/text", serviceRole: "reads the caller's own Google Drive copy with their stored tokens and keeps the text in bibbi_pdf_texts, both the service role's; vault access is checked by resolveVaultAccess", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, params, event }) => handlePdfText(supabase, principal, context, params.vaultId, params.itemId, event) },
+  { method: "GET", path: "/vaults/:vaultId/items/:itemId/references", serviceRole: "Semantic Scholar keys and rate limits, the caller's own Drive copy and bibbi_pdf_texts are the service role's; vault access is checked by resolveVaultAccess", scope: API_SCOPES.READ,
+    run: ({ supabase, principal, context, params }) => handlePaperReferences(supabase, principal, context, params.vaultId, params.itemId) },
   // before /items/:itemId, so "state" isn't read as a paper id
   { method: "PATCH", path: "/vaults/:vaultId/items/state", scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleUpdateItemStates(supabase, principal, context, params.vaultId, event) },

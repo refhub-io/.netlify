@@ -93,7 +93,7 @@ const READ_TOOLS = [
   },
   {
     name: "get_paper",
-    description: "Read one paper in full: all its metadata, the whole abstract and the user's notes, and whether it has a PDF. PDF text itself can't be read yet.",
+    description: "Read one paper in full: all its metadata, the whole abstract and the user's notes, and whether it has a PDF. For the paper's text, use pdf_outline, then read_pdf.",
     parameters: {
       type: "object",
       properties: { vault_id: vaultParam, item_id: { type: "string", description: "The paper's id, from search_papers." } },
@@ -159,6 +159,68 @@ const READ_TOOLS = [
       })),
     }),
     summary: (args) => `finding_papers: "${cut(args.query, 40)}"`,
+  },
+  {
+    name: "pdf_outline",
+    description: "A paper's PDF outline: its sections (id, title, level, pages, length) and page count. Open it before read_pdf, and only for papers the question is about. It reads the user's own Google Drive copy, else the paper's PDF link; an error says why a PDF can't be read.",
+    parameters: {
+      type: "object",
+      properties: { vault_id: vaultParam, item_id: { type: "string", description: "The paper's id, from search_papers or a [[item:…]] mention." } },
+      required: ["vault_id", "item_id"],
+      additionalProperties: false,
+    },
+    kind: "read",
+    route: { method: "GET", path: "/vaults/:vaultId/items/:itemId/pdf/outline" },
+    toRequest: (args) => ({ params: { vaultId: args.vault_id, itemId: args.item_id } }),
+    shape: (data) => data,
+    summary: (_args, ctx) => `opening_pdf${IN_VAULT(ctx)}`,
+  },
+  {
+    name: "read_pdf",
+    description: "Read one section of a paper's PDF (section_id from pdf_outline), or a range of pages, as text with [p.N] page markers. A long section comes in parts: ask for next_part only if you need more. Read only the sections the question needs.",
+    parameters: {
+      type: "object",
+      properties: {
+        vault_id: vaultParam,
+        item_id: { type: "string", description: "The paper's id." },
+        section_id: { type: "string", description: "A section id from pdf_outline, e.g. s4." },
+        from_page: { type: "integer", description: "First page, when reading pages instead of a section." },
+        to_page: { type: "integer", description: "Last page, when reading pages instead of a section." },
+        part: { type: "integer", description: "Which part of a long section (from next_part). Default 1." },
+      },
+      required: ["vault_id", "item_id"],
+      additionalProperties: false,
+    },
+    kind: "read",
+    route: { method: "GET", path: "/vaults/:vaultId/items/:itemId/pdf/text" },
+    toRequest: (args) => {
+      /** @type {Record<string, string>} */
+      const query = {};
+      if (args.section_id) query.section = String(args.section_id);
+      else if (args.from_page) query.pages = `${Math.max(1, Math.floor(Number(args.from_page)))}-${Math.max(1, Math.floor(Number(args.to_page ?? args.from_page)))}`;
+      if (args.part && Number(args.part) > 1) query.part = String(Math.floor(Number(args.part)));
+      return { params: { vaultId: args.vault_id, itemId: args.item_id }, query };
+    },
+    shape: (data) => data,
+    summary: (args, ctx) => `reading_pdf${args.section_id ? `: ${cut(args.section_id, 20)}` : args.from_page ? `: pages ${args.from_page}–${args.to_page ?? args.from_page}` : ""}${IN_VAULT(ctx)}`,
+  },
+  {
+    name: "paper_references",
+    description: "The papers a paper cites: title, authors, year and DOI from Semantic Scholar (else parsed from its PDF's References), each with the user's vaults it's already in (in_vaults). Use it to find cited work worth following up.",
+    parameters: {
+      type: "object",
+      properties: { vault_id: vaultParam, item_id: { type: "string", description: "The paper's id." } },
+      required: ["vault_id", "item_id"],
+      additionalProperties: false,
+    },
+    kind: "read",
+    route: { method: "GET", path: "/vaults/:vaultId/items/:itemId/references" },
+    toRequest: (args) => ({ params: { vaultId: args.vault_id, itemId: args.item_id } }),
+    shape: (data) => ({
+      ...data,
+      references: (Array.isArray(data?.references) ? data.references : []).map((/** @type {any} */ r) => (r.text ? { ...r, text: cut(r.text, 300) } : r)),
+    }),
+    summary: (_args, ctx) => `reading_references${IN_VAULT(ctx)}`,
   },
 ];
 

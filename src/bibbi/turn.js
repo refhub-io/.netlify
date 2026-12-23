@@ -143,6 +143,21 @@ export function buildHistory(messages, provider) {
   return out;
 }
 
+/** The last word when a question has used all its tool steps. */
+const OUT_OF_STEPS = `you have no more tool steps for this question. answer now from what you've read so far, and say what you couldn't get to. don't call or write out any tool calls.`;
+
+/**
+ * An answer without tool calls written out as text (<tool_call>…</tool_call>, as some models do
+ * instead of calling the tool). When nothing else is left, a line saying bibbi ran out of steps.
+ * @param {string} text
+ */
+export function withoutWrittenToolCalls(text) {
+  if (!/<tool_call>/i.test(text)) return text;
+  const kept = text.replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/gi, "").trim();
+  const note = "_i ran out of steps before i could finish this: ask me to continue, or to narrow it down._";
+  return kept ? `${kept}\n\n${note}` : note;
+}
+
 /** Tool-calling assistant messages since the user last spoke. @param {Message[]} messages */
 function toolRoundsSinceUser(messages) {
   let rounds = 0;
@@ -184,7 +199,10 @@ export async function* streamTurn(prepared, { signal, deadlineMs, deps = {} } = 
   const vaults = (vaultRows ?? []).filter((v) => !v.archived_at).map((v) => ({ id: String(v.id), name: String(v.name) }));
   const scopeVault = vaults.find((v) => v.id === conversation.vault_id) ?? null;
   const system = buildSystemPrompt({ vaults, scopeVault, now: new Date() });
-  const tools = toolRoundsSinceUser(messages) >= MAX_TOOL_ROUNDS ? [] : toolDefinitions();
+  const outOfSteps = toolRoundsSinceUser(messages) >= MAX_TOOL_ROUNDS;
+  const tools = outOfSteps ? [] : toolDefinitions();
+  // Without tools, say so: some models otherwise write the next call out as text.
+  const lastWord = outOfSteps ? [{ role: "system", content: OUT_OF_STEPS }] : [];
 
   const inner = new AbortController();
   let timedOut = false;
@@ -206,7 +224,7 @@ export async function* streamTurn(prepared, { signal, deadlineMs, deps = {} } = 
       baseUrl: own.baseUrl,
       model: settings.model,
       reasoningEffort: settings.reasoning_effort,
-      messages: [{ role: "system", content: system }, ...buildHistory(messages, settings.provider)],
+      messages: [{ role: "system", content: system }, ...buildHistory(messages, settings.provider), ...lastWord],
       tools,
       signal: inner.signal,
     })) {
@@ -239,7 +257,7 @@ export async function* streamTurn(prepared, { signal, deadlineMs, deps = {} } = 
   }
 
   if (own.status === "failing") await markProviderKeyStatus(admin, principal.userId, settings.provider, "ok", null);
-  const stored = await appendMessage(admin, conversation.id, { role: "assistant", content: text, reasoning, tool_calls: calls, usage });
+  const stored = await appendMessage(admin, conversation.id, { role: "assistant", content: withoutWrittenToolCalls(text), reasoning, tool_calls: calls, usage });
   if (calls.length) yield { type: "tool_calls", calls };
   yield { type: "done", message_id: stored.id, usage };
 }

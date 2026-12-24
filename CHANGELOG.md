@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.10.1] - 2026-12-24
+
+### Changed
+- bibbi's prompt asks it to put LaTeX in a fenced code block marked `latex`, so the chat shows it highlighted with a copy button (refhub-io/refhub.io#447). Found testing with qwen3-coder: it wrote its LaTeX paragraph as plain text.
+
 ## [3.10.0] - 2026-12-24
 
 ### Added

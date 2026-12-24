@@ -483,6 +483,34 @@ describe("handleMergeInboxItem", () => {
     expect(parseBody(res).data).toEqual({ id: "item-1", filed_publication_id: "pub-1" });
   });
 
+  it("merges into a vault copy that has no library record (forks, imports), in its own column", async () => {
+    const { supabase, captured } = makeCapturingSupabaseMulti({
+      inbox_items: [
+        { data: { id: "item-1", status: "pending", duplicate_of_publication_id: null, duplicate_of_vault_publication_id: "vp-1" }, error: null },
+        { data: { id: "item-1", filed_publication_id: null, filed_vault_publication_id: "vp-1" }, error: null },
+      ],
+    }, ["inbox_items"]);
+
+    const res = await handleMergeInboxItem(supabase, makeApiKeyPrincipal(), CTX, "item-1");
+
+    expect(res.statusCode).toBe(200);
+    expect(captured.inbox_items.updates).toEqual([{ status: "merged", filed_publication_id: null, filed_vault_publication_id: "vp-1" }]);
+    expect(parseBody(res).data).toEqual({ id: "item-1", filed_publication_id: null, filed_vault_publication_id: "vp-1" });
+  });
+
+  it("merging into a library record clears the copy column", async () => {
+    const { supabase, captured } = makeCapturingSupabaseMulti({
+      inbox_items: [
+        { data: { id: "item-1", status: "pending", duplicate_of_publication_id: "pub-1", duplicate_of_vault_publication_id: null }, error: null },
+        { data: { id: "item-1", filed_publication_id: "pub-1", filed_vault_publication_id: null }, error: null },
+      ],
+    }, ["inbox_items"]);
+
+    await handleMergeInboxItem(supabase, makeApiKeyPrincipal(), CTX, "item-1");
+
+    expect(captured.inbox_items.updates).toEqual([{ status: "merged", filed_publication_id: "pub-1", filed_vault_publication_id: null }]);
+  });
+
   it("returns 409 when the item stops being pending between the check and the update (race)", async () => {
     const supabase = makeMockSupabaseMulti({
       inbox_items: [

@@ -25,7 +25,7 @@ vi.mock("../src/semantic-scholar.js", async (importOriginal) => {
 // CrossRef comes first for doi-metadata (refhub.io#268): mocked, so no test reaches the network.
 vi.mock("../src/routes/import.js", async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, fetchFromCrossRef: vi.fn() };
+  return { ...actual, fetchFromCrossRef: vi.fn(), fetchFromDataCite: vi.fn() };
 });
 
 vi.mock("../src/openalex.js", async (importOriginal) => {
@@ -43,7 +43,7 @@ vi.mock("../src/openalex.js", async (importOriginal) => {
 });
 
 import { authenticateApiKey, authenticateManagementUser } from "../src/auth.js";
-import { fetchFromCrossRef } from "../src/routes/import.js";
+import { fetchFromCrossRef, fetchFromDataCite } from "../src/routes/import.js";
 import {
   fetchSemanticScholarDoiMetadata,
   fetchSemanticScholarSearch,
@@ -87,6 +87,7 @@ describe("doi-metadata route: OpenAlex primary, Semantic Scholar fallback", () =
     vi.mocked(authenticateApiKey).mockReset();
     vi.mocked(fetchSemanticScholarDoiMetadata).mockReset();
     vi.mocked(fetchOpenAlexDoiMetadata).mockReset();
+    vi.mocked(fetchFromDataCite).mockReset();
     // Not in CrossRef, unless a test says otherwise: these tests are about what comes after it.
     vi.mocked(fetchFromCrossRef).mockReset();
     vi.mocked(fetchFromCrossRef).mockResolvedValue(null);
@@ -237,6 +238,22 @@ describe("doi-metadata route: OpenAlex primary, Semantic Scholar fallback", () =
       issue: "7553", pages: "436-444", doi: "10.1038/nature14539", url: "https://doi.org/10.1038/nature14539", type: "article",
     });
     expect(fetchFromCrossRef).toHaveBeenCalledWith("10.1038/nature14539");
+    expect(fetchOpenAlexDoiMetadata).not.toHaveBeenCalled();
+    expect(fetchSemanticScholarDoiMetadata).not.toHaveBeenCalled();
+  });
+
+  it("asks DataCite when CrossRef hasn't the DOI (arXiv), before any keyed provider", async () => {
+    vi.mocked(fetchFromCrossRef).mockResolvedValue(null);
+    vi.mocked(fetchFromDataCite).mockResolvedValue({
+      title: "Mamba", authors: ["Albert Gu", "Tri Dao"], year: 2023, journal: "arXiv", volume: null,
+      issue: null, pages: null, url: "https://arxiv.org/abs/2312.00752", abstract: "Foundation models.", type: "article",
+    });
+
+    const res = await handler(makeEvent("/api/v1/semantic-scholar/doi-metadata", { doi: "10.48550/arXiv.2312.00752" }));
+
+    const body = JSON.parse(res.body);
+    expect(body.meta.provider).toBe("datacite");
+    expect(body.data).toMatchObject({ title: "Mamba", authors: ["Albert Gu", "Tri Dao"], year: 2023, journal: "arXiv", doi: "10.48550/arXiv.2312.00752", abstract: "Foundation models." });
     expect(fetchOpenAlexDoiMetadata).not.toHaveBeenCalled();
     expect(fetchSemanticScholarDoiMetadata).not.toHaveBeenCalled();
   });

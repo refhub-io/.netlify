@@ -40,10 +40,14 @@ export function hasTextLayer(/** @type {string[]} */ pages) {
  * Pages without running headers and footers (a line among a page's first or last two that recurs,
  * page numbers aside, on at least half the pages, and on 3 or more; a long one is also dropped where
  * it appears mid-page), and with words hyphenated across a line break joined.
- * @param {string[]} pages
+ * @param {string[]} raw
  * @returns {string[]}
  */
-export function cleanPages(pages) {
+export function cleanPages(raw) {
+  // NUL and the other control characters (line breaks and tabs aside): some PDFs' text layers carry
+  // them, and Postgres can't store \u0000 in the saved text (22P05).
+  // eslint-disable-next-line no-control-regex
+  const pages = raw.map((page) => page.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ""));
   const key = (/** @type {string} */ line) => line.replace(/\d+/g, "#").replace(/\s+/g, " ").trim().toLowerCase();
   const edges = pages.map((page) => {
     const lines = page.split("\n").map((l) => l.trim()).filter(Boolean);

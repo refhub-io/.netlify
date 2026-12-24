@@ -99,8 +99,63 @@ export async function fetchFromCrossRef(doi) {
       issue: w.issue || null,
       pages: w.page || null,
       url: w.URL || `https://doi.org/${doi}`,
-      abstract: w.abstract?.replace(/<[^>]*>/g, "") || null,
+      abstract: cleanAbstract(w.abstract),
       type,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * An abstract as plain text: CrossRef's JATS markup and the record's indentation dropped, runs of
+ * whitespace squeezed to one space. Null when nothing is left.
+ * @param {string | null | undefined} text
+ * @returns {string | null}
+ */
+export function cleanAbstract(text) {
+  const plain = (text ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return plain || null;
+}
+
+/**
+ * @typedef {{ titles?: { title?: string }[]; creators?: { name?: string; givenName?: string; familyName?: string }[];
+ *   publisher?: string | { name?: string }; publicationYear?: number | string; url?: string;
+ *   descriptions?: { description?: string; descriptionType?: string }[]; types?: { resourceTypeGeneral?: string } }} DataCiteAttributes
+ */
+
+/**
+ * DataCite's record for a DOI: arXiv, Zenodo and other repositories register theirs with DataCite,
+ * which CrossRef doesn't know. No key needed.
+ * @param {string} doi
+ * @returns {Promise<DoiMetadata | null>}
+ */
+export async function fetchFromDataCite(doi) {
+  try {
+    const resp = await fetch(`https://api.datacite.org/dois/${encodeURIComponent(doi)}`, {
+      headers: { Accept: "application/vnd.api+json" },
+    });
+    if (!resp.ok) return null;
+    const body = /** @type {{ data?: { attributes?: DataCiteAttributes } }} */ (await resp.json());
+    const a = body.data?.attributes;
+    if (!a) return null;
+    const authors = (a.creators ?? []).map((c) =>
+      c.givenName && c.familyName ? `${c.givenName} ${c.familyName}` : c.name || "Unknown Author",
+    );
+    const year = Number(a.publicationYear);
+    const kind = a.types?.resourceTypeGeneral;
+    const publisher = typeof a.publisher === "string" ? a.publisher : a.publisher?.name;
+    return {
+      title: a.titles?.[0]?.title || "Untitled",
+      authors,
+      year: Number.isFinite(year) && year > 0 ? year : null,
+      journal: publisher || null,
+      volume: null,
+      issue: null,
+      pages: null,
+      url: a.url || `https://doi.org/${doi}`,
+      abstract: cleanAbstract((a.descriptions ?? []).find((d) => d.descriptionType === "Abstract")?.description),
+      type: kind === "Book" ? "book" : kind === "Dissertation" ? "thesis" : kind === "Report" ? "report" : "article",
     };
   } catch {
     return null;
@@ -150,6 +205,8 @@ async function fetchFromOpenAlex(doi) {
 export async function resolveDoiMetadata(doi) {
   const crossRef = await fetchFromCrossRef(doi);
   if (crossRef) return crossRef;
+  const dataCite = await fetchFromDataCite(doi);
+  if (dataCite) return dataCite;
   return fetchFromOpenAlex(doi);
 }
 

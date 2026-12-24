@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.11.2] - 2026-12-24
+
+### Changed
+- `src/generated/database.ts` is synced with refhub.io's types, which now include `merge_duplicate_papers` (refhub.io 3.15.4). The API doesn't call it; the sync keeps the Database types check green.
+
 ## [3.11.1] - 2026-12-24
 
 ### Changed

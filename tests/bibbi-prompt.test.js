@@ -8,8 +8,8 @@ const now = new Date("2026-12-21T12:00:00Z");
 
 describe("bibbi's system prompt", () => {
   it("names the refhub-skill version its guardrails were copied from", () => {
-    expect(GUARDRAILS_SKILL_VERSION).toBe("1.5.6");
-    expect(buildSystemPrompt({ vaults, scopeVault: null, now })).toContain("refhub-skill 1.5.6");
+    expect(GUARDRAILS_SKILL_VERSION).toBe("3.0.2");
+    expect(buildSystemPrompt({ vaults, scopeVault: null, now })).toContain("refhub-skill 3.0.2");
   });
 
   it("lists the user's own vaults with their ids, and no others", () => {

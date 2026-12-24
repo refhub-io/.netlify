@@ -66,6 +66,17 @@ describe("the PDF tools (bibbi reads PDFs)", () => {
     expect(shaped.references[0].text.length).toBeLessThanOrEqual(301);
   });
 
+  it("search_papers and get_paper give each paper its bibkey: the stored key, else the export's", () => {
+    const search = tool("search_papers");
+    const shaped = search?.shape([
+      { id: "a", title: "Kept", authors: ["Ann Smith"], year: 2020, bibtex_key: "smith2020x" },
+      { id: "b", title: "FlashAttention: Fast and Memory-Efficient", authors: ["Tri Dao"], year: 2022, bibtex_key: null },
+    ], {});
+    expect(shaped.papers.map((p) => p.bibkey)).toEqual(["smith2020x", "dao2022flashattention"]);
+    expect(tool("get_paper")?.shape({ id: "b", title: "FlashAttention: Fast", authors: ["Tri Dao"], year: 2022 }, {}).bibkey).toBe("dao2022flashattention");
+    expect(tool("find_papers")?.shape([{ title: "Outside", authors: [] }], {}).papers[0].bibkey).toBeUndefined();
+  });
+
   it("get_paper points at pdf_outline for the full text", () => {
     expect(tool("get_paper")?.description).toMatch(/pdf_outline/);
   });

@@ -6,7 +6,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
-## [3.8.1] - 2026-12-23
+## [3.10.0] - 2026-12-24
+
+### Added
+- **bibbi cites with bibkeys in LaTeX** (refhub-io/refhub.io#447).
+  - `search_papers` and `get_paper` give each paper a `bibkey`: the stored `bibtex_key`, or else the key the vault's BibTeX export makes up (`generateBibtexKey`), so a `\cite{}` matches the user's `.bib` file.
+  - A prompt rule: in LaTeX, cite with `\cite{<bibkey>}` and never the paper id. Outside LaTeX, `[[item:<id>]]` stays.
+  - `find_papers` results (papers outside the library) get no bibkey.
+
+### Fixed
+- Version order: the multi-paper tags change shipped after 3.9.0 but was numbered 3.8.1 when merge conflicts were resolved. It's renumbered 3.9.1 below, and this release continues from there.
+
+## [3.9.1] - 2026-12-23
 
 ### Changed
 - **bibbi tags several papers in one suggestion** (refhub-io/refhub.io#447).

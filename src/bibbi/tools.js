@@ -27,6 +27,7 @@
  */
 
 import { RELATION_TYPES } from "../routes/relations.js";
+import { generateBibtexKey } from "../export.js";
 
 const cut = (/** @type {unknown} */ text, /** @type {number} */ n) => {
   const s = typeof text === "string" ? text : "";
@@ -83,7 +84,7 @@ const READ_TOOLS = [
     shape: (data, meta) => ({
       papers: (Array.isArray(data) ? data : []).map((p) => ({
         id: p.id, title: p.title, authors: firstAuthors(p.authors), year: p.year ?? null,
-        venue: p.journal || p.booktitle || null, doi: p.doi || null, abstract: cut(p.abstract, 400),
+        venue: p.journal || p.booktitle || null, doi: p.doi || null, bibkey: generateBibtexKey(p), abstract: cut(p.abstract, 400),
         section_id: p.section_id ?? null,
       })),
       total: meta?.total ?? null,
@@ -105,7 +106,7 @@ const READ_TOOLS = [
     toRequest: (args) => ({ params: { vaultId: args.vault_id, itemId: args.item_id } }),
     shape: (p) => {
       const { pdf_url: pdfUrl, drive_pdf_url: drivePdfUrl, created_by: _by, version: _v, original_publication_id: _o, ...rest } = p ?? {};
-      return { ...rest, has_pdf: Boolean(pdfUrl || drivePdfUrl) };
+      return { ...rest, bibkey: generateBibtexKey(p ?? {}), has_pdf: Boolean(pdfUrl || drivePdfUrl) };
     },
     summary: (_args, ctx) => `reading_paper${IN_VAULT(ctx)}`,
   },

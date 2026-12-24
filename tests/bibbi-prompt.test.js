@@ -56,4 +56,9 @@ describe("bibbi's system prompt", () => {
     expect(prompt).toMatch(/paper_references[\s\S]*propose_inbox_capture/);
     expect(prompt).toMatch(/a cited paper that isn't in the user's vaults[^\n]*never with \[\[item:/);
   });
+  it("tells bibbi to cite in LaTeX with the bibkey, never the id", () => {
+    const prompt = buildSystemPrompt({ vaults, scopeVault: null, now });
+    expect(prompt).toContain("\\cite{<bibkey>}");
+    expect(prompt).toMatch(/never the paper id/);
+  });
 });

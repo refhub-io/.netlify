@@ -61,4 +61,7 @@ describe("bibbi's system prompt", () => {
     expect(prompt).toContain("\\cite{<bibkey>}");
     expect(prompt).toMatch(/never the paper id/);
   });
+  it("asks for LaTeX in a latex code block, so it can be copied", () => {
+    expect(buildSystemPrompt({ vaults, scopeVault: null, now })).toMatch(/```latex/);
+  });
 });

@@ -23,6 +23,7 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - `.github/workflows/skill-drift.yml` runs it every day and opens an issue on drift, or comments on the open one.
   - `tests/skill-guardrails.test.js` checks the extraction, the fingerprint against a 3.0.2 fixture, and that the prompt names the pinned version.
   - Before, the guardrails' own comment said such a check existed, but none did.
+- `src/generated/database.ts` is synced with refhub.io's types, which now include fork sync (refhub.io 3.15.0).
 
 ## [3.11.0] - 2026-12-24
 

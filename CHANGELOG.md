@@ -6,6 +6,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.11.1] - 2026-12-24
+
+### Changed
+- **bibbi's guardrails are updated from refhub-skill 1.5.6 to 3.0.2**, adapted to bibbi's tools (refhub-io/refhub.io#447). New rules:
+  - a tag a proposal would create is named in it;
+  - a vault the user can only view takes no proposals, so don't retry;
+  - never claim a tool does what it doesn't, or work around a missing one;
+  - changes that reach other people (visibility, curated sections, starring or reading status in a shared vault) are said in the proposal;
+  - the full "not available" list from the skill (deleting or restoring a vault, bulk relation import and direct database access are new).
+
+### Added
+- **A daily check that bibbi's guardrails stay in step with the skill** (rule 11 of refhub.io's engineering rules: contracts across repos are checked).
+  - `src/bibbi/prompt/skill-guardrails.json` pins the skill version and a fingerprint of its "Guardrails" and "Not yet implemented" sections.
+  - `scripts/check-skill-guardrails.mjs` compares the pin with the live `SKILL.md`; `--pin` re-pins after an update.
+  - `.github/workflows/skill-drift.yml` runs it every day and opens an issue on drift, or comments on the open one.
+  - `tests/skill-guardrails.test.js` checks the extraction, the fingerprint against a 3.0.2 fixture, and that the prompt names the pinned version.
+  - Before, the guardrails' own comment said such a check existed, but none did.
+
 ## [3.11.0] - 2026-12-24
 
 ### Added

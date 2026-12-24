@@ -1,0 +1,56 @@
+# Daily: are bibbi's guardrails (src/bibbi/prompt/guardrails.js) still in step with the
+# refhub-skill sections they were adapted from? On drift, opens an issue, or comments on the open
+# one. If the skill can't be fetched, the job fails without an issue.
+name: Skill drift
+
+on:
+  schedule:
+    - cron: '27 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Compare bibbi's guardrails with refhub-skill
+        id: drift
+        run: |
+          set +e
+          node scripts/check-skill-guardrails.mjs > drift.txt
+          code=$?
+          cat drift.txt
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = "2" ]; then exit 1; fi
+          exit 0
+
+      - name: Open or update the drift issue
+        if: steps.drift.outputs.code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Skill drift: bibbi's guardrails are behind refhub-skill"
+        run: |
+          {
+            echo "The daily check found that refhub-skill's Guardrails / Not yet implemented sections changed ($(date -u +%F))."
+            echo
+            echo '```'
+            cat drift.txt
+            echo '```'
+            echo
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } > body.md
+          existing=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title --jq ".[] | select(.title == env.TITLE) | .number" | head -1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file body.md
+          else
+            gh issue create --title "$TITLE" --body-file body.md
+          fi

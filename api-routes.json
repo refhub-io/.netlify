@@ -46,6 +46,15 @@
       "deprecated": null
     },
     {
+      "method": "PATCH",
+      "path": "/bibbi/conversations/:conversationId",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
       "method": "GET",
       "path": "/bibbi/conversations/:conversationId/export",
       "auth": [

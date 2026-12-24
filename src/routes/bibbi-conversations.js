@@ -6,6 +6,7 @@
  *   POST   /api/v1/bibbi/conversations                      { vault_id? }: a new one, about a vault bibbi may read (owned, or shared and allowed)
  *   GET    /api/v1/bibbi/conversations/:id                  { conversation, messages }
  *   DELETE /api/v1/bibbi/conversations/:id
+ *   PATCH  /api/v1/bibbi/conversations/:id                  rename: { title } (1–120 characters)
  *   GET    /api/v1/bibbi/conversations/:id/export?format=   markdown | json, as a download
  */
 import { listProposals } from "../bibbi/proposals.js";
@@ -13,6 +14,7 @@ import { errorResponse, json, parseJsonBody } from "../http.js";
 import {
   createConversation,
   deleteConversation,
+  renameConversation,
   getConversation,
   getReadableVault,
   listReadableVaultIds,
@@ -54,6 +56,25 @@ export async function handleGetConversation(supabase, principal, context, id) {
   if (!row) return notFound(context);
   const [messages, proposals] = await Promise.all([listMessages(supabase, row.id), listProposals(supabase, principal.userId, row.id)]);
   return json(200, { data: { conversation: publicConversation(row), messages, proposals }, meta: { request_id: context.requestId } });
+}
+
+/** The longest name a user may give a chat. */
+export const RENAME_TITLE_CHARS = 120;
+
+/** @param {Supabase} supabase @param {Principal} principal @param {RequestContext} context @param {string} id @param {import('../types.js').NetlifyEvent} event */
+export async function handleRenameConversation(supabase, principal, context, id, event) {
+  const parsed = parseJsonBody(event);
+  if (!parsed.ok) return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
+  const raw = parsed.value?.title;
+  const title = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+  if (!title || title.length > RENAME_TITLE_CHARS) {
+    return errorResponse(400, "invalid_title", `title must be text of 1 to ${RENAME_TITLE_CHARS} characters`, context.requestId);
+  }
+  const row = await getConversation(supabase, principal.userId, id);
+  if (!row) return notFound(context);
+  const renamed = await renameConversation(supabase, principal.userId, row.id, title);
+  if (!renamed) return notFound(context);
+  return json(200, { data: publicConversation(renamed), meta: { request_id: context.requestId } });
 }
 
 /** @param {Supabase} supabase @param {Principal} principal @param {RequestContext} context @param {string} id */

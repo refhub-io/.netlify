@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.11.0] - 2026-12-24
+
+### Added
+- **Rename a bibbi chat** (refhub-io/refhub.io#447): `PATCH /bibbi/conversations/:id` with `{ title }`.
+  - The title is trimmed, with runs of whitespace collapsed; it must then be 1–120 characters, else `400 invalid_title`.
+  - Only the user's own live chat can be renamed (`404 conversation_not_found` otherwise).
+  - A chat is still named after its first message, and one that has a name keeps it through later messages.
+- `api-routes.json` snapshot updated (97 routes), plus the README route list and `docs/API_USAGE.md`.
+
 ## [3.10.1] - 2026-12-24
 
 ### Changed

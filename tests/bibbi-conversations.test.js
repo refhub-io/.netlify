@@ -66,6 +66,29 @@ describe("conversations", () => {
     expect(db.tables.bibbi_conversations.map((c) => c.id)).toContain("c-theirs");
   });
 
+  it("renames the user's own chat, trimmed, and a name stays after the next message", async () => {
+    const db = world();
+    const res = await routes.handleRenameConversation(db, principal, CTX, "c-live", ev("PATCH", { title: "  maps vs charts  " }));
+    expect(res.statusCode).toBe(200);
+    expect(parseBody(res).data.title).toBe("maps vs charts");
+    expect(db.tables.bibbi_conversations.find((c) => c.id === "c-live").title).toBe("maps vs charts");
+    await convo.appendMessage(db, "c-live", { role: "user", content: "a new question" });
+    expect(db.tables.bibbi_conversations.find((c) => c.id === "c-live").title).toBe("maps vs charts");
+  });
+
+  it("refuses an empty, too long or non-text name, and another user's or an expired chat", async () => {
+    const db = world();
+    for (const title of ["", "   ", "x".repeat(121), 42, null]) {
+      const res = await routes.handleRenameConversation(db, principal, CTX, "c-live", ev("PATCH", { title }));
+      expect(res.statusCode, String(title)).toBe(400);
+      expect(parseBody(res).error.code).toBe("invalid_title");
+    }
+    for (const id of ["c-old", "c-theirs"]) {
+      expect((await routes.handleRenameConversation(db, principal, CTX, id, ev("PATCH", { title: "mine now" }))).statusCode, id).toBe(404);
+    }
+    expect(db.tables.bibbi_conversations.find((c) => c.id === "c-theirs").title).not.toBe("mine now");
+  });
+
   it("deletes the user's own chat", async () => {
     const db = world();
     expect((await routes.handleDeleteConversation(db, principal, CTX, "c-live")).statusCode).toBe(200);

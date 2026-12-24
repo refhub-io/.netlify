@@ -30,6 +30,7 @@ GET    /api/v1/bibbi/models?provider=
 GET    /api/v1/bibbi/conversations
 POST   /api/v1/bibbi/conversations
 GET    /api/v1/bibbi/conversations/:id
+PATCH  /api/v1/bibbi/conversations/:id
 DELETE /api/v1/bibbi/conversations/:id
 GET    /api/v1/bibbi/conversations/:id/export?format=markdown|json
 POST   /api/v1/bibbi/conversations/:id/tool-calls/:callId

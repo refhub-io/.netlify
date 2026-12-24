@@ -891,7 +891,7 @@ A non-null `reasoning_effort` must be one of that provider's values, and is chec
 
 ### Conversations
 
-`GET /bibbi/conversations` lists the user's chats, newest first, with `expires_at`. `POST /bibbi/conversations` takes `{ vault_id? }`: a vault bibbi may read for the user, or none. That's a vault they own, or one shared with them (viewer or editor) whose owner switched on `bibbi_allowed`; anything else is `404 vault_not_found`. `GET /bibbi/conversations/:id` returns `{ conversation, messages }`. `DELETE` removes one. `GET …/export?format=markdown|json` downloads one; Markdown resolves citations to the titles of papers in those vaults.
+`GET /bibbi/conversations` lists the user's chats, newest first, with `expires_at`. `POST /bibbi/conversations` takes `{ vault_id? }`: a vault bibbi may read for the user, or none. That's a vault they own, or one shared with them (viewer or editor) whose owner switched on `bibbi_allowed`; anything else is `404 vault_not_found`. `GET /bibbi/conversations/:id` returns `{ conversation, messages }`. `PATCH` with `{ title }` renames one (1–120 characters after trimming, else `400 invalid_title`); a chat starts named after its first message, and one with a name keeps it. `DELETE` removes one. `GET …/export?format=markdown|json` downloads one; Markdown resolves citations to the titles of papers in those vaults.
 
 A chat is kept **7 days after its last message**. After that every route answers `404 conversation_not_found`, as for another user's chat, and `functions/bibbi-cleanup.mjs`, a daily scheduled function, deletes it.
 

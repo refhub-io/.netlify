@@ -206,6 +206,23 @@ export async function appendMessage(supabase, conversationId, message) {
   }
 }
 
+/**
+ * Renames one of the user's chats. A chat with a title is never renamed by its next message.
+ * @param {Supabase} supabase @param {string} userId @param {string} conversationId @param {string} title
+ * @returns {Promise<Conversation | null>}
+ */
+export async function renameConversation(supabase, userId, conversationId, title) {
+  const { data, error } = await supabase
+    .from("bibbi_conversations")
+    .update({ title })
+    .eq("id", conversationId)
+    .eq("user_id", userId)
+    .select("id, user_id, title, vault_id, created_at, last_message_at")
+    .maybeSingle();
+  if (error) throw error;
+  return /** @type {Conversation | null} */ (data);
+}
+
 /** @param {Supabase} supabase @param {string} userId @param {string} conversationId */
 export async function deleteConversation(supabase, userId, conversationId) {
   const { error } = await supabase.from("bibbi_conversations").delete().eq("id", conversationId).eq("user_id", userId);

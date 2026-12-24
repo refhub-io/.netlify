@@ -27,7 +27,7 @@ import { handleSemanticScholarRoute } from "./routes/semantic-scholar.js";
 import { handleGetBibbiSettings, handleListBibbiModels, handlePutBibbiSettings } from "./routes/bibbi-settings.js";
 import { handleRunToolCall } from "./routes/bibbi-tool-calls.js";
 import { handlePaperReferences, handlePdfOutline, handlePdfText } from "./routes/pdf-reading.js";
-import { handleCreateConversation, handleDeleteConversation, handleExportConversation, handleGetConversation, handleListConversations } from "./routes/bibbi-conversations.js";
+import { handleCreateConversation, handleDeleteConversation, handleExportConversation, handleGetConversation, handleListConversations, handleRenameConversation } from "./routes/bibbi-conversations.js";
 import { handleAttachTags, handleCreateTag, handleDeleteTag, handleDetachTags, handleListTags, handleUpdateTag } from "./routes/tags.js";
 import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDeleteVault, handleDeleteVaultShare, handleListVaultShares, handleListVaults, handleReadVault, handleUpdateVault, handleUpdateVaultShare, handleUpdateVaultVisibility } from "./routes/vaults.js";
 
@@ -118,6 +118,8 @@ export const SESSION_ROUTES = [
     run: ({ supabase, principal, context, event }) => handleCreateConversation(supabase, principal, context, event) },
   { method: "GET", path: "/bibbi/conversations/:conversationId", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context, params }) => handleGetConversation(supabase, principal, context, params.conversationId) },
+  { method: "PATCH", path: "/bibbi/conversations/:conversationId", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, params, event }) => handleRenameConversation(supabase, principal, context, params.conversationId, event) },
   { method: "DELETE", path: "/bibbi/conversations/:conversationId", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context, params }) => handleDeleteConversation(supabase, principal, context, params.conversationId) },
   { method: "GET", path: "/bibbi/conversations/:conversationId/export", scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",

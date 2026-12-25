@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.11.6] - 2026-12-25
+
+### Fixed
+- **Keywords on separate lines import as separate keywords** (refhub-io/refhub.io#492), as in refhub.io 3.16.11: a line break in `keywords` or `mendeley-tags` separates keywords like a comma or semicolon (EndNote writes one per line). Three new cases in the shared `tests/fixtures/bibtex-import-golden.json`.
+
 ## [3.11.5] - 2026-12-25
 
 ### Fixed

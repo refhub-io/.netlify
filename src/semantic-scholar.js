@@ -1,3 +1,4 @@
+import { decodeHtmlEntities } from "./htmlEntities.js";
 /**
  * The parts of a Semantic Scholar paper this reads.
  * @typedef {{
@@ -218,7 +219,7 @@ function normalizeAuthor(author) {
 
   return {
     author_id: author.authorId || null,
-    name: author.name || null,
+    name: decodeHtmlEntities(author.name) || null,
   };
 }
 
@@ -230,10 +231,10 @@ function normalizePaper(paper) {
   return {
     paper_id: paper.paperId || null,
     external_ids: paper.externalIds || {},
-    title: paper.title || null,
-    abstract: paper.abstract || null,
+    title: decodeHtmlEntities(paper.title) || null,
+    abstract: decodeHtmlEntities(paper.abstract) || null,
     year: paper.year || null,
-    venue: paper.venue || null,
+    venue: decodeHtmlEntities(paper.venue) || null,
     url: paper.url || null,
     citation_count: paper.citationCount ?? null,
     open_access_pdf_url: paper.openAccessPdf?.url || null,
@@ -708,7 +709,7 @@ export async function fetchSemanticScholarDoiMetadata({ apiKey, doi, signal }) {
 
   const work = /** @type {SemanticScholarPaper | null} */ (await response.json());
   const authors = Array.isArray(work?.authors)
-    ? work.authors.map((author) => author?.name || "Unknown Author")
+    ? work.authors.map((author) => decodeHtmlEntities(author?.name) || "Unknown Author")
     : [];
 
   let publicationType = "article";
@@ -724,13 +725,13 @@ export async function fetchSemanticScholarDoiMetadata({ apiKey, doi, signal }) {
   }
 
   return {
-    title: work?.title || "Untitled",
+    title: decodeHtmlEntities(work?.title) || "Untitled",
     authors,
     year: work?.year || undefined,
-    journal: work?.venue || work?.publicationVenue?.name || undefined,
+    journal: decodeHtmlEntities(work?.venue || work?.publicationVenue?.name) || undefined,
     doi,
     url: `https://doi.org/${doi}`,
-    abstract: work?.abstract || undefined,
+    abstract: decodeHtmlEntities(work?.abstract) || undefined,
     type: publicationType,
   };
 }

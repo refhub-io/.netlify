@@ -25,7 +25,7 @@ import { getConfig } from "../config.js";
 import { parsePagination } from "./utils.js";
 
 const INBOX_ITEM_SELECT =
-  "id, status, source_type, source_ref, parsed_fields, suggested_vault_id, suggested_tag_ids, duplicate_of_publication_id, filed_publication_id, sort_order, created_at, updated_at";
+  "id, status, source_type, source_ref, parsed_fields, suggested_vault_id, suggested_tag_ids, duplicate_of_publication_id, duplicate_of_vault_publication_id, filed_publication_id, filed_vault_publication_id, sort_order, created_at, updated_at";
 
 /**
  * @param {import('../types.js').Supabase} supabase
@@ -259,7 +259,7 @@ async function fetchOwnPendingItem(supabase, principal, itemId, context, selectC
 
   if (error) throw error;
   // The columns vary by caller (selectCols), so the row's type is stated here.
-  const item = /** @type {{ id: string; status: string; duplicate_of_publication_id?: string | null } | null} */ (/** @type {unknown} */ (data));
+  const item = /** @type {{ id: string; status: string; duplicate_of_publication_id?: string | null; duplicate_of_vault_publication_id?: string | null } | null} */ (/** @type {unknown} */ (data));
   if (!item) return { errorResponse: errorResponse(404, "inbox_item_not_found", "Inbox item not found", context.requestId) };
   if (item.status !== "pending") {
     return { errorResponse: errorResponse(409, "item_not_pending", "Inbox item is not pending", context.requestId) };
@@ -338,20 +338,28 @@ export async function handlePostponeInboxItem(supabase, principal, context, item
  * @param {string} itemId
  */
 export async function handleMergeInboxItem(supabase, principal, context, itemId) {
-  const found = await fetchOwnPendingItem(supabase, principal, itemId, context, "id, status, duplicate_of_publication_id");
+  const found = await fetchOwnPendingItem(supabase, principal, itemId, context, "id, status, duplicate_of_publication_id, duplicate_of_vault_publication_id");
   if (found.errorResponse) return found.errorResponse;
 
-  if (!found.item.duplicate_of_publication_id) {
+  // The duplicate is a library record, or a vault copy with none (forks and imports make those):
+  // the item is filed as that one, in the matching column (refhub.io 3.15.6).
+  const item = found.item;
+  const filed = item.duplicate_of_publication_id
+    ? { filed_publication_id: item.duplicate_of_publication_id, filed_vault_publication_id: null }
+    : item.duplicate_of_vault_publication_id
+      ? { filed_publication_id: null, filed_vault_publication_id: item.duplicate_of_vault_publication_id }
+      : null;
+  if (!filed) {
     return errorResponse(409, "no_duplicate_target", "This item has no known duplicate to merge into", context.requestId);
   }
 
   const { data, error } = await supabase
     .from("inbox_items")
-    .update({ status: "merged", filed_publication_id: found.item.duplicate_of_publication_id })
+    .update({ status: "merged", ...filed })
     .eq("id", itemId)
     .eq("user_id", principal.userId)
     .eq("status", "pending")
-    .select("id, filed_publication_id")
+    .select("id, filed_publication_id, filed_vault_publication_id")
     .maybeSingle();
 
   if (error) throw error;

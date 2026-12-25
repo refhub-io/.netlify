@@ -11,6 +11,12 @@ const paper = [
 ];
 
 describe("cleanPages", () => {
+  it("drops NUL and other control characters, which Postgres can't store (22P05), keeping line breaks and tabs", () => {
+    const [page] = cleanPages(["Fast\u0000Attention\u0007 tiles\tq, k, v\ninto SRAM"]);
+    expect(page).toBe("FastAttention tiles\tq, k, v\ninto SRAM");
+    expect(JSON.stringify(page)).not.toContain("\\u0000");
+  });
+
   it("drops a header or footer repeated across pages, ignoring its page number", () => {
     const cleaned = cleanPages(paper);
     expect(cleaned.every((p) => !p.includes("Preprint · page"))).toBe(true);

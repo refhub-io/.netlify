@@ -14,7 +14,7 @@ import {
   takeOpenAlexBudget,
 } from "../openalex.js";
 import { withProviderFallback } from "../providerFallback.js";
-import { cleanDoi, fetchFromCrossRef } from "./import.js";
+import { cleanDoi, fetchFromCrossRef, fetchFromDataCite } from "./import.js";
 import { loadProviderKeys, withOwnKeyOr } from "../providerKeys.js";
 import {
   fetchSemanticScholarCitations,
@@ -761,7 +761,7 @@ async function handleSemanticScholarSearchRoute(context, event, principal, supab
 }
 
 /**
- * CrossRef's record as the route's DOI metadata: its empty fields left out, as the other providers' are.
+ * CrossRef's or DataCite's record as the route's DOI metadata: its empty fields left out, as the other providers' are.
  * @param {import('./import.js').DoiMetadata} work
  * @param {string} doi
  * @returns {import('../types.js').ProviderDoiMetadata}
@@ -789,8 +789,8 @@ function crossRefToDoiMetadata(work, doi) {
  * @param {import('../types.js').Supabase} supabase
  */
 async function handleSemanticScholarDoiMetadataRoute(context, event, principal, supabase) {
-  // CrossRef first (no key needed, and the richest record: volume, issue, pages), then OpenAlex and
-  // Semantic Scholar as before. It's the web app's DOI lookup too (refhub.io#268), which tried the
+  // CrossRef first (no key needed, and the richest record: volume, issue, pages), then DataCite (no
+  // key either: arXiv and repository DOIs), then OpenAlex and Semantic Scholar as before. It's the web app's DOI lookup too (refhub.io#268), which tried the
   // same providers in the same order from the browser.
   const config = getConfig();
 
@@ -824,6 +824,9 @@ async function handleSemanticScholarDoiMetadataRoute(context, event, principal, 
         return await getCachedSemanticScholarResponse(cacheKey, async () => {
           const crossRef = await fetchFromCrossRef(doi);
           if (crossRef) return { value: crossRefToDoiMetadata(crossRef, doi), provider: "crossref" };
+          // arXiv, Zenodo and other repositories register their DOIs with DataCite, which CrossRef doesn't know.
+          const dataCite = await fetchFromDataCite(doi);
+          if (dataCite) return { value: crossRefToDoiMetadata(dataCite, doi), provider: "datacite" };
           if (!config.semanticScholarApiKey && !config.openalexApiKey && !providers.keys.openalex?.key && !providers.keys.semantic_scholar?.key) {
             // No other provider is set up on this server: CrossRef's answer is the answer.
             return { value: null, provider: "crossref" };

@@ -63,7 +63,7 @@
 /**
  * INBOX_ITEM_SELECT.
  * @typedef {Pick<Row<'inbox_items'>, 'id' | 'status' | 'source_type' | 'source_ref' | 'parsed_fields' | 'suggested_vault_id'
- *   | 'suggested_tag_ids' | 'duplicate_of_publication_id' | 'filed_publication_id' | 'sort_order' | 'created_at' | 'updated_at'>} InboxItem
+ *   | 'suggested_tag_ids' | 'duplicate_of_publication_id' | 'duplicate_of_vault_publication_id' | 'filed_publication_id' | 'filed_vault_publication_id' | 'sort_order' | 'created_at' | 'updated_at'>} InboxItem
  */
 
 /**

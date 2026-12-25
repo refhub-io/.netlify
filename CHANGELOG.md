@@ -6,6 +6,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.11.3] - 2026-12-24
+
+### Fixed
+- **DOI lookups find arXiv and repository DOIs.** `doi-metadata` and the import and inbox lookups (`resolveDoiMetadata`) ask DataCite, which needs no key, right after CrossRef. arXiv, Zenodo and other repositories register their DOIs with DataCite, so an arXiv DOI (`10.48550/…`) came back empty and the paper was saved under its bare DOI. `meta.provider` is `"datacite"` when it answers.
+- **Abstracts are plain text.** CrossRef's JATS markup and indentation are dropped and whitespace squeezed (`cleanAbstract`), for DataCite's too. Abstracts used to keep a record's leading spaces and line breaks.
+- **bibbi can read PDFs whose text layer carries NUL characters.** Saving the extracted text failed with Postgres `22P05` (jsonb can't hold `\u0000`), so bibbi reported the paper as unreadable; FlashAttention's arXiv PDF was one. `cleanPages` now drops NUL and other control characters, keeping line breaks and tabs.
+- **`POST /inbox/:id/merge` merges into vault copies that have no library record** (forks, imports). It files the item in `filed_vault_publication_id` when its duplicate is such a copy (refhub.io 3.15.6), and returns both columns. Inbox items list the two new columns.
+
+### Changed
+- `src/generated/database.ts` is synced with refhub.io 3.15.6 (`inbox_items.duplicate_of_vault_publication_id`, `filed_vault_publication_id`).
+
 ## [3.11.2] - 2026-12-24
 
 ### Changed

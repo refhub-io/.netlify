@@ -5,6 +5,7 @@
  * parseBibtex(content) -> publication objects[]. Field values may be braced, quoted or bare
  * (year = 2026, {2026}, "2026"), joined with #; month macros (apr) become month names.
  */
+import { meaningfulType, mergeKeywords, normalizePageRange, splitKeywords } from "./bibtexFields.js";
 
 /** @type {Record<string, string>} */
 const MONTHS = {
@@ -125,6 +126,7 @@ const STORED_FIELDS = new Set([
   "title", "author", "year", "date", "journal", "journaltitle", "volume", "number", "pages", "doi", "url",
   "abstract", "booktitle", "chapter", "edition", "editor", "howpublished", "institution", "organization",
   "publisher", "school", "series", "type", "eid", "isbn", "issn", "keywords", "eprint", "eprinttype", "archiveprefix",
+  "mendeley-tags",
 ]);
 
 /** An arXiv eprint's abstract page, when the entry says it's one. */
@@ -184,7 +186,8 @@ export function parseBibtex(bibtexContent) {
 
     const authors = fields.author ? fields.author.split(/\s+and\s+/i).map((a) => a.trim()) : [];
     const editor = fields.editor ? fields.editor.split(/\s+and\s+/i).map((e) => e.trim()) : [];
-    const keywords = fields.keywords ? fields.keywords.split(",").map((k) => k.trim()).filter(Boolean) : [];
+    // Keywords split on commas or semicolons; Mendeley's own tags (mendeley-tags) join them.
+    const keywords = mergeKeywords(splitKeywords(fields.keywords), splitKeywords(fields["mendeley-tags"]));
     // year = 2026, {2026} and "2026" all read the same; BibLaTeX's date (2026-05-01) gives the year too.
     const yearSource = fields.year ?? fields.date;
     const year = yearSource ? parseInt(yearSource, 10) : undefined;
@@ -196,7 +199,7 @@ export function parseBibtex(bibtexContent) {
       journal: fields.journal || fields.journaltitle || undefined,
       volume: fields.volume || undefined,
       issue: fields.number || undefined,
-      pages: fields.pages || undefined,
+      pages: fields.pages ? normalizePageRange(fields.pages) : undefined,
       doi: fields.doi || undefined,
       url: fields.url || arxivUrl(fields),
       abstract: fields.abstract || undefined,
@@ -213,7 +216,7 @@ export function parseBibtex(bibtexContent) {
       publisher: fields.publisher || undefined,
       school: fields.school || undefined,
       series: fields.series || undefined,
-      type: fields.type || undefined,
+      type: meaningfulType(type, fields.type),
       eid: fields.eid || undefined,
       isbn: fields.isbn || undefined,
       issn: fields.issn || undefined,

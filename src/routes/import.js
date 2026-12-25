@@ -16,6 +16,7 @@ import { getConfig } from "../config.js";
 import { parseBibtex } from "../bibtex.js";
 import { createVaultPublicationAs, entryErrorMessage, loadVaultPaperKeys, stripDoiPrefix, touchVaultUpdatedAt, validateVaultTagIds } from "./utils.js";
 import { reconstructAbstractFromInvertedIndex } from "../openalex.js";
+import { decodeHtmlEntities } from "../htmlEntities.js";
 
 // ---------------------------------------------------------------------------
 // DOI metadata fetchers
@@ -76,7 +77,7 @@ export async function fetchFromCrossRef(doi) {
     const { message: w } = /** @type {{ message: CrossRefWork }} */ (await resp.json());
 
     const authors = (w.author || []).map((a) =>
-      a.given && a.family ? `${a.given} ${a.family}` : a.name || "Unknown Author",
+      decodeHtmlEntities(a.given && a.family ? `${a.given} ${a.family}` : a.name) || "Unknown Author",
     );
 
     let year;
@@ -91,10 +92,10 @@ export async function fetchFromCrossRef(doi) {
     else if (w.type === "report") type = "report";
 
     return {
-      title: Array.isArray(w.title) ? w.title[0] : w.title || "Untitled",
+      title: decodeHtmlEntities(Array.isArray(w.title) ? w.title[0] : w.title) || "Untitled",
       authors,
       year,
-      journal: w["container-title"]?.[0] || null,
+      journal: decodeHtmlEntities(w["container-title"]?.[0]) || null,
       volume: w.volume || null,
       issue: w.issue || null,
       pages: w.page || null,
@@ -114,7 +115,7 @@ export async function fetchFromCrossRef(doi) {
  * @returns {string | null}
  */
 export function cleanAbstract(text) {
-  const plain = (text ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const plain = decodeHtmlEntities((text ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
   return plain || null;
 }
 
@@ -140,16 +141,16 @@ export async function fetchFromDataCite(doi) {
     const a = body.data?.attributes;
     if (!a) return null;
     const authors = (a.creators ?? []).map((c) =>
-      c.givenName && c.familyName ? `${c.givenName} ${c.familyName}` : c.name || "Unknown Author",
+      decodeHtmlEntities(c.givenName && c.familyName ? `${c.givenName} ${c.familyName}` : c.name) || "Unknown Author",
     );
     const year = Number(a.publicationYear);
     const kind = a.types?.resourceTypeGeneral;
     const publisher = typeof a.publisher === "string" ? a.publisher : a.publisher?.name;
     return {
-      title: a.titles?.[0]?.title || "Untitled",
+      title: decodeHtmlEntities(a.titles?.[0]?.title) || "Untitled",
       authors,
       year: Number.isFinite(year) && year > 0 ? year : null,
-      journal: publisher || null,
+      journal: decodeHtmlEntities(publisher) || null,
       volume: null,
       issue: null,
       pages: null,
@@ -174,7 +175,7 @@ async function fetchFromOpenAlex(doi) {
     if (!resp.ok) return null;
     const w = /** @type {OpenAlexWork} */ (await resp.json());
 
-    const authors = (w.authorships || []).map((a) => a.author?.display_name || "Unknown Author");
+    const authors = (w.authorships || []).map((a) => decodeHtmlEntities(a.author?.display_name) || "Unknown Author");
     const biblio = w.biblio || {};
     const pages =
       biblio.first_page && biblio.last_page
@@ -182,10 +183,10 @@ async function fetchFromOpenAlex(doi) {
         : biblio.first_page || null;
 
     return {
-      title: w.title || "Untitled",
+      title: decodeHtmlEntities(w.title) || "Untitled",
       authors,
       year: w.publication_year || null,
-      journal: w.primary_location?.source?.display_name || null,
+      journal: decodeHtmlEntities(w.primary_location?.source?.display_name) || null,
       volume: biblio.volume || null,
       issue: biblio.issue || null,
       pages,

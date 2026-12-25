@@ -1,3 +1,4 @@
+import { decodeHtmlEntities } from "./htmlEntities.js";
 /**
  * The parts of an OpenAlex work this reads: one work, or (from /works) a page of them.
  * @typedef {{
@@ -161,7 +162,7 @@ function classifyOpenAlexType(type) {
 function normalizeAuthorship(authorship) {
   const author = authorship?.author;
   if (!author?.display_name) return null;
-  return { author_id: stripOpenAlexIdPrefix(author.id) || null, name: author.display_name };
+  return { author_id: stripOpenAlexIdPrefix(author.id) || null, name: decodeHtmlEntities(author.display_name) };
 }
 
 /**
@@ -172,12 +173,12 @@ export function normalizePaperFromWork(work) {
   return {
     paper_id: stripOpenAlexIdPrefix(work.id) || null,
     external_ids: { DOI: stripDoiUrlPrefix(work.doi) || undefined },
-    title: work.title || null,
+    title: decodeHtmlEntities(work.title) || null,
     abstract: work.abstract_inverted_index
       ? reconstructAbstractFromInvertedIndex(work.abstract_inverted_index)
       : null,
     year: work.publication_year || null,
-    venue: work.primary_location?.source?.display_name || null,
+    venue: decodeHtmlEntities(work.primary_location?.source?.display_name) || null,
     url: work.doi || work.id || null,
     citation_count: work.cited_by_count ?? null,
     open_access_pdf_url: work.open_access?.oa_url || work.best_oa_location?.pdf_url || null,
@@ -205,14 +206,14 @@ export async function fetchOpenAlexDoiMetadata({ apiKey, doi, signal }) {
 
   const work = await parseOpenAlexJson(response);
   const authors = Array.isArray(work.authorships)
-    ? work.authorships.map((a) => a.author?.display_name || "Unknown Author")
+    ? work.authorships.map((a) => decodeHtmlEntities(a.author?.display_name) || "Unknown Author")
     : [];
 
   return {
-    title: work.title || "Untitled",
+    title: decodeHtmlEntities(work.title) || "Untitled",
     authors,
     year: work.publication_year || undefined,
-    journal: work.primary_location?.source?.display_name || undefined,
+    journal: decodeHtmlEntities(work.primary_location?.source?.display_name) || undefined,
     doi,
     url: `https://doi.org/${doi}`,
     abstract: work.abstract_inverted_index

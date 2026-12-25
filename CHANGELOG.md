@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.11.5] - 2026-12-25
+
+### Fixed
+- **HTML entities from paper providers are decoded.** Semantic Scholar and CrossRef send venues like `Information Processing &amp; Management`; discovery results showed that text as is, and adding the paper stored it. Titles, venues and journals, author names and abstracts from Semantic Scholar, OpenAlex, CrossRef and DataCite are now decoded once where they enter refhub (`src/htmlEntities.js`). Abstracts drop markup first, so an escaped `&lt;b&gt;` stays text. Papers stored before this keep what they have.
 ## [3.11.4] - 2026-12-25
 
 ### Fixed

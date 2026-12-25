@@ -1,3 +1,4 @@
+import { bibtexPageRange } from "./bibtexFields.js";
 // BibTeX keys and escaping here must match refhub.io's src/lib/bibtex.ts, so an API or
 // CLI export and a web export of the same paper produce the same citation key and values.
 // tests/fixtures/bibtex-golden.json pins the shared behavior; refhub.io keeps an identical
@@ -151,7 +152,7 @@ function publicationToBibtex(publication) {
     ["journal", publication.journal],
     ["volume", publication.volume],
     ["number", publication.issue],
-    ["pages", publication.pages],
+    ["pages", publication.pages ? bibtexPageRange(publication.pages) : null],
     ["doi", publication.doi],
     ["url", publication.url],
     ["abstract", publication.abstract],

@@ -10,6 +10,15 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 
 ### Fixed
 - **HTML entities from paper providers are decoded.** Semantic Scholar and CrossRef send venues like `Information Processing &amp; Management`; discovery results showed that text as is, and adding the paper stored it. Titles, venues and journals, author names and abstracts from Semantic Scholar, OpenAlex, CrossRef and DataCite are now decoded once where they enter refhub (`src/htmlEntities.js`). Abstracts drop markup first, so an escaped `&lt;b&gt;` stays text. Papers stored before this keep what they have.
+## [3.11.4] - 2026-12-25
+
+### Fixed
+- **BibTeX import reads other reference managers' exports cleaner** (refhub-io/refhub.io#492), the same as refhub.io 3.16.9:
+  - Page ranges are stored with an en dash (`921--928` and `921-928` → `921–928`); BibTeX exports write `--`.
+  - Keywords split on semicolons as well as commas (Paperpile).
+  - Mendeley's `mendeley-tags` are kept as keywords, merged without repeats, and no longer reported as skipped.
+  - EndNote's `type` is dropped when it only repeats the entry type.
+- `src/bibtexFields.js` holds these rules, kept in step with refhub.io's `src/lib/bibtexFields.ts`. The new shared fixture `tests/fixtures/bibtex-import-golden.json` (identical in refhub.io) pins both parsers, and `bibtex-golden.json` gained two page-range export cases.
 
 ## [3.11.3] - 2026-12-24
 

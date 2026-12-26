@@ -14,7 +14,7 @@ import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { getConfig } from "../config.js";
 import { parseBibtex } from "../bibtex.js";
-import { createVaultPublicationAs, entryErrorMessage, loadVaultPaperKeys, stripDoiPrefix, touchVaultUpdatedAt, validateVaultTagIds } from "./utils.js";
+import { completePapers, createVaultPublicationAs, entryErrorMessage, loadVaultPaperKeys, stripDoiPrefix, touchVaultUpdatedAt, validateVaultTagIds } from "./utils.js";
 import { reconstructAbstractFromInvertedIndex } from "../openalex.js";
 import { decodeHtmlEntities } from "../htmlEntities.js";
 
@@ -338,8 +338,9 @@ export async function handleImportDoi(supabase, principal, context, vaultId, eve
 
   await touchVaultUpdatedAt(supabase, vaultId);
 
+  const [complete] = await completePapers(supabase, [vaultPub], principal.userId);
   return json(201, {
-    data: vaultPub,
+    data: complete,
     meta: { request_id: context.requestId, vault_id: vaultId },
   });
 }
@@ -427,7 +428,7 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
   }
 
   return json(201, {
-    data: { created, duplicates, errors, skipped_fields: skipped },
+    data: { created: await completePapers(supabase, created, principal.userId), duplicates, errors, skipped_fields: skipped },
     meta: { request_id: context.requestId, vault_id: vaultId },
   });
 }
@@ -481,8 +482,9 @@ export async function handleImportUrl(supabase, principal, context, vaultId, eve
   await tagImportedItems(supabase, [vaultPub.id], tagIds);
   await touchVaultUpdatedAt(supabase, vaultId);
 
+  const [complete] = await completePapers(supabase, [vaultPub], principal.userId);
   return json(201, {
-    data: vaultPub,
+    data: complete,
     meta: { request_id: context.requestId, vault_id: vaultId },
   });
 }

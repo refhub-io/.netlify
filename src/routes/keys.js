@@ -2,16 +2,18 @@ import { API_SCOPES, createApiKeySecret, hashManagedApiKey, isValidApiKeyScope }
 import { errorResponse, json, parseJsonBody } from "../http.js";
 
 // API keys and the vaults they are restricted to, without the hash.
-const API_KEY_SELECT =
-  "id, owner_user_id, label, description, key_prefix, scopes, expires_at, revoked_at, last_used_at, created_at, api_key_vaults(vault_id)";
+export const API_KEY_SELECT =
+  "id, owner_user_id, created_by, label, description, key_prefix, scopes, expires_at, revoked_at, last_used_at, created_at, api_key_vaults(vault_id)";
 
 /**
- * @param {Pick<import('../types.js').Row<'api_keys'>, 'id' | 'label' | 'description' | 'key_prefix' | 'scopes' | 'expires_at' | 'revoked_at' | 'last_used_at' | 'created_at'>
+ * @param {Pick<import('../types.js').Row<'api_keys'>, 'id' | 'owner_user_id' | 'created_by' | 'label' | 'description' | 'key_prefix' | 'scopes' | 'expires_at' | 'revoked_at' | 'last_used_at' | 'created_at'>
  *   & { api_key_vaults?: { vault_id: string }[] | null }} record
  */
-function serializeApiKeyRecord(record) {
+export function serializeApiKeyRecord(record) {
   return {
     id: record.id,
+    owner_user_id: record.owner_user_id,
+    created_by: record.created_by,
     label: record.label,
     description: record.description,
     key_prefix: record.key_prefix,
@@ -294,10 +296,28 @@ export async function handleCreateApiKey(supabase, principal, context, event) {
 /** What a key can never change: a different scope, expiry or vault limit needs a new key. */
 const IMMUTABLE_KEY_FIELDS = ["scopes", "expires_at", "vault_ids"];
 
+/** @param {unknown} value */
+const sortedList = (value) => (Array.isArray(value) ? [...value].map(String).sort().join("\n") : null);
+/** @param {unknown} value */
+const instant = (value) => (value === null || value === undefined || value === "" ? null : new Date(String(value)).getTime());
+
+/**
+ * The fixed fields a request asks to change: sending one back as it is (a fetched key, whole) is fine.
+ * @param {Record<string, unknown>} body
+ * @param {ReturnType<typeof serializeApiKeyRecord>} current
+ */
+function changedImmutableFields(body, current) {
+  return IMMUTABLE_KEY_FIELDS.filter((field) => {
+    if (body[field] === undefined) return false;
+    if (field === "expires_at") return instant(body.expires_at) !== instant(current.expires_at);
+    return sortedList(body[field]) !== sortedList(field === "scopes" ? current.scopes : current.vault_ids);
+  });
+}
+
 /**
  * Renames a key or changes its description (refhub-io/.netlify#101). Its scopes, expiry and vault
- * limits never change: asking to answers immutable_field, since that needs a new key. The key's other
- * fields sent back (id, key_prefix, created_at, …) are accepted and ignored.
+ * limits never change: asking to answers immutable_field, since that needs a new key; sending them
+ * back unchanged is fine, as are the key's other fields (id, key_prefix, created_at, …), ignored.
  * @param {import('../types.js').Supabase} supabase
  * @param {import('../types.js').Principal} principal
  * @param {import('../types.js').RequestContext} context
@@ -311,7 +331,12 @@ export async function handleUpdateApiKey(supabase, principal, context, keyId, ev
   }
   const body = parsedBody.value || {};
 
-  const immutable = IMMUTABLE_KEY_FIELDS.filter((field) => body[field] !== undefined);
+  const existingKey = await fetchManagedApiKey(supabase, keyId, principal.userId);
+  if (!existingKey) {
+    return errorResponse(404, "api_key_not_found", "API key not found", context.requestId);
+  }
+
+  const immutable = changedImmutableFields(body, serializeApiKeyRecord(existingKey));
   if (immutable.length > 0) {
     return errorResponse(
       400,
@@ -337,11 +362,6 @@ export async function handleUpdateApiKey(supabase, principal, context, keyId, ev
   }
   if (Object.keys(updateRow).length === 0) {
     return errorResponse(400, "invalid_body", "Give label or description", context.requestId);
-  }
-
-  const existingKey = await fetchManagedApiKey(supabase, keyId, principal.userId);
-  if (!existingKey) {
-    return errorResponse(404, "api_key_not_found", "API key not found", context.requestId);
   }
 
   const updateResult = await supabase.from("api_keys").update(updateRow).eq("id", keyId).eq("owner_user_id", principal.userId);

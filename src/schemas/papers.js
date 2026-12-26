@@ -46,7 +46,7 @@ export const paperFields = {
 
 const tagIds = { type: ["array", "null"], items: uuid, "x-error-code": "invalid_body", description: "tags of this vault to give the paper" };
 /** What a response adds to a paper, which an update may send back unchanged. */
-const PAPER_READ_ONLY = ["id", "vault_id", "original_publication_id", "created_by", "version", "created_at", "updated_at", "drive_pdf_url", "detached_at"];
+const PAPER_READ_ONLY = ["id", "vault_id", "original_publication_id", "created_by", "updated_by", "version", "created_at", "updated_at", "drive_pdf_url", "detached_at"];
 
 /** The vault-curation fields: only the vault's owner may set them. */
 const curationFields = {
@@ -68,7 +68,12 @@ export const paper = {
     vault_id: { anyOf: [id, { type: "null" }] },
     original_publication_id: { anyOf: [id, { type: "null" }] },
     ...Object.fromEntries(Object.keys(paperFields).map((name) => [name, {}])),
-    tag_ids: { type: "array", items: id },
+    tag_ids: { type: "array", items: id, description: "its tags in this vault" },
+    drive_pdf_url: { ...stringOrNull, description: "your own Google Drive copy of its PDF, if you stored one" },
+    created_by: { anyOf: [id, { type: "null" }] },
+    updated_by: { anyOf: [id, { type: "null" }] },
+    version: { type: ["integer", "null"] },
+    detached_at: { ...stringOrNull, description: "when this copy stopped following its original" },
     section_id: { anyOf: [id, { type: "null" }] },
     section_position: { type: ["integer", "null"] },
     featured: { type: ["boolean", "null"] },
@@ -76,7 +81,8 @@ export const paper = {
     created_at: stringOrNull,
     updated_at: stringOrNull,
   },
-  required: ["id"],
+  // Every response with a paper completes it (completePapers): its tags and Drive link are always there.
+  required: ["id", "tag_ids", "drive_pdf_url"],
 };
 
 const itemParams = params({ vaultId: "invalid_vault_id", itemId: "invalid_item_id" });
@@ -128,8 +134,8 @@ export const vaultStats = {
 
 /** GET /vaults/:vaultId/changes */
 export const vaultChanges = {
-  summary: "List a vault's papers changed since a time",
-  input: { params: vaultIdParams, query: { type: "object", properties: { since: { type: "string", minLength: 1, "x-error-code": "invalid_query", description: "an ISO-8601 time" } }, required: ["since"] } },
+  summary: "List a vault's papers changed since a time, oldest change first; up to 1,000 a page (meta.total says how many)",
+  input: { params: vaultIdParams, query: { type: "object", properties: { since: { type: "string", minLength: 1, "x-error-code": "invalid_query", description: "an ISO-8601 time" }, ...paging }, required: ["since"] } },
   output: { 200: paged(paper) },
 };
 

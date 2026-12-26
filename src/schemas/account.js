@@ -3,10 +3,12 @@
 import { body, deleted, envelope, id, params, readOnly, stringOrNull, uuid } from "./common.js";
 import { API_SCOPES } from "../auth.js";
 
-const apiKey = {
+export const apiKey = {
   type: "object",
   properties: {
     id,
+    owner_user_id: { anyOf: [id, { type: "null" }] },
+    created_by: { anyOf: [id, { type: "null" }] },
     label: { type: "string" },
     description: stringOrNull,
     key_prefix: { type: "string" },
@@ -15,6 +17,7 @@ const apiKey = {
     revoked_at: stringOrNull,
     last_used_at: stringOrNull,
     created_at: stringOrNull,
+    vault_ids: { type: "array", items: id, description: "the vaults it's limited to; empty for every vault" },
   },
   required: ["id"],
 };
@@ -47,8 +50,8 @@ export const createApiKey = {
   },
 };
 
-/** A key's scopes, expiry and vault limits never change: sending them answers immutable_field. */
-const immutable = (/** @type {string} */ what) => ({ "x-error-code": "immutable_field", not: {}, description: `${what} can't change on an existing key: make a new key` });
+/** A key's scopes, expiry and vault limits never change: a different value answers immutable_field; the same one is fine. */
+const immutable = (/** @type {string} */ what, /** @type {object} */ shape) => ({ ...shape, description: `${what}: may be sent back as it is, but a different value answers 400 immutable_field — make a new key` });
 
 /** PATCH /keys/:keyId */
 export const updateApiKey = {
@@ -58,10 +61,10 @@ export const updateApiKey = {
     body: body({
       label: { type: "string", pattern: "\\S", "x-error-code": "invalid_label" },
       description: { type: ["string", "null"], "x-error-code": "invalid_description" },
-      scopes: immutable("scopes"),
-      expires_at: immutable("its expiry"),
-      vault_ids: immutable("its vault limits"),
-      ...readOnly(["id", "key_prefix", "created_at", "last_used_at", "revoked_at"]),
+      scopes: immutable("its scopes", { type: "array", items: { type: "string" } }),
+      expires_at: immutable("its expiry", stringOrNull),
+      vault_ids: immutable("its vault limits", { type: "array", items: uuid }),
+      ...readOnly(["id", "owner_user_id", "created_by", "key_prefix", "created_at", "last_used_at", "revoked_at"]),
     }),
   },
   output: { 200: envelope(apiKey) },

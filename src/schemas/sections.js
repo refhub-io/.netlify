@@ -1,7 +1,7 @@
 // Schemas for a vault's curated sections (refhub-io/.netlify#101).
 import { body, deleted, envelope, id, params, readOnly, vaultIdParams } from "./common.js";
 
-const section = {
+export const section = {
   type: "object",
   properties: {
     id,

@@ -265,7 +265,7 @@ describe("handleBulkUpsertItems", () => {
 
     expect(res.statusCode).toBe(200);
     expectRouteOutput("handleBulkUpsertItems", res);
-    expect(parseBody(res).data.updated).toEqual([{ id: "vp1", doi: "10.1/updated", version: 2 }]);
+    expect(parseBody(res).data.updated).toEqual([{ id: "vp1", doi: "10.1/updated", version: 2, tag_ids: [], drive_pdf_url: null }]);
     const calls = rpcCalls.filter((c) => c.fn === "update_vault_publication_with_rollup");
     expect(calls).toHaveLength(1);
     expect(calls[0].args).toMatchObject({ p_vault_publication_id: "vp1", p_vault_id: vault.id, p_actor_user_id: principal.userId });

@@ -18,7 +18,7 @@ import {
   pickPublicationFields,
   pickPublicationFieldsForUpdate,
   touchVaultUpdatedAt,
-  attachDrivePdfUrls,
+  completePapers,
   validateVaultTagIds,
   entryErrorMessage,
   updateVaultPublicationAs,
@@ -53,7 +53,7 @@ export async function handleGetItem(supabase, principal, context, vaultId, itemI
   if (error) throw error;
   if (!item) return errorResponse(404, "item_not_found", "Item not found", context.requestId);
 
-  const [enrichedItem] = await attachDrivePdfUrls(supabase, [item], principal.userId);
+  const [enrichedItem] = await completePapers(supabase, [item], principal.userId);
 
   return json(200, {
     data: enrichedItem,
@@ -299,7 +299,11 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
   }
 
   const result = {
-    data: { created, updated, errors },
+    data: {
+      created: await completePapers(supabase, created, principal.userId),
+      updated: await completePapers(supabase, updated, principal.userId),
+      errors,
+    },
     meta: { request_id: context.requestId, vault_id: vaultId },
   };
 
@@ -569,7 +573,7 @@ export async function handleAddItems(supabase, principal, context, vaultId, even
   }
 
   return json(201, {
-    data: created,
+    data: await completePapers(supabase, created, principal.userId),
     meta: {
       request_id: context.requestId,
       vault_id: vaultId,
@@ -678,7 +682,7 @@ export async function handleUpdateItem(supabase, principal, context, vaultId, it
     throw refreshed.error;
   }
 
-  const [enrichedItem] = await attachDrivePdfUrls(supabase, [refreshed.data], principal.userId);
+  const [enrichedItem] = await completePapers(supabase, [refreshed.data], principal.userId);
 
   return json(200, {
     data: enrichedItem,

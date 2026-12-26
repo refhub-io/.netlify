@@ -271,7 +271,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/bibbi/conversations": {
@@ -1560,7 +1561,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "delete": {
         "operationId": "delete_google_drive",
@@ -1613,7 +1615,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/google-drive/callback": {
@@ -1723,7 +1726,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/google-drive/folder": {
@@ -1778,7 +1782,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/google-drive/vaults/{vaultId}/items/{itemId}/pdf": {
@@ -1890,7 +1895,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/google-drive/vaults/{vaultId}/items/{itemId}/pdf/complete": {
@@ -2002,7 +2008,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/google-drive/vaults/{vaultId}/items/{itemId}/pdf/session": {
@@ -2083,7 +2090,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/inbox": {
@@ -3688,7 +3696,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "post": {
         "operationId": "post_keys",
@@ -3877,7 +3886,8 @@
                     ],
                     "items": {
                       "type": "string",
-                      "format": "uuid"
+                      "format": "uuid",
+                      "x-error-code": "invalid_vault_ids"
                     },
                     "x-error-code": "invalid_vault_ids",
                     "description": "limit the key to these vaults; all yours when left out"
@@ -3890,7 +3900,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/keys/{keyId}": {
@@ -4075,8 +4086,10 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "format": "uuid"
+                      "format": "uuid",
+                      "x-error-code": "invalid_vault_ids"
                     },
+                    "x-error-code": "invalid_vault_ids",
                     "description": "its vault limits: may be sent back as it is, but a different value answers 400 immutable_field — make a new key"
                   },
                   "id": {
@@ -4112,7 +4125,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "delete": {
         "operationId": "delete_keys_keyId",
@@ -4185,7 +4199,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/keys/{keyId}/revoke": {
@@ -4332,7 +4347,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/openapi.json": {
@@ -4535,7 +4551,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/provider-keys/{provider}": {
@@ -4623,7 +4640,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "delete": {
         "operationId": "delete_provider_keys_provider",
@@ -4686,7 +4704,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/publications/{publicationId}/pdf/complete": {
@@ -4788,7 +4807,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/publications/{publicationId}/pdf/session": {
@@ -4859,7 +4879,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/routes": {

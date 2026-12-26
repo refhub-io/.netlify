@@ -25,6 +25,7 @@ describe("GET …/pdf/outline", () => {
     const res = await handlePdfOutline(db(), principal, CTX, "v1", "i1", { loadPaperText: vi.fn(async () => TEXT) });
     expect(res.statusCode).toBe(200);
     expectRouteOutput("handlePdfOutline", res);
+    expectRouteOutput("handlePdfOutline", res);
     const { data } = parseBody(res);
     expect(data).toMatchObject({ item_id: "i1", source: "drive", pages: 2, text_layer: true });
     expect(data.sections.map((s) => s.title)).toEqual(["Front matter", "1 INTRODUCTION", "2 EVALUATION", "REFERENCES"]);
@@ -49,6 +50,7 @@ describe("GET …/pdf/text", () => {
   it("reads a section with page markers", async () => {
     const res = await handlePdfText(db(), principal, CTX, "v1", "i1", makeEvent({ query: { section: evaluation.id } }), { loadPaperText: vi.fn(async () => TEXT) });
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handlePdfText", res);
     expectRouteOutput("handlePdfText", res);
     expect(parseBody(res).data).toMatchObject({ title: "2 EVALUATION", part: 1, next_part: null });
     expect(parseBody(res).data.text).toContain("[p.2]\n2 EVALUATION");

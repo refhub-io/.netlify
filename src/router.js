@@ -15,6 +15,7 @@ import { validateRequest } from "./schemas/validate.js";
 import * as tagSchemas from "./schemas/tags.js";
 import * as sectionSchemas from "./schemas/sections.js";
 import * as relationSchemas from "./schemas/relations.js";
+import * as vaultSchemas from "./schemas/vaults.js";
 import { handleListGlobalAudit, handleListVaultAudit } from "./routes/audit.js";
 import { handleExportVault } from "./routes/export.js";
 import { handleDeleteProviderKey, handleListProviderKeys, handleSetProviderKey } from "./routes/provider-keys.js";
@@ -52,7 +53,8 @@ import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDe
  * clients' drift checks warn first. `summary` says in one line what the route does. `input` and
  * `output` are the route's JSON Schemas (#101): what it
  * accepts (path parameters, query, JSON body) and returns, by status; they make the OpenAPI
- * description (src/openapi.js). With `enforce: true` the router checks the input before the handler.
+ * description (src/openapi.js). With `enforce: true` the router checks the input before the handler. A POST/PUT/PATCH
+ * route that takes no JSON body says so in `noBody` (tests/route-schemas.test.js).
  * @typedef {{
  *   method: string;
  *   path: string;
@@ -65,6 +67,7 @@ import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDe
  *   input?: { params?: object; query?: object; body?: object };
  *   output?: Record<string, object>;
  *   enforce?: boolean;
+ *   noBody?: string;
  *   run: (args: RouteArgs) => Promise<import('./types.js').NetlifyResponse>;
  * }} Route
  */
@@ -163,27 +166,27 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "doi-metadata") },
   { method: "POST", path: "/semantic-scholar/search", serviceRole: "external lookups: the only tables involved, the per-user rate limit and users' own provider keys, are readable by the service role alone", scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, "search") },
-  { method: "GET", path: "/vaults", scope: API_SCOPES.READ, rls: true,
+  { method: "GET", path: "/vaults", ...vaultSchemas.listVaults, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context }) => handleListVaults(supabase, principal, context) },
-  { method: "POST", path: "/vaults", scope: API_SCOPES.ADMIN, rls: true,
+  { method: "POST", path: "/vaults", ...vaultSchemas.createVault, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, event }) => handleCreateVault(supabase, principal, context, event) },
-  { method: "GET", path: "/vaults/:vaultId", scope: API_SCOPES.READ, rls: true,
+  { method: "GET", path: "/vaults/:vaultId", ...vaultSchemas.readVault, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleReadVault(supabase, principal, context, params.vaultId) },
-  { method: "PATCH", path: "/vaults/:vaultId", scope: API_SCOPES.ADMIN, rls: true,
+  { method: "PATCH", path: "/vaults/:vaultId", ...vaultSchemas.updateVault, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleUpdateVault(supabase, principal, context, params.vaultId, event) },
-  { method: "DELETE", path: "/vaults/:vaultId", scope: API_SCOPES.ADMIN, rls: true,
+  { method: "DELETE", path: "/vaults/:vaultId", ...vaultSchemas.deleteVault, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, params }) => handleDeleteVault(supabase, principal, context, params.vaultId) },
-  { method: "POST", path: "/vaults/:vaultId/archive", scope: API_SCOPES.ADMIN, rls: true,
+  { method: "POST", path: "/vaults/:vaultId/archive", ...vaultSchemas.archiveVault, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, params }) => handleArchiveVault(supabase, principal, context, params.vaultId) },
-  { method: "PATCH", path: "/vaults/:vaultId/visibility", scope: API_SCOPES.ADMIN, rls: true,
+  { method: "PATCH", path: "/vaults/:vaultId/visibility", ...vaultSchemas.updateVisibility, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleUpdateVaultVisibility(supabase, principal, context, params.vaultId, event) },
-  { method: "GET", path: "/vaults/:vaultId/shares", scope: API_SCOPES.READ, rls: true,
+  { method: "GET", path: "/vaults/:vaultId/shares", ...vaultSchemas.listShares, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleListVaultShares(supabase, principal, context, params.vaultId) },
-  { method: "POST", path: "/vaults/:vaultId/shares", scope: API_SCOPES.ADMIN, rls: true,
+  { method: "POST", path: "/vaults/:vaultId/shares", ...vaultSchemas.createShare, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleCreateVaultShare(supabase, principal, context, params.vaultId, event) },
-  { method: "PATCH", path: "/vaults/:vaultId/shares/:shareId", scope: API_SCOPES.ADMIN, rls: true,
+  { method: "PATCH", path: "/vaults/:vaultId/shares/:shareId", ...vaultSchemas.updateShare, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleUpdateVaultShare(supabase, principal, context, params.vaultId, params.shareId, event) },
-  { method: "DELETE", path: "/vaults/:vaultId/shares/:shareId", scope: API_SCOPES.ADMIN, rls: true,
+  { method: "DELETE", path: "/vaults/:vaultId/shares/:shareId", ...vaultSchemas.deleteShare, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, params }) => handleDeleteVaultShare(supabase, principal, context, params.vaultId, params.shareId) },
   { method: "GET", path: "/vaults/:vaultId/tags", ...tagSchemas.listTags, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleListTags(supabase, principal, context, params.vaultId) },

@@ -10281,7 +10281,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "post": {
         "operationId": "post_vaults_vaultId_relations",
@@ -10419,7 +10420,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/relations/{relationId}": {
@@ -10595,7 +10597,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "delete": {
         "operationId": "delete_vaults_vaultId_relations_relationId",
@@ -10678,7 +10681,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/search": {
@@ -11091,7 +11095,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "post": {
         "operationId": "post_vaults_vaultId_sections",
@@ -11227,7 +11232,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/sections/{sectionId}": {
@@ -11388,7 +11394,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "delete": {
         "operationId": "delete_vaults_vaultId_sections_sectionId",
@@ -11471,7 +11478,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/shares": {
@@ -12180,7 +12188,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "post": {
         "operationId": "post_vaults_vaultId_tags",
@@ -12325,7 +12334,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/tags/attach": {
@@ -12441,7 +12451,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/tags/detach": {
@@ -12557,7 +12568,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/tags/{tagId}": {
@@ -12723,7 +12735,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "delete": {
         "operationId": "delete_vaults_vaultId_tags_tagId",
@@ -12806,7 +12819,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/visibility": {

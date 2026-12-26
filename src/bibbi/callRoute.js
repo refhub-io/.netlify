@@ -4,6 +4,7 @@
 // service role. A failure comes back as a status and error, never a throw.
 import { createRequestContext } from "../http.js";
 import { getUserSupabase } from "../userJwt.js";
+import { refuseInvalidInput } from "../router.js";
 
 /**
  * @typedef {{ status: number; data: any; meta: any; error: { code?: string; message?: string } | null }} RouteAnswer
@@ -36,7 +37,8 @@ export async function callRoute({ routes, method, path, params = {}, query = nul
   const context = createRequestContext(event);
   let response;
   try {
-    response = await route.run({ supabase, principal, context, event, params });
+    // Checked like any request to the route (#101): an enforced route refuses input its schema doesn't take.
+    response = refuseInvalidInput(route, params, event, context.requestId) ?? await route.run({ supabase, principal, context, event, params });
   } catch (caught) {
     const error = /** @type {import('../types.js').CodedError} */ (caught);
     console.error("bibbi route failed", { route: `${method} ${path}`, code: error?.code, message: error?.message });

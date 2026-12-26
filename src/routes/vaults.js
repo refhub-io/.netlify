@@ -18,7 +18,6 @@ import { json, errorResponse, parseJsonBody } from "../http.js";
 import { READABLE_PAPERS, VAULT_PUBLICATION_SELECT, VAULT_SELECT, completePapers, countItemsPerVault, fetchAllRows, fetchRelationsTouching, fetchRowsForIds } from "./utils.js";
 
 const VALID_VISIBILITIES = ["private", "protected", "public"];
-const VALID_SHARE_ROLES = ["viewer", "editor"];
 
 export const SHARE_SELECT = "id, vault_id, shared_with_email, shared_with_user_id, shared_with_name, role, shared_by, created_at";
 
@@ -66,10 +65,7 @@ export async function handleCreateVault(supabase, principal, context, event) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
-  const body = parsed.value || {};
-  if (!body.name || typeof body.name !== "string" || !body.name.trim()) {
-    return errorResponse(400, "invalid_body", "Body must include a non-empty name", context.requestId);
-  }
+  const body = parsed.value || {}; // name: required, non-blank text, by the route's schema (#101)
 
   const visibility = VALID_VISIBILITIES.includes(body.visibility) ? body.visibility : "private";
 
@@ -127,20 +123,12 @@ export async function handleUpdateVault(supabase, principal, context, vaultId, e
   /** @type {import('../types.js').Update<'vaults'>} */
   const updateRow = {};
 
-  if (body.name !== undefined) {
-    if (typeof body.name !== "string" || !body.name.trim()) {
-      return errorResponse(400, "invalid_body", "name must be a non-empty string", context.requestId);
-    }
-    updateRow.name = body.name.trim();
-  }
+  if (body.name !== undefined) updateRow.name = String(body.name).trim(); // non-blank text: the route's schema (#101)
   if (body.description !== undefined) updateRow.description = body.description;
   if (body.color !== undefined) updateRow.color = body.color;
   if (body.category !== undefined) updateRow.category = body.category;
   if (body.abstract !== undefined) updateRow.abstract = body.abstract;
-  if (body.bibbi_allowed !== undefined) {
-    if (typeof body.bibbi_allowed !== "boolean") return errorResponse(400, "invalid_body", "bibbi_allowed must be true or false", context.requestId);
-    updateRow.bibbi_allowed = body.bibbi_allowed;
-  }
+  if (body.bibbi_allowed !== undefined) updateRow.bibbi_allowed = body.bibbi_allowed === true; // a boolean: the route's schema (#101)
   // visibility and public_slug too, by the visibility route's rules (refhub-io/.netlify#101).
   const visibility = visibilityChanges(body);
   if (!visibility.ok) return errorResponse(400, "invalid_body", visibility.message, context.requestId);
@@ -236,10 +224,7 @@ export async function handleUpdateVaultVisibility(supabase, principal, context, 
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
-  const body = parsed.value || {};
-  if (!VALID_VISIBILITIES.includes(body.visibility)) {
-    return errorResponse(400, "invalid_body", "visibility must be private, protected, or public", context.requestId);
-  }
+  const body = parsed.value || {}; // visibility: required, one of three, by the route's schema (#101)
   const changes = visibilityChanges(body);
   if (!changes.ok) return errorResponse(400, "invalid_body", changes.message, context.requestId);
   const updateRow = changes.row;
@@ -313,10 +298,7 @@ export async function handleCreateVaultShare(supabase, principal, context, vault
     return errorResponse(400, "invalid_body", "Body must include an email", context.requestId);
   }
 
-  const role = body.role || "viewer";
-  if (!VALID_SHARE_ROLES.includes(role)) {
-    return errorResponse(400, "invalid_body", "role must be viewer or editor", context.requestId);
-  }
+  const role = body.role || "viewer"; // viewer or editor: the route's schema (#101)
 
   /** @type {import('../types.js').Insert<'vault_shares'>} */
   const shareRow = {
@@ -368,10 +350,7 @@ export async function handleUpdateVaultShare(supabase, principal, context, vault
   const body = parsed.value || {};
   /** @type {import('../types.js').Update<'vault_shares'>} */
   const updateRow = {};
-  if (body.role !== undefined) {
-    if (!VALID_SHARE_ROLES.includes(body.role)) return errorResponse(400, "invalid_body", "role must be viewer or editor", context.requestId);
-    updateRow.role = /** @type {"viewer" | "editor"} */ (body.role);
-  }
+  if (body.role !== undefined) updateRow.role = /** @type {"viewer" | "editor"} */ (body.role); // viewer or editor: the route's schema (#101)
   // The name shown for them can change too (refhub-io/.netlify#101).
   if (body.name !== undefined) updateRow.shared_with_name = body.name == null ? null : String(body.name);
   if (Object.keys(updateRow).length === 0) {

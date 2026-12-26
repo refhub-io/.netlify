@@ -18,20 +18,6 @@ const CTX = makeContext();
 // ─── handleImportBibtex ──────────────────────────────────────────────────────
 
 describe("handleImportBibtex", () => {
-  it("returns 400 when content is missing", async () => {
-    const vault = makeMockVault();
-    const supabase = makeMockSupabase({
-      vaults: { data: vault, error: null },
-      vault_shares: { data: null, error: null },
-    });
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({}) });
-
-    const res = await handleImportBibtex(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(400);
-    expect(parseBody(res).error.code).toBe("invalid_body");
-  });
 
   it("returns 400 when BibTeX has no valid entries", async () => {
     const vault = makeMockVault();
@@ -265,18 +251,6 @@ describe("import tag_ids", () => {
     expect(captured.publication_tags.inserts).toEqual([]);
   });
 
-  it("rejects tag_ids that aren't an array of strings, before importing anything", async () => {
-    for (const tag_ids of ["abc", [1], { id: TAG_A }]) {
-      const { vault, supabase, rpcCalls } = importSupabase();
-      const event = makeEvent({ body: JSON.stringify({ url: "https://example.com/paper", tag_ids }) });
-
-      const res = await handleImportUrl(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
-
-      expect(res.statusCode).toBe(400);
-      expect(parseBody(res).error.code).toBe("invalid_body");
-      expect(rpcCalls).toEqual([]);
-    }
-  });
 
   it("refuses a tag from another vault before importing anything", async () => {
     const { vault, supabase, rpcCalls } = importSupabase([]);

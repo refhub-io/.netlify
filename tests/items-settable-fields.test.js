@@ -70,12 +70,3 @@ describe("upserting papers", () => {
     expect(res.statusCode).toBe(403);
   });
 });
-
-describe("a malformed section id", () => {
-  it("is refused before it reaches the database", async () => {
-    const { supabase } = makeCapturingSupabaseMulti({ vaults: [{ data: owner, error: null }, { data: owner, error: null }] }, []);
-    const res = await handleAddItems(supabase, makeApiKeyPrincipal(), CTX, owner.id, makeEvent({ body: JSON.stringify({ items: [{ title: "T", section_id: 42 }] }) }));
-    expect(res.statusCode).toBe(400);
-    expect(parseBody(res).error.code).toBe("invalid_body");
-  });
-});

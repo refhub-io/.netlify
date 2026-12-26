@@ -133,9 +133,6 @@ async function checkCurationFields(supabase, principal, vaultId, patches, reques
     const message = ownerAccess.code === "insufficient_vault_access" ? "Only the vault owner can change section/featured state" : vaultAccessErrorMessage(ownerAccess.code);
     return errorResponse(ownerAccess.status, ownerAccess.code, message, requestId);
   }
-  if (used.some((patch) => patch.section_id !== undefined && patch.section_id !== null && typeof patch.section_id !== "string")) {
-    return errorResponse(400, "invalid_body", "section_id is not a valid UUID", requestId);
-  }
   const sectionIds = /** @type {string[]} */ ([...new Set(used.map((patch) => patch.section_id).filter((id) => typeof id === "string"))]);
   if (sectionIds.length > 0) {
     const { data, error } = await supabase.from("vault_sections").select("id").eq("vault_id", vaultId).in("id", sectionIds);
@@ -200,9 +197,7 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
 
   const { maxBulkItems } = getConfig();
 
-  if (!Array.isArray(body.items) || body.items.length === 0) {
-    return errorResponse(400, "invalid_body", "Body must include a non-empty items array", context.requestId);
-  }
+  // The route's schema refuses a missing or empty items list (#101); the size limit is configured.
   if (body.items.length > maxBulkItems) {
     return errorResponse(400, "too_many_items", `Maximum bulk size is ${maxBulkItems}`, context.requestId);
   }
@@ -340,9 +335,7 @@ export async function handleImportPreview(supabase, principal, context, vaultId,
   const body = parsed.value || {};
   const { maxBulkItems } = getConfig();
 
-  if (!Array.isArray(body.items) || body.items.length === 0) {
-    return errorResponse(400, "invalid_body", "Body must include a non-empty items array", context.requestId);
-  }
+  // The route's schema refuses a missing or empty items list (#101); the size limit is configured.
   if (body.items.length > maxBulkItems) {
     return errorResponse(400, "too_many_items", `Maximum bulk size is ${maxBulkItems}`, context.requestId);
   }
@@ -426,18 +419,9 @@ export async function handleAddItems(supabase, principal, context, vaultId, even
   const items = parsedBody.value?.items;
   const { maxBulkItems } = getConfig();
 
-  if (!Array.isArray(items) || items.length === 0) {
-    return errorResponse(400, "invalid_body", "Body must include a non-empty items array", context.requestId);
-  }
-
+  // The route's schema refuses a missing or empty items list and a paper without a title (#101).
   if (items.length > maxBulkItems) {
     return errorResponse(400, "too_many_items", `Maximum bulk size is ${maxBulkItems}`, context.requestId);
-  }
-
-  for (const item of items) {
-    if (!item?.title || typeof item.title !== "string") {
-      return errorResponse(400, "invalid_item", "Each item must include a title", context.requestId);
-    }
   }
 
   // Curation fields (refhub-io/.netlify#101): owner only, checked once for the whole request.

@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.20.1] - 2026-12-26
+
+### Changed
+- **The handlers no longer repeat the input checks their route schemas make** (part of #101). Every route checks its input before its handler runs (3.20.0), so 45 copies of the same shape checks in the handlers could never be reached: required fields, types, enums, non-blank names and labels, non-empty lists, ids that must be uuids. They're gone, and each refusal is pinned at the router in `tests/enforced-routes.test.js`, with the code the handler gave. Kept in the handlers:
+  - business rules: a public vault needs a slug; a relation's two papers must differ; owner-only fields; a key's fixed fields; "nothing to change"; how many papers fit in one request;
+  - checks that depend on another field (a manual inbox capture needs a title);
+  - checks that parse a value (a valid URL, a valid date);
+  - the invalid-JSON checks, which a base64 body still needs.
+- Handler tests of the removed copies are gone; the router tests cover each case.
+
+### Fixed
+- **A bad entry inside a list, or a field of a nested object, answers its list's or object's own code**, not the generic `invalid_request`. For example, a malformed id in `tag_ids` on an import now answers `invalid_body`. The validator uses the nearest enclosing `x-error-code` when the failing check has none.
+
 ## [3.20.0] - 2026-12-26
 
 ### Changed

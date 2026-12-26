@@ -358,3 +358,63 @@ describe("bibbi routes: checked by the router", () => {
     for (const route of [...API_KEY_ROUTES, ...SESSION_ROUTES]) expect(route.enforce, `${route.method} ${route.path}`).toBe(true);
   });
 });
+
+// The handlers' copies of these shape checks are gone (#101 cleanup): each is refused here, by the
+// route's schema, with the code the handler gave.
+const SCHEMA_ONLY = [
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/items`, { items: "x" }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/items`, { items: [{ title: "" }] }, "invalid_item"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/items`, { items: [{ title: "x", section_id: 42 }] }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/items/upsert`, {}, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/items/import-preview`, { items: [] }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/import/doi`, { doi: 5 }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/import/doi`, { doi: "10.1/x", tag_ids: "t" }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/import/bibtex`, { content: 5 }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/import/bibtex`, { content: "@misc{k}", tag_ids: [5] }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/import/url`, {}, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/import/url`, { url: "https://x", tag_ids: {} }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", "/inbox", { source_type: "fax" }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/inbox/${I}/accept`, { tag_ids: [] }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/items/${I}/pdf`, { source_url: "  " }, "invalid_source_url"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/items/${I}/pdf/complete`, { file_id: "" }, "missing_file_id"],
+  [API_KEY_ROUTES, "GET", `/vaults/${V}/changes`, undefined, "invalid_query"],
+  [API_KEY_ROUTES, "GET", `/vaults/${V}/export?format=csv`, undefined, "unsupported_format"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/sections`, { name: "  " }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/sections`, { name: "s", position: "1" }, "invalid_body"],
+  [API_KEY_ROUTES, "PATCH", `/vaults/${V}/sections/${I}`, { name: "" }, "invalid_body"],
+  [API_KEY_ROUTES, "PATCH", `/vaults/${V}/sections/${I}`, { position: 1.5 }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/tags`, { name: "" }, "invalid_body"],
+  [API_KEY_ROUTES, "PATCH", `/vaults/${V}/tags/${I}`, { name: 5 }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/tags/attach`, { tag_ids: [I] }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/tags/detach`, { item_id: I, tag_ids: [] }, "invalid_body"],
+  [API_KEY_ROUTES, "PATCH", `/vaults/${V}/relations/${I}`, { created_at: "x" }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", "/vaults", { name: "  " }, "invalid_body"],
+  [API_KEY_ROUTES, "PATCH", `/vaults/${V}`, { name: "" }, "invalid_body"],
+  [API_KEY_ROUTES, "PATCH", `/vaults/${V}`, { bibbi_allowed: "yes" }, "invalid_body"],
+  [API_KEY_ROUTES, "PATCH", `/vaults/${V}/visibility`, { visibility: "hidden" }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/shares`, { role: "viewer" }, "invalid_body"],
+  [API_KEY_ROUTES, "POST", `/vaults/${V}/shares`, { email: "a@b.co", role: "owner" }, "invalid_body"],
+  [API_KEY_ROUTES, "PATCH", `/vaults/${V}/shares/${I}`, { role: "owner" }, "invalid_body"],
+  [SESSION_ROUTES, "POST", "/keys", { label: "  " }, "invalid_label"],
+  [SESSION_ROUTES, "POST", "/keys", { label: "x", description: 5 }, "invalid_description"],
+  [SESSION_ROUTES, "POST", "/keys", { label: "x", vault_ids: "v" }, "invalid_vault_ids"],
+  [SESSION_ROUTES, "POST", "/keys", { label: "x", vault_ids: [""] }, "invalid_vault_ids"],
+  [SESSION_ROUTES, "PATCH", `/keys/${I}`, { label: " " }, "invalid_label"],
+  [SESSION_ROUTES, "PATCH", `/keys/${I}`, { description: 5 }, "invalid_description"],
+  [SESSION_ROUTES, "GET", "/audit?key_id=nope", undefined, "invalid_query"],
+  [SESSION_ROUTES, "POST", `/google-drive/vaults/${V}/items/${I}/pdf`, {}, "invalid_source_url"],
+  [SESSION_ROUTES, "POST", `/publications/${I}/pdf/complete`, {}, "missing_file_id"],
+  [SESSION_ROUTES, "POST", "/bibbi/conversations", { vault_id: 5 }, "invalid_body"],
+  [SESSION_ROUTES, "GET", `/bibbi/conversations/${I}/export?format=pdf`, undefined, "invalid_query"],
+  [SESSION_ROUTES, "POST", `/bibbi/conversations/${I}/proposals/approve`, { proposal_ids: [] }, "invalid_body"],
+  [SESSION_ROUTES, "GET", "/bibbi/models?provider=claude", undefined, "invalid_query"],
+];
+
+describe("shape checks the handlers no longer repeat", () => {
+  for (const [routes, method, full, body, code] of SCHEMA_ONLY) {
+    const [path, qs] = full.split("?");
+    it(`${method} ${path.replace(V, ":vaultId").replace(I, ":id")}${qs ? "?" + qs : ""} ${JSON.stringify(body) ?? ""} → 400 ${code}`, async () => {
+      expect(await answerOn(routes, method, path, body, Object.fromEntries(new URLSearchParams(qs ?? "")))).toEqual({ status: 400, code });
+    });
+  }
+});

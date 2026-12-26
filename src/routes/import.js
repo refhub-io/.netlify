@@ -282,8 +282,6 @@ async function tagImportedItems(supabase, itemIds, tagIds) {
   if (error && error.code !== "23505") throw error;
 }
 
-const INVALID_TAG_IDS_MESSAGE = "tag_ids must be an array of tag id strings";
-
 // ---------------------------------------------------------------------------
 // Route handlers
 // ---------------------------------------------------------------------------
@@ -306,15 +304,9 @@ export async function handleImportDoi(supabase, principal, context, vaultId, eve
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
+  // The route's schema checks doi and tag_ids (#101).
   const body = parsed.value || {};
-  if (!body.doi || typeof body.doi !== "string") {
-    return errorResponse(400, "invalid_body", "Body must include a doi string", context.requestId);
-  }
-
-  const requestedTagIds = readTagIds(body);
-  if (!requestedTagIds) {
-    return errorResponse(400, "invalid_body", INVALID_TAG_IDS_MESSAGE, context.requestId);
-  }
+  const requestedTagIds = readTagIds(body) ?? [];
   const tagIds = await validateVaultTagIds(supabase, vaultId, requestedTagIds);
 
   const doi = cleanDoi(body.doi);
@@ -365,14 +357,9 @@ export async function handleImportBibtex(supabase, principal, context, vaultId, 
 
   const body = parsed.value || {};
   // `content` is the field; `bibtex` is accepted too, since refhub-cli and refhub-skill sent that.
-  const bibtex = typeof body.content === "string" && body.content ? body.content : body.bibtex;
-  if (!bibtex || typeof bibtex !== "string") {
-    return errorResponse(400, "invalid_body", "Body must include the BibTeX as a content string", context.requestId);
-  }
-  const requestedTagIds = readTagIds(body);
-  if (!requestedTagIds) {
-    return errorResponse(400, "invalid_body", INVALID_TAG_IDS_MESSAGE, context.requestId);
-  }
+  // The route's schema requires one of them, as text, and checks tag_ids (#101).
+  const bibtex = typeof body.content === "string" && body.content ? body.content : String(body.bibtex ?? "");
+  const requestedTagIds = readTagIds(body) ?? [];
   const tagIds = await validateVaultTagIds(supabase, vaultId, requestedTagIds);
 
   const { maxBulkItems } = getConfig();
@@ -451,15 +438,9 @@ export async function handleImportUrl(supabase, principal, context, vaultId, eve
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
+  // The route's schema checks url and tag_ids (#101); whether url parses is checked here.
   const body = parsed.value || {};
-  if (!body.url || typeof body.url !== "string") {
-    return errorResponse(400, "invalid_body", "Body must include a url string", context.requestId);
-  }
-
-  const requestedTagIds = readTagIds(body);
-  if (!requestedTagIds) {
-    return errorResponse(400, "invalid_body", INVALID_TAG_IDS_MESSAGE, context.requestId);
-  }
+  const requestedTagIds = readTagIds(body) ?? [];
 
   let urlObj;
   try {

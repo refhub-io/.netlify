@@ -38,26 +38,7 @@ const CTX = makeContext();
 // ─── handleCreateVault ───────────────────────────────────────────────────────
 
 describe("handleCreateVault", () => {
-  it("returns 400 when name is missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ method: "POST", body: JSON.stringify({ description: "No name" }) });
 
-    const res = await handleCreateVault(supabase, principal, CTX, event);
-
-    expect(res.statusCode).toBe(400);
-    expect(parseBody(res).error.code).toBe("invalid_body");
-  });
-
-  it("returns 400 when name is blank", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ method: "POST", body: JSON.stringify({ name: "   " }) });
-
-    const res = await handleCreateVault(supabase, principal, CTX, event);
-
-    expect(res.statusCode).toBe(400);
-  });
 
   it("returns 201 with vault on success", async () => {
     const mockVault = makeMockVault({ name: "My Vault" });
@@ -405,16 +386,6 @@ describe("handleCreateVaultShare", () => {
     expect(parseBody(res).error.code).toBe("invalid_body");
   });
 
-  it("returns 400 when role is invalid", async () => {
-    const vault = makeMockVault();
-    const supabase = makeVaultAccessMock(vault);
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ email: "a@b.com", role: "owner" }) });
-
-    const res = await handleCreateVaultShare(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(400);
-  });
 
   it("returns 201 on success", async () => {
     const vault = makeMockVault();

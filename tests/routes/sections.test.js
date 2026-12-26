@@ -65,28 +65,7 @@ describe("handleCreateSection", () => {
     expect(parseBody(res).error.code).toBe("insufficient_vault_access");
   });
 
-  it("returns 400 when name is missing", async () => {
-    const vault = makeMockVault();
-    const supabase = makeVaultMock(vault);
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ method: "POST", body: JSON.stringify({}) });
 
-    const res = await handleCreateSection(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(400);
-    expect(parseBody(res).error.code).toBe("invalid_body");
-  });
-
-  it("returns 400 when position is not an integer", async () => {
-    const vault = makeMockVault();
-    const supabase = makeVaultMock(vault);
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ method: "POST", body: JSON.stringify({ name: "Methods", position: "first" }) });
-
-    const res = await handleCreateSection(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(400);
-  });
 
   it("returns 201 with the created section on success", async () => {
     const vault = makeMockVault();

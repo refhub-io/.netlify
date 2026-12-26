@@ -66,13 +66,7 @@ export async function handleCreateSection(supabase, principal, context, vaultId,
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
-  const body = parsed.value || {};
-  if (!body.name || typeof body.name !== "string" || !body.name.trim()) {
-    return errorResponse(400, "invalid_body", "Body must include a non-empty name", context.requestId);
-  }
-  if (body.position !== undefined && !Number.isInteger(body.position)) {
-    return errorResponse(400, "invalid_body", "position must be an integer", context.requestId);
-  }
+  const body = parsed.value || {}; // name (non-blank) and position (an integer): the route's schema (#101)
 
   /** @type {{ vault_id: string; name: string; description: string | null; position?: number }} */
   const row = {
@@ -115,19 +109,9 @@ export async function handleUpdateSection(supabase, principal, context, vaultId,
   const body = parsed.value || {};
   const updateRow = {};
 
-  if (body.name !== undefined) {
-    if (typeof body.name !== "string" || !body.name.trim()) {
-      return errorResponse(400, "invalid_body", "name must be a non-empty string", context.requestId);
-    }
-    updateRow.name = body.name.trim();
-  }
+  if (body.name !== undefined) updateRow.name = String(body.name).trim(); // non-blank text: the route's schema (#101)
   if (body.description !== undefined) updateRow.description = body.description;
-  if (body.position !== undefined) {
-    if (!Number.isInteger(body.position)) {
-      return errorResponse(400, "invalid_body", "position must be an integer", context.requestId);
-    }
-    updateRow.position = body.position;
-  }
+  if (body.position !== undefined) updateRow.position = body.position; // an integer: the route's schema (#101)
 
   if (Object.keys(updateRow).length === 0) {
     return errorResponse(400, "invalid_body", "No updatable fields provided", context.requestId);

@@ -99,10 +99,7 @@ export async function handleCreateInboxItem(supabase, principal, context, event)
   const body = parsed.value || {};
   const sourceType = body.source_type;
 
-  if (!["doi", "bibtex", "manual"].includes(sourceType)) {
-    return errorResponse(400, "invalid_body", "source_type must be one of doi, bibtex, manual", context.requestId);
-  }
-
+  // The route's schema refuses any other source_type (#101); what each needs is checked here.
   if (sourceType === "manual") {
     const title = body.parsed_fields?.title;
     if (!title || typeof title !== "string" || !title.trim()) {
@@ -203,10 +200,7 @@ export async function handleAcceptInboxItem(supabase, principal, context, itemId
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
-  const body = parsed.value || {};
-  if (!body.vault_id || typeof body.vault_id !== "string") {
-    return errorResponse(400, "invalid_body", "Body must include vault_id", context.requestId);
-  }
+  const body = parsed.value || {}; // vault_id: required by the route's schema (#101)
 
   const access = await resolveVaultAccess(supabase, principal, body.vault_id, "editor");
   if (!access.ok) {

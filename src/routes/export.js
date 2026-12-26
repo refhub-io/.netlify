@@ -16,10 +16,7 @@ export async function handleExportVault(supabase, principal, context, vaultId, e
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
   }
 
-  const format = event.queryStringParameters?.format || "json";
-  if (!["json", "bibtex"].includes(format)) {
-    return errorResponse(400, "unsupported_format", "Supported export formats: json, bibtex", context.requestId);
-  }
+  const format = event.queryStringParameters?.format || "json"; // json or bibtex: the route's schema (#101)
 
   const contents = await loadVaultContents(supabase, vaultId, principal.userId);
   const payload = {

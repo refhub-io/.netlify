@@ -60,3 +60,18 @@ describe("paper fields kept in step", () => {
     expect(Object.keys(paperFields).sort()).toEqual([...PUBLICATION_FIELDS].sort());
   });
 });
+
+describe("schemas compile", () => {
+  it("compiles every route's input and output schemas, as the router and the tests will", async () => {
+    const { bodyAjv, paramAjv } = await import("../src/schemas/ajv.js");
+    for (const [auth, route] of ALL) {
+      const at = where(auth, route);
+      for (const [part, schema] of Object.entries(route.input ?? {})) {
+        expect(() => (part === "body" ? bodyAjv : paramAjv).compile(schema), `${at} input.${part}`).not.toThrow();
+      }
+      for (const [status, schema] of Object.entries(route.output ?? {})) {
+        if (!schema.content) expect(() => bodyAjv.compile(schema), `${at} output ${status}`).not.toThrow();
+      }
+    }
+  });
+});

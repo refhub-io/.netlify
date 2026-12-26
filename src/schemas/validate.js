@@ -82,7 +82,8 @@ export function validateRequest(route, { params, event }) {
     check("body", bodyAjv, input.body, body);
   }
   if (!found.length) return null;
-  // An unknown field is often why a required one is missing (a typo: titel for title), so it leads.
-  const { code, detail } = found.find((f) => f.code === "unknown_field") ?? found[0];
+  // An unknown field is often why a required one is missing (a typo: titel for title), so it leads;
+  // otherwise a field's own code beats the generic one (a missing branch of anyOf has none itself).
+  const { code, detail } = found.find((f) => f.code === "unknown_field") ?? found.find((f) => f.code !== "invalid_request") ?? found[0];
   return { status: 400, code, message: `${detail.field} ${detail.problem}`, details: { fields: found.map((f) => f.detail) } };
 }

@@ -113,3 +113,13 @@ describe("which problem leads", () => {
     expect(problem.details.fields.map((d) => d.field).sort()).toEqual(["body.name", "body.nmae"]);
   });
 });
+
+describe("one of several fields", () => {
+  const route = {
+    method: "POST", path: "/x",
+    input: { body: { type: "object", properties: { paper_id: { type: "string" }, paper_ids: { type: "array" } }, additionalProperties: false, "x-error-code": "invalid_paper_id", anyOf: [{ required: ["paper_id"] }, { required: ["paper_ids"] }] } },
+  };
+  it("answers with the schema's own code when none of them is given, not invalid_request", () => {
+    expect(validateRequest(route, { params: {}, event: event({}) })).toMatchObject({ code: "invalid_paper_id" });
+  });
+});

@@ -2,11 +2,12 @@
 // query and JSON body, in that order. A mismatch answers 400 with the failing field's own error code
 // (`x-error-code` in the schema, so existing codes such as invalid_limit stay), `unknown_field` for
 // a body field the route doesn't take (which leads when there is one), or `invalid_request`;
-// `details` lists every problem.
+// `details.fields` lists every problem. `details` is an object, as on the API's other errors
+// (clients such as the CLI keep only an object there).
 import { bodyAjv, paramAjv } from "./ajv.js";
 
 /** @typedef {{ field: string; problem: string }} SchemaProblemDetail */
-/** @typedef {{ status: 400; code: string; message: string; details: SchemaProblemDetail[] }} SchemaProblem */
+/** @typedef {{ status: 400; code: string; message: string; details: { fields: SchemaProblemDetail[] } }} SchemaProblem */
 /** @typedef {{ params?: Record<string, unknown>; query?: Record<string, unknown>; body?: Record<string, unknown> }} RouteInput */
 
 /** @type {WeakMap<object, import('ajv').ValidateFunction>} */
@@ -75,7 +76,7 @@ export function validateRequest(route, { params, event }) {
       try {
         body = JSON.parse(event.body);
       } catch {
-        return { status: 400, code: "invalid_json", message: "Request body must be valid JSON", details: [] };
+        return { status: 400, code: "invalid_json", message: "Request body must be valid JSON", details: { fields: [] } };
       }
     }
     check("body", bodyAjv, input.body, body);
@@ -83,5 +84,5 @@ export function validateRequest(route, { params, event }) {
   if (!found.length) return null;
   // An unknown field is often why a required one is missing (a typo: titel for title), so it leads.
   const { code, detail } = found.find((f) => f.code === "unknown_field") ?? found[0];
-  return { status: 400, code, message: `${detail.field} ${detail.problem}`, details: found.map((f) => f.detail) };
+  return { status: 400, code, message: `${detail.field} ${detail.problem}`, details: { fields: found.map((f) => f.detail) } };
 }

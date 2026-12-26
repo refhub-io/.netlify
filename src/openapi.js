@@ -21,7 +21,7 @@ const errorSchema = {
       properties: {
         code: { type: "string", description: "a stable, machine-readable code, such as unknown_field or vault_not_found" },
         message: { type: "string" },
-        details: { description: "for a request that doesn't match its schema: [{ field, problem }]" },
+        details: { type: "object", description: "more about the error; for a request that doesn't match its schema, fields: [{ field, problem }]" },
       },
       required: ["code", "message"],
     },

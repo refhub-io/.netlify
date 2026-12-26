@@ -46,13 +46,13 @@ describe("validateRequest", () => {
   it("answers a missing field with the field's own code and says which field", () => {
     const problem = validateRequest(createTag, { params: { vaultId: VAULT }, event: event({ color: "#fff" }) });
     expect(problem).toMatchObject({ status: 400, code: "invalid_body" });
-    expect(problem.details).toContainEqual(expect.objectContaining({ field: "body.name" }));
+    expect(problem.details.fields).toContainEqual(expect.objectContaining({ field: "body.name" }));
   });
 
   it("rejects an unknown field on a write, naming it", () => {
     const problem = validateRequest(createTag, { params: { vaultId: VAULT }, event: event({ name: "x", titel: "typo" }) });
     expect(problem).toMatchObject({ status: 400, code: "unknown_field" });
-    expect(problem.details).toContainEqual(expect.objectContaining({ field: "body.titel" }));
+    expect(problem.details.fields).toContainEqual(expect.objectContaining({ field: "body.titel" }));
   });
 
   it("checks path parameters", () => {
@@ -68,7 +68,7 @@ describe("validateRequest", () => {
   it("falls back to invalid_request when a field has no code of its own", () => {
     const problem = validateRequest(createTag, { params: { vaultId: VAULT }, event: event({ name: "x", color: 3 }) });
     expect(problem).toMatchObject({ status: 400, code: "invalid_request" });
-    expect(problem.details).toContainEqual(expect.objectContaining({ field: "body.color" }));
+    expect(problem.details.fields).toContainEqual(expect.objectContaining({ field: "body.color" }));
   });
 
   it("keeps invalid_json for a body that isn't JSON", () => {
@@ -91,7 +91,10 @@ describe("runRoute", () => {
     const run = vi.fn();
     const response = await runRoute({ route: { ...createTag, enforce: true, run }, params: { vaultId: VAULT } }, { supabase: {}, principal, context, event: event({ titel: "x" }) });
     expect(response.statusCode).toBe(400);
-    expect(JSON.parse(response.body).error.code).toBe("unknown_field");
+    const { error } = JSON.parse(response.body);
+    expect(error.code).toBe("unknown_field");
+    // an object, as on the API's other errors: the CLI keeps details only when it's one
+    expect(error.details.fields).toContainEqual(expect.objectContaining({ field: "body.titel" }));
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -107,6 +110,6 @@ describe("which problem leads", () => {
   it("names an unknown field first, since it's often why a required one is missing", () => {
     const problem = validateRequest(createTag, { params: { vaultId: VAULT }, event: event({ nmae: "x" }) });
     expect(problem.code).toBe("unknown_field");
-    expect(problem.details.map((d) => d.field).sort()).toEqual(["body.name", "body.nmae"]);
+    expect(problem.details.fields.map((d) => d.field).sort()).toEqual(["body.name", "body.nmae"]);
   });
 });

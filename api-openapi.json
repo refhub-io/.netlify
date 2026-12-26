@@ -38,7 +38,8 @@
                 "type": "string"
               },
               "details": {
-                "description": "for a request that doesn't match its schema: [{ field, problem }]"
+                "type": "object",
+                "description": "more about the error; for a request that doesn't match its schema, fields: [{ field, problem }]"
               }
             },
             "required": [

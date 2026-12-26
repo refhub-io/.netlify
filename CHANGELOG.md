@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.14.0] - 2026-12-26
+
+### Changed
+- **Tags, sections and relations now refuse input their schemas don't take** (part of #101): the first route groups switched from describing their input to enforcing it, before the handler runs.
+  - A field the route doesn't take answers 400 `unknown_field`, naming it (`body.colour`), instead of being ignored.
+  - A malformed id answers 400 with the id's own code (`invalid_vault_id`, `invalid_tag_id`, …) instead of a 5xx from the database.
+  - Bad values keep the codes they had (`invalid_body`, `invalid_relation_type`, `invalid_json`), now with `details.fields` saying which field and why.
+  - Callers checked first: every refhub CLI tags/sections/relations command was run against these routes, and the CLI, the extension, the web app, the skill's documented bodies and bibbi only send what the schemas take.
+- **bibbi's internal route calls are checked the same way** (`refuseInvalidInput` in the router, used by both the router and `callRoute`), so an approved proposal can't send a route what a request couldn't.
+
 ## [3.13.0] - 2026-12-26
 
 ### Added

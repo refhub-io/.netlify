@@ -196,33 +196,33 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event, params }) => handleUpdateVaultShare(supabase, principal, context, params.vaultId, params.shareId, event) },
   { method: "DELETE", path: "/vaults/:vaultId/shares/:shareId", ...vaultSchemas.deleteShare, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, params }) => handleDeleteVaultShare(supabase, principal, context, params.vaultId, params.shareId) },
-  { method: "GET", path: "/vaults/:vaultId/tags", ...tagSchemas.listTags, scope: API_SCOPES.READ, rls: true,
+  { method: "GET", path: "/vaults/:vaultId/tags", enforce: true, ...tagSchemas.listTags, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleListTags(supabase, principal, context, params.vaultId) },
-  { method: "POST", path: "/vaults/:vaultId/tags", ...tagSchemas.createTag, scope: API_SCOPES.WRITE, rls: true,
+  { method: "POST", path: "/vaults/:vaultId/tags", enforce: true, ...tagSchemas.createTag, scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleCreateTag(supabase, principal, context, params.vaultId, event) },
-  { method: "POST", path: "/vaults/:vaultId/tags/attach", ...tagSchemas.attachTags, scope: API_SCOPES.WRITE, rls: true,
+  { method: "POST", path: "/vaults/:vaultId/tags/attach", enforce: true, ...tagSchemas.attachTags, scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleAttachTags(supabase, principal, context, params.vaultId, event) },
-  { method: "POST", path: "/vaults/:vaultId/tags/detach", ...tagSchemas.detachTags, scope: API_SCOPES.WRITE, rls: true,
+  { method: "POST", path: "/vaults/:vaultId/tags/detach", enforce: true, ...tagSchemas.detachTags, scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleDetachTags(supabase, principal, context, params.vaultId, event) },
-  { method: "PATCH", path: "/vaults/:vaultId/tags/:tagId", ...tagSchemas.updateTag, scope: API_SCOPES.WRITE, rls: true,
+  { method: "PATCH", path: "/vaults/:vaultId/tags/:tagId", enforce: true, ...tagSchemas.updateTag, scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleUpdateTag(supabase, principal, context, params.vaultId, params.tagId, event) },
-  { method: "DELETE", path: "/vaults/:vaultId/tags/:tagId", ...tagSchemas.deleteTag, scope: API_SCOPES.WRITE, rls: true,
+  { method: "DELETE", path: "/vaults/:vaultId/tags/:tagId", enforce: true, ...tagSchemas.deleteTag, scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, params }) => handleDeleteTag(supabase, principal, context, params.vaultId, params.tagId) },
-  { method: "GET", path: "/vaults/:vaultId/sections", ...sectionSchemas.listSections, scope: API_SCOPES.READ, rls: true,
+  { method: "GET", path: "/vaults/:vaultId/sections", enforce: true, ...sectionSchemas.listSections, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleListSections(supabase, principal, context, params.vaultId) },
-  { method: "POST", path: "/vaults/:vaultId/sections", ...sectionSchemas.createSection, scope: API_SCOPES.ADMIN, rls: true,
+  { method: "POST", path: "/vaults/:vaultId/sections", enforce: true, ...sectionSchemas.createSection, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleCreateSection(supabase, principal, context, params.vaultId, event) },
-  { method: "PATCH", path: "/vaults/:vaultId/sections/:sectionId", ...sectionSchemas.updateSection, scope: API_SCOPES.ADMIN, rls: true,
+  { method: "PATCH", path: "/vaults/:vaultId/sections/:sectionId", enforce: true, ...sectionSchemas.updateSection, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleUpdateSection(supabase, principal, context, params.vaultId, params.sectionId, event) },
-  { method: "DELETE", path: "/vaults/:vaultId/sections/:sectionId", ...sectionSchemas.deleteSection, scope: API_SCOPES.ADMIN, rls: true,
+  { method: "DELETE", path: "/vaults/:vaultId/sections/:sectionId", enforce: true, ...sectionSchemas.deleteSection, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, params }) => handleDeleteSection(supabase, principal, context, params.vaultId, params.sectionId) },
-  { method: "GET", path: "/vaults/:vaultId/relations", ...relationSchemas.listRelations, scope: API_SCOPES.READ, rls: true,
+  { method: "GET", path: "/vaults/:vaultId/relations", enforce: true, ...relationSchemas.listRelations, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleListRelations(supabase, principal, context, params.vaultId, event) },
-  { method: "POST", path: "/vaults/:vaultId/relations", ...relationSchemas.createRelation, scope: API_SCOPES.WRITE, rls: true,
+  { method: "POST", path: "/vaults/:vaultId/relations", enforce: true, ...relationSchemas.createRelation, scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleCreateRelation(supabase, principal, context, params.vaultId, event) },
-  { method: "PATCH", path: "/vaults/:vaultId/relations/:relationId", ...relationSchemas.updateRelation, scope: API_SCOPES.WRITE, rls: true,
+  { method: "PATCH", path: "/vaults/:vaultId/relations/:relationId", enforce: true, ...relationSchemas.updateRelation, scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleUpdateRelation(supabase, principal, context, params.vaultId, params.relationId, event) },
-  { method: "DELETE", path: "/vaults/:vaultId/relations/:relationId", ...relationSchemas.deleteRelation, scope: API_SCOPES.WRITE, rls: true,
+  { method: "DELETE", path: "/vaults/:vaultId/relations/:relationId", enforce: true, ...relationSchemas.deleteRelation, scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, params }) => handleDeleteRelation(supabase, principal, context, params.vaultId, params.relationId) },
   { method: "GET", path: "/vaults/:vaultId/items", ...paperSchemas.listItems, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleSearchItems(supabase, principal, context, params.vaultId, event) },
@@ -293,6 +293,22 @@ export const API_KEY_ROUTES = [
 ];
 
 /**
+ * The 400 for an enforced route's input that doesn't match its schema, or null (#101). The router and
+ * bibbi's internal calls (src/bibbi/callRoute.js) both check through here, so a route is checked
+ * however it's reached.
+ * @param {Route} route
+ * @param {Record<string, string>} params
+ * @param {import('./types.js').NetlifyEvent} event
+ * @param {string} requestId
+ * @returns {import('./types.js').NetlifyResponse | null}
+ */
+export function refuseInvalidInput(route, params, event, requestId) {
+  if (!route.enforce) return null;
+  const problem = validateRequest(route, { params, event });
+  return problem ? errorResponse(problem.status, problem.code, problem.message, requestId, problem.details) : null;
+}
+
+/**
  * The first route in `routes` for this method and these path segments, and its parameters.
  * @param {Route[]} routes
  * @param {string | undefined} method
@@ -330,10 +346,8 @@ export async function runRoute(match, { supabase, principal, context, event }) {
   if (route.scope && !requireScope(principal, route.scope)) {
     return errorResponse(403, "missing_scope", `Scope ${route.scope} is required`, context.requestId);
   }
-  if (route.enforce) {
-    const problem = validateRequest(route, { params, event });
-    if (problem) return errorResponse(problem.status, problem.code, problem.message, context.requestId, problem.details);
-  }
+  const refused = refuseInvalidInput(route, params, event, context.requestId);
+  if (refused) return refused;
   const client = route.rls ? (getUserSupabase(principal) ?? supabase) : supabase;
   return route.run({ supabase: client, principal, context, event, params });
 }

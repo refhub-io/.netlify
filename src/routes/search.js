@@ -194,6 +194,9 @@ export async function handleGetVaultStats(supabase, principal, context, vaultId)
 
 // ─── Changes ─────────────────────────────────────────────────────────────────
 
+/** The changes feed's pages: everything up to PostgREST's 1,000 rows by default. */
+export const CHANGES_PAGING = { defaultPerPage: 1000, maxPerPage: 1000 };
+
 /**
  * @param {import('../types.js').Supabase} supabase
  * @param {import('../types.js').Principal} principal
@@ -217,13 +220,16 @@ export async function handleGetVaultChanges(supabase, principal, context, vaultI
     return errorResponse(400, "invalid_query", "since must be a valid ISO-8601 timestamp", context.requestId);
   }
 
-  const { data, error } = await supabase
+  // Paged (#101): up to 1,000 a page, which is everything for most vaults, as before; past that,
+  // meta.total says there's more, where PostgREST used to stop at 1,000 rows without saying so.
+  const { page, perPage, from, to } = parsePagination(params, CHANGES_PAGING);
+  const { data, error, count } = await fetchPage(supabase
     .from(READABLE_PAPERS)
-    .select(VAULT_PUBLICATION_SELECT)
+    .select(VAULT_PUBLICATION_SELECT, { count: "exact" })
     .eq("vault_id", vaultId)
     .gt("updated_at", sinceDate.toISOString())
     .order("updated_at", { ascending: true })
-    .order("id", { ascending: true });
+    .order("id", { ascending: true }), from, to);
 
   if (error) throw error;
 
@@ -232,6 +238,9 @@ export async function handleGetVaultChanges(supabase, principal, context, vaultI
     meta: {
       request_id: context.requestId,
       vault_id: vaultId,
+      total: count ?? 0,
+      page,
+      per_page: perPage,
       since: sinceDate.toISOString(),
     },
   });

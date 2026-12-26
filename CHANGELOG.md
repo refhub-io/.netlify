@@ -14,6 +14,8 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - **Tags** gain `vault_id` and `user_id`, **shares** `vault_id` and `shared_by`, **inbox items** `user_id`, and **API keys** `owner_user_id` and `created_by`.
   - A guard test compares each response's columns with the generated database schema, so a column added later can't go missing silently. The one column kept out on purpose is listed there with the reason: an API key's `key_hash`.
 - **A fetched object can always be sent back to its update route.** The output schemas list every property, and every update route takes every property its object returns (settable or read-only, never `unknown_field`). A test pins both.
+- **The changes feed pages** (`GET /vaults/:vaultId/changes`): `page` and `per_page`, with `total`, `page` and `per_page` in `meta`. A page holds up to 1,000 papers by default, so a vault with fewer changes gets everything in one answer, as before. Past 1,000, `meta.total` says there's more; PostgREST used to stop there without saying so.
+- **Inbox actions answer with the whole object.** Accept adds `item`, the filed paper, complete, next to its two ids. Merge, reject and postpone answer with the whole inbox item instead of a few of its fields.
 - **`PATCH /keys/:keyId` takes a fetched key sent back whole.** Unchanged `scopes`, `expires_at` and `vault_ids` are fine. Only a different value answers `immutable_field`. Scopes and vault limits are compared as sets, expiry as a time.
 
 ## [3.15.0] - 2026-12-26

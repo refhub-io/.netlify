@@ -2748,10 +2748,178 @@
                         "publication_id": {
                           "type": "string",
                           "description": "a uuid"
+                        },
+                        "item": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "description": "a uuid"
+                                },
+                                "vault_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "a uuid"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "original_publication_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "a uuid"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "title": {},
+                                "authors": {},
+                                "year": {},
+                                "journal": {},
+                                "volume": {},
+                                "issue": {},
+                                "pages": {},
+                                "doi": {},
+                                "url": {},
+                                "abstract": {},
+                                "pdf_url": {},
+                                "bibtex_key": {},
+                                "publication_type": {},
+                                "notes": {},
+                                "booktitle": {},
+                                "chapter": {},
+                                "edition": {},
+                                "editor": {},
+                                "howpublished": {},
+                                "institution": {},
+                                "number": {},
+                                "organization": {},
+                                "publisher": {},
+                                "school": {},
+                                "series": {},
+                                "type": {},
+                                "eid": {},
+                                "isbn": {},
+                                "issn": {},
+                                "keywords": {},
+                                "reading_state": {},
+                                "important": {},
+                                "tag_ids": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "description": "a uuid"
+                                  },
+                                  "description": "its tags in this vault"
+                                },
+                                "drive_pdf_url": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "your own Google Drive copy of its PDF, if you stored one"
+                                },
+                                "created_by": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "a uuid"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "updated_by": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "a uuid"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "detached_at": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "when this copy stopped following its original"
+                                },
+                                "section_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "a uuid"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "section_position": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "featured": {
+                                  "type": [
+                                    "boolean",
+                                    "null"
+                                  ]
+                                },
+                                "featured_note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "created_at": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "updated_at": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "tag_ids",
+                                "drive_pdf_url"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "the filed paper, complete"
                         }
                       },
                       "required": [
-                        "vault_publication_id"
+                        "vault_publication_id",
+                        "item"
                       ]
                     },
                     "meta": {
@@ -2857,6 +3025,116 @@
                         "id": {
                           "type": "string",
                           "description": "a uuid"
+                        },
+                        "status": {
+                          "type": "string",
+                          "description": "pending, accepted, rejected or merged"
+                        },
+                        "source_type": {
+                          "type": "string"
+                        },
+                        "source_ref": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "parsed_fields": {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "suggested_vault_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "suggested_tag_ids": {
+                          "type": [
+                            "array",
+                            "null"
+                          ]
+                        },
+                        "duplicate_of_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "duplicate_of_vault_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "filed_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "the paper it became, once accepted or merged"
+                        },
+                        "filed_vault_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "sort_order": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "user_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "created_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -2933,9 +3211,113 @@
                           "type": "string",
                           "description": "a uuid"
                         },
+                        "status": {
+                          "type": "string",
+                          "description": "pending, accepted, rejected or merged"
+                        },
+                        "source_type": {
+                          "type": "string"
+                        },
+                        "source_ref": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "parsed_fields": {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "suggested_vault_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "suggested_tag_ids": {
+                          "type": [
+                            "array",
+                            "null"
+                          ]
+                        },
+                        "duplicate_of_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "duplicate_of_vault_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "filed_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "the paper it became, once accepted or merged"
+                        },
+                        "filed_vault_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "sort_order": {
                           "type": [
                             "number",
+                            "null"
+                          ]
+                        },
+                        "user_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "created_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated_at": {
+                          "type": [
+                            "string",
                             "null"
                           ]
                         }
@@ -3013,6 +3395,116 @@
                         "id": {
                           "type": "string",
                           "description": "a uuid"
+                        },
+                        "status": {
+                          "type": "string",
+                          "description": "pending, accepted, rejected or merged"
+                        },
+                        "source_type": {
+                          "type": "string"
+                        },
+                        "source_ref": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "parsed_fields": {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "suggested_vault_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "suggested_tag_ids": {
+                          "type": [
+                            "array",
+                            "null"
+                          ]
+                        },
+                        "duplicate_of_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "duplicate_of_vault_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "filed_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "the paper it became, once accepted or merged"
+                        },
+                        "filed_vault_publication_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "sort_order": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "user_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "created_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updated_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -6369,7 +6861,7 @@
     "/vaults/{vaultId}/changes": {
       "get": {
         "operationId": "get_vaults_vaultId_changes",
-        "summary": "List a vault's papers changed since a time",
+        "summary": "List a vault's papers changed since a time, oldest change first; up to 1,000 a page (meta.total says how many)",
         "x-refhub-scope": "vaults:read",
         "security": [
           {
@@ -6396,6 +6888,40 @@
               "minLength": 1,
               "x-error-code": "invalid_query",
               "description": "an ISO-8601 time"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "x-error-code": "invalid_query",
+              "description": "from 1"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "x-error-code": "invalid_query",
+              "description": "papers per page; capped at the endpoint's maximum"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "x-error-code": "invalid_query",
+              "deprecated": true,
+              "description": "use per_page"
             }
           }
         ],

@@ -134,8 +134,8 @@ export const vaultStats = {
 
 /** GET /vaults/:vaultId/changes */
 export const vaultChanges = {
-  summary: "List a vault's papers changed since a time",
-  input: { params: vaultIdParams, query: { type: "object", properties: { since: { type: "string", minLength: 1, "x-error-code": "invalid_query", description: "an ISO-8601 time" } }, required: ["since"] } },
+  summary: "List a vault's papers changed since a time, oldest change first; up to 1,000 a page (meta.total says how many)",
+  input: { params: vaultIdParams, query: { type: "object", properties: { since: { type: "string", minLength: 1, "x-error-code": "invalid_query", description: "an ISO-8601 time" }, ...paging }, required: ["since"] } },
   output: { 200: paged(paper) },
 };
 

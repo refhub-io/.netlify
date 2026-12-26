@@ -286,7 +286,7 @@ describe("handleAcceptInboxItem", () => {
 
     expect(res.statusCode).toBe(200);
     expectRouteOutput("handleAcceptInboxItem", res);
-    expect(parseBody(res).data).toEqual({ vault_publication_id: "vp-1", publication_id: "pub-1" });
+    expect(parseBody(res).data).toEqual({ vault_publication_id: "vp-1", publication_id: "pub-1", item: null });
     expect(rpcSpy).toHaveBeenCalledWith("accept_inbox_item", {
       p_inbox_item_id: "item-1",
       p_target_vault_id: vault.id,

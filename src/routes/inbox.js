@@ -22,7 +22,7 @@ import { json, errorResponse, parseJsonBody } from "../http.js";
 import { resolveDoiMetadata, cleanDoi } from "./import.js";
 import { parseBibtex } from "../bibtex.js";
 import { getConfig } from "../config.js";
-import { parsePagination } from "./utils.js";
+import { READABLE_PAPERS, VAULT_PUBLICATION_SELECT, completePapers, parsePagination } from "./utils.js";
 
 export const INBOX_ITEM_SELECT =
   "id, user_id, status, source_type, source_ref, parsed_fields, suggested_vault_id, suggested_tag_ids, duplicate_of_publication_id, duplicate_of_vault_publication_id, filed_publication_id, filed_vault_publication_id, sort_order, created_at, updated_at";
@@ -236,8 +236,17 @@ export async function handleAcceptInboxItem(supabase, principal, context, itemId
 
   const result = Array.isArray(data) ? data[0] : data;
 
+  // The filed paper itself, complete, next to its ids (#101).
+  const { data: filed, error: filedError } = await supabase
+    .from(READABLE_PAPERS)
+    .select(VAULT_PUBLICATION_SELECT)
+    .eq("id", result.vault_publication_id)
+    .maybeSingle();
+  if (filedError) throw filedError;
+  const [item] = filed ? await completePapers(supabase, [filed], principal.userId) : [null];
+
   return json(200, {
-    data: { vault_publication_id: result.vault_publication_id, publication_id: result.publication_id },
+    data: { vault_publication_id: result.vault_publication_id, publication_id: result.publication_id, item },
     meta: { request_id: context.requestId },
   });
 }
@@ -287,13 +296,13 @@ export async function handleRejectInboxItem(supabase, principal, context, itemId
     .eq("id", itemId)
     .eq("user_id", principal.userId)
     .eq("status", "pending")
-    .select("id")
+    .select(INBOX_ITEM_SELECT)
     .maybeSingle();
 
   if (error) throw error;
   if (!data) return errorResponse(409, "item_not_pending", "Inbox item is not pending", context.requestId);
 
-  return json(200, { data: { id: data.id }, meta: { request_id: context.requestId } });
+  return json(200, { data, meta: { request_id: context.requestId } });
 }
 
 /**
@@ -322,7 +331,7 @@ export async function handlePostponeInboxItem(supabase, principal, context, item
     .eq("id", itemId)
     .eq("user_id", principal.userId)
     .eq("status", "pending")
-    .select("id, sort_order")
+    .select(INBOX_ITEM_SELECT)
     .maybeSingle();
 
   if (error) throw error;
@@ -359,7 +368,7 @@ export async function handleMergeInboxItem(supabase, principal, context, itemId)
     .eq("id", itemId)
     .eq("user_id", principal.userId)
     .eq("status", "pending")
-    .select("id, filed_publication_id, filed_vault_publication_id")
+    .select(INBOX_ITEM_SELECT)
     .maybeSingle();
 
   if (error) throw error;

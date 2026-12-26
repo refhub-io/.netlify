@@ -1,5 +1,6 @@
 // Schemas for the inbox: papers captured to file later (refhub-io/.netlify#101).
 import { body, deleted, envelope, id, params, stringOrNull, uuid } from "./common.js";
+import { paper } from "./papers.js";
 
 export const inboxItem = {
   type: "object",
@@ -59,7 +60,7 @@ export const acceptInbox = {
       tag_ids: { type: ["array", "null"], items: uuid, "x-error-code": "invalid_body", description: "tags of that vault" },
     }, ["vault_id"]),
   },
-  output: { 200: envelope({ type: "object", properties: { vault_publication_id: id, publication_id: id }, required: ["vault_publication_id"] }) },
+  output: { 200: envelope({ type: "object", properties: { vault_publication_id: id, publication_id: id, item: { anyOf: [paper, { type: "null" }], description: "the filed paper, complete" } }, required: ["vault_publication_id", "item"] }) },
 };
 
 /** POST /inbox/:itemId/reject */
@@ -67,7 +68,7 @@ export const rejectInbox = {
   summary: "Discard an inbox paper",
   input: { params: inboxParams },
   noBody: "takes no body",
-  output: { 200: deleted },
+  output: { 200: envelope(inboxItem) },
 };
 
 /** POST /inbox/:itemId/merge */
@@ -75,7 +76,7 @@ export const mergeInbox = {
   summary: "File an inbox paper as the duplicate it matched",
   input: { params: inboxParams },
   noBody: "takes no body",
-  output: { 200: deleted },
+  output: { 200: envelope(inboxItem) },
 };
 
 /** POST /inbox/:itemId/postpone */
@@ -83,7 +84,7 @@ export const postponeInbox = {
   summary: "Move an inbox paper to the end of the queue",
   input: { params: inboxParams },
   noBody: "takes no body",
-  output: { 200: envelope({ type: "object", properties: { id, sort_order: { type: ["number", "null"] } }, required: ["id"] }) },
+  output: { 200: envelope(inboxItem) },
 };
 
 /** DELETE /inbox/:itemId */

@@ -368,7 +368,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "post": {
         "operationId": "post_bibbi_conversations",
@@ -494,7 +495,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/bibbi/conversations/{conversationId}": {
@@ -560,7 +562,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "patch": {
         "operationId": "patch_bibbi_conversations_conversationId",
@@ -682,7 +685,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "delete": {
         "operationId": "delete_bibbi_conversations_conversationId",
@@ -746,7 +750,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/bibbi/conversations/{conversationId}/export": {
@@ -811,7 +816,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/bibbi/conversations/{conversationId}/proposals/approve": {
@@ -916,7 +922,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/bibbi/conversations/{conversationId}/tool-calls/{callId}": {
@@ -946,8 +953,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid",
-              "x-error-code": "invalid_tool_call_id"
+              "minLength": 1,
+              "maxLength": 200,
+              "x-error-code": "invalid_tool_call_id",
+              "description": "the tool call's id, as the model gave it"
             }
           }
         ],
@@ -1004,7 +1013,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/bibbi/models": {
@@ -1076,7 +1086,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/bibbi/proposals/{proposalId}/approve": {
@@ -1166,7 +1177,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/bibbi/proposals/{proposalId}/reject": {
@@ -1256,7 +1268,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/bibbi/settings": {
@@ -1328,7 +1341,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "put": {
         "operationId": "put_bibbi_settings",
@@ -1440,7 +1454,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/extension/google-drive-status": {

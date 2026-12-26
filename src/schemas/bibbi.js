@@ -100,6 +100,14 @@ export const approveProposals = {
 /** POST /bibbi/conversations/:conversationId/tool-calls/:callId */
 export const runToolCall = {
   summary: "Run one of bibbi's read tool calls and keep its result",
-  input: { params: params({ conversationId: "invalid_conversation_id", callId: "invalid_tool_call_id" }), body: body({}) },
+  input: {
+    params: (() => {
+      const shape = params({ conversationId: "invalid_conversation_id", callId: "invalid_tool_call_id" });
+      // The model's own id for the call (call_…, chatcmpl-tool-…, toolu_…), not a uuid; an unknown one is 404 tool_call_not_found.
+      shape.properties.callId = { type: "string", minLength: 1, maxLength: 200, "x-error-code": "invalid_tool_call_id", description: "the tool call's id, as the model gave it" };
+      return shape;
+    })(),
+    body: body({}),
+  },
   output: { 200: envelope({ type: "object" }) },
 };

@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.20.0] - 2026-12-26
+
+### Changed
+- **bibbi's routes now refuse input their schemas don't take; with them, every API route checks its input** (part of #101). These are the 13 session routes for bibbi: settings, models, conversations (list, create, read, rename, delete, export), proposals (approve, reject, approve several) and tool calls.
+  - A field a route doesn't take answers 400 `unknown_field`; a malformed conversation or proposal id answers `invalid_conversation_id` / `invalid_proposal_id`.
+  - Bad values keep their codes (`invalid_body`, `invalid_title`, `invalid_query`).
+
+### Fixed
+- **A tool call's id is the model's own id** (`call_…`, `chatcmpl-tool-…`, `toolu_…`), not a uuid. The tool-call route's schema described it as a uuid, which would have refused every tool call once enforced. It now takes any id up to 200 characters, and an unknown one still answers 404 `tool_call_not_found`.
+
 ## [3.19.0] - 2026-12-26
 
 ### Changed

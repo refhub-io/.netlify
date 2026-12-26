@@ -303,3 +303,58 @@ describe("account routes: checked by the router", () => {
     for (const route of group) expect(route.enforce, `${route.method} ${route.path}`).toBe(true);
   });
 });
+
+const C = "66666666-6666-4666-8666-666666666666";
+const BIBBI_CASES = [
+  ["PUT", "/bibbi/settings", {}, "invalid_body"],
+  ["PUT", "/bibbi/settings", { provider: "openai", model: "x", temperature: 1 }, "unknown_field"],
+  ["POST", "/bibbi/conversations", { vault_id: "nope" }, "invalid_body"],
+  ["POST", "/bibbi/conversations", { vault: C }, "unknown_field"],
+  ["PATCH", `/bibbi/conversations/${C}`, {}, "invalid_title"],
+  ["GET", "/bibbi/conversations/nope", undefined, "invalid_conversation_id"],
+  ["POST", "/bibbi/proposals/nope/approve", {}, "invalid_proposal_id"],
+  ["POST", `/bibbi/proposals/${C}/reject`, { reason: "x" }, "unknown_field"],
+  ["POST", `/bibbi/conversations/${C}/proposals/approve`, {}, "invalid_body"],
+  ["POST", `/bibbi/conversations/${C}/tool-calls/call_1`, { args: {} }, "unknown_field"],
+];
+
+describe("bibbi routes: checked by the router", () => {
+  for (const [method, path, body, code] of BIBBI_CASES) {
+    it(`${method} ${path.replace(C, ":id")} ${JSON.stringify(body) ?? ""} → 400 ${code}`, async () => {
+      expect(await answerOn(SESSION_ROUTES, method, path, body)).toEqual({ status: 400, code });
+    });
+  }
+
+  it("refuses bad query values", async () => {
+    expect(await answerOn(SESSION_ROUTES, "GET", "/bibbi/models", undefined, {})).toEqual({ status: 400, code: "invalid_query" });
+    expect(await answerOn(SESSION_ROUTES, "GET", `/bibbi/conversations/${C}/export`, undefined, { format: "pdf" })).toEqual({ status: 400, code: "invalid_query" });
+  });
+
+  it("takes the model's own tool call ids, which aren't uuids", () => {
+    for (const id of ["call_abc123", "chatcmpl-tool-1f3e9a0b7c", "toolu_01A09q90qw90lq917835lq9", C]) {
+      expect(passesOn(SESSION_ROUTES, "POST", `/bibbi/conversations/${C}/tool-calls/${id}`, {}), id).toBeNull();
+    }
+  });
+
+  it("takes what the web app sends (src/lib/bibbi.ts)", () => {
+    for (const [method, path, body] of [
+      ["PUT", "/bibbi/settings", { provider: "openai", model: "gpt-x", reasoning_effort: null }],
+      ["PUT", "/bibbi/settings", { provider: "custom", model: "qwen3-coder", reasoning_effort: "low" }],
+      ["POST", "/bibbi/conversations", { vault_id: V }], ["POST", "/bibbi/conversations", { vault_id: null }],
+      ["PATCH", `/bibbi/conversations/${C}`, { title: "attention kernels" }],
+      ["DELETE", `/bibbi/conversations/${C}`, undefined],
+      ["POST", `/bibbi/proposals/${C}/approve`, {}], ["POST", `/bibbi/proposals/${C}/reject`, {}],
+      ["POST", `/bibbi/conversations/${C}/proposals/approve`, { proposal_ids: [C] }],
+    ]) expect(passesOn(SESSION_ROUTES, method, path, body), `${method} ${path}`).toBeNull();
+    const models = SESSION_ROUTES.find((r) => r.method === "GET" && r.path === "/bibbi/models");
+    expect(refuseInvalidInput(models, {}, { body: undefined, queryStringParameters: { provider: "openai" } }, "r")).toBeNull();
+    const exportRoute = SESSION_ROUTES.find((r) => r.method === "GET" && r.path === "/bibbi/conversations/:conversationId/export");
+    for (const format of ["markdown", "json"]) expect(refuseInvalidInput(exportRoute, { conversationId: C }, { body: undefined, queryStringParameters: { format } }, "r")).toBeNull();
+  });
+
+  it("marks the group enforced; with it, every route is", () => {
+    const group = SESSION_ROUTES.filter((r) => r.path.startsWith("/bibbi"));
+    expect(group).toHaveLength(13);
+    for (const route of [...API_KEY_ROUTES, ...SESSION_ROUTES]) expect(route.enforce, `${route.method} ${route.path}`).toBe(true);
+  });
+});

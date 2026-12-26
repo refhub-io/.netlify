@@ -211,12 +211,8 @@ export async function handleGetVaultChanges(supabase, principal, context, vaultI
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
   }
 
-  const params = (event && event.queryStringParameters) || {};
-  if (!params.since) {
-    return errorResponse(400, "invalid_query", "Query param since is required (ISO-8601)", context.requestId);
-  }
-
-  const sinceDate = new Date(params.since);
+  const params = (event && event.queryStringParameters) || {}; // since: required by the route's schema (#101)
+  const sinceDate = new Date(String(params.since));
   if (isNaN(sinceDate.getTime())) {
     return errorResponse(400, "invalid_query", "since must be a valid ISO-8601 timestamp", context.requestId);
   }

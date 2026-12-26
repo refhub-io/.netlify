@@ -180,14 +180,8 @@ export async function handleCreateApiKey(supabase, principal, context, event) {
   }
 
   const body = parsedBody.value || {};
-  const label = typeof body.label === "string" ? body.label.trim() : "";
-  if (!label) {
-    return errorResponse(400, "invalid_label", "Body must include a non-empty label", context.requestId);
-  }
-
-  if (body.description !== undefined && body.description !== null && typeof body.description !== "string") {
-    return errorResponse(400, "invalid_description", "description must be a string or null", context.requestId);
-  }
+  // label (non-blank text), description (text or null) and vault_ids (vault ids): the route's schema (#101).
+  const label = String(body.label).trim();
 
   const scopesResult = normalizeRequestedScopes(body.scopes);
   if (scopesResult.error) {
@@ -199,14 +193,7 @@ export async function handleCreateApiKey(supabase, principal, context, event) {
     return errorResponse(400, expiresAtResult.error, expiresAtResult.message, context.requestId);
   }
 
-  if (body.vault_ids !== undefined && !Array.isArray(body.vault_ids)) {
-    return errorResponse(400, "invalid_vault_ids", "vault_ids must be an array of vault ids", context.requestId);
-  }
-
-  const requestedVaultIds = body.vault_ids || [];
-  if (requestedVaultIds.some((/** @type {unknown} */ vaultId) => typeof vaultId !== "string" || !vaultId)) {
-    return errorResponse(400, "invalid_vault_ids", "vault_ids must contain non-empty strings", context.requestId);
-  }
+  const requestedVaultIds = /** @type {string[]} */ (body.vault_ids || []);
 
   const managedVaultIds = await resolveManagedVaultIds(supabase, principal.userId, requestedVaultIds);
   if (managedVaultIds.error) {
@@ -349,17 +336,9 @@ export async function handleUpdateApiKey(supabase, principal, context, keyId, ev
 
   /** @type {{ label?: string; description?: string | null }} */
   const updateRow = {};
-  if (body.label !== undefined) {
-    const label = typeof body.label === "string" ? body.label.trim() : "";
-    if (!label) return errorResponse(400, "invalid_label", "label must be non-empty text", context.requestId);
-    updateRow.label = label;
-  }
-  if (body.description !== undefined) {
-    if (body.description !== null && typeof body.description !== "string") {
-      return errorResponse(400, "invalid_description", "description must be a string or null", context.requestId);
-    }
-    updateRow.description = body.description?.trim() || null;
-  }
+  // label (non-blank text) and description (text or null): the route's schema (#101).
+  if (body.label !== undefined) updateRow.label = String(body.label).trim();
+  if (body.description !== undefined) updateRow.description = body.description?.trim() || null;
   if (Object.keys(updateRow).length === 0) {
     return errorResponse(400, "invalid_body", "Give label or description", context.requestId);
   }

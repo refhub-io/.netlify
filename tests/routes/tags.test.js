@@ -60,16 +60,6 @@ describe("handleListTags", () => {
 // ─── handleCreateTag ─────────────────────────────────────────────────────────
 
 describe("handleCreateTag", () => {
-  it("returns 400 when name missing", async () => {
-    const vault = makeMockVault();
-    const supabase = makeVaultMock(vault);
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ color: "#f00" }) });
-
-    const res = await handleCreateTag(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(400);
-  });
 
   it("leaves the colour to the column default when none is given, and never writes null", async () => {
     const vault = makeMockVault();
@@ -171,16 +161,6 @@ describe("handleDeleteTag", () => {
 // ─── handleAttachTags ────────────────────────────────────────────────────────
 
 describe("handleAttachTags", () => {
-  it("returns 400 when item_id missing", async () => {
-    const vault = makeMockVault();
-    const supabase = makeVaultMock(vault);
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ tag_ids: ["t1"] }) });
-
-    const res = await handleAttachTags(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(400);
-  });
 
   it("returns 404 when item not found in vault", async () => {
     const vault = makeMockVault();
@@ -220,16 +200,6 @@ describe("handleAttachTags", () => {
 // ─── handleDetachTags ────────────────────────────────────────────────────────
 
 describe("handleDetachTags", () => {
-  it("returns 400 when tag_ids missing", async () => {
-    const vault = makeMockVault();
-    const supabase = makeVaultMock(vault);
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ item_id: "pub1" }) });
-
-    const res = await handleDetachTags(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(400);
-  });
 
   it("returns 404 when item_id does not belong to the vault", async () => {
     const vault = makeMockVault();

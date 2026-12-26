@@ -67,10 +67,7 @@ export async function handleCreateTag(supabase, principal, context, vaultId, eve
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
-  const body = parsed.value || {};
-  if (!body.name || typeof body.name !== "string" || !body.name.trim()) {
-    return errorResponse(400, "invalid_body", "Body must include a non-empty name", context.requestId);
-  }
+  const body = parsed.value || {}; // name: required, non-blank text, by the route's schema (#101)
 
   const row = {
     user_id: principal.userId,
@@ -115,12 +112,7 @@ export async function handleUpdateTag(supabase, principal, context, vaultId, tag
   const body = parsed.value || {};
   const updateRow = {};
 
-  if (body.name !== undefined) {
-    if (typeof body.name !== "string" || !body.name.trim()) {
-      return errorResponse(400, "invalid_body", "name must be a non-empty string", context.requestId);
-    }
-    updateRow.name = body.name.trim();
-  }
+  if (body.name !== undefined) updateRow.name = String(body.name).trim(); // non-blank text: the route's schema (#101)
   // Clearing the colour resets it to the column default rather than leaving it empty.
   if (body.color !== undefined) updateRow.color = body.color || DEFAULT_TAG_COLOR;
   if (body.parent_id !== undefined) updateRow.parent_id = body.parent_id;
@@ -190,13 +182,7 @@ export async function handleAttachTags(supabase, principal, context, vaultId, ev
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
-  const body = parsed.value || {};
-  if (!body.item_id) {
-    return errorResponse(400, "invalid_body", "Body must include item_id", context.requestId);
-  }
-  if (!Array.isArray(body.tag_ids) || body.tag_ids.length === 0) {
-    return errorResponse(400, "invalid_body", "Body must include a non-empty tag_ids array", context.requestId);
-  }
+  const body = parsed.value || {}; // item_id and a non-empty tag_ids: required by the route's schema (#101)
 
   // Verify the item belongs to this vault
   const { data: item, error: itemError } = await supabase
@@ -248,13 +234,7 @@ export async function handleDetachTags(supabase, principal, context, vaultId, ev
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
-  const body = parsed.value || {};
-  if (!body.item_id) {
-    return errorResponse(400, "invalid_body", "Body must include item_id", context.requestId);
-  }
-  if (!Array.isArray(body.tag_ids) || body.tag_ids.length === 0) {
-    return errorResponse(400, "invalid_body", "Body must include a non-empty tag_ids array", context.requestId);
-  }
+  const body = parsed.value || {}; // item_id and a non-empty tag_ids: required by the route's schema (#101)
 
   // Verify the item belongs to this vault before deleting (mirrors handleAttachTags)
   const { data: item, error: itemError } = await supabase

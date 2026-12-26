@@ -114,19 +114,6 @@ describe("handleGetItem", () => {
 });
 
 describe("handleBulkUpsertItems", () => {
-  it("returns 400 when items array is empty", async () => {
-    const vault = makeMockVault();
-    const supabase = makeMockSupabase({
-      vaults: { data: vault, error: null },
-      vault_shares: { data: null, error: null },
-    });
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ items: [] }) });
-
-    const res = await handleBulkUpsertItems(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(400);
-  });
 
   it("creates a new item in one database call and returns it", async () => {
     const vault = makeMockVault();
@@ -284,19 +271,6 @@ describe("handleBulkUpsertItems", () => {
 // ─── handleImportPreview ─────────────────────────────────────────────────────
 
 describe("handleImportPreview", () => {
-  it("returns 400 when items array is empty", async () => {
-    const vault = makeMockVault();
-    const supabase = makeMockSupabase({
-      vaults: { data: vault, error: null },
-      vault_shares: { data: null, error: null },
-    });
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ items: [] }) });
-
-    const res = await handleImportPreview(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(400);
-  });
 
   it("returns 200 for a read-only key (preview writes nothing)", async () => {
     const vault = makeMockVault();

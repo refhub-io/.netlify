@@ -42,7 +42,6 @@ describe("conversations", () => {
     const theirs = await routes.handleCreateConversation(db, principal, CTX, ev("POST", { vault_id: "vault-other" }));
     expect(theirs.statusCode).toBe(404);
     expect(parseBody(theirs).error.code).toBe("vault_not_found");
-    expect((await routes.handleCreateConversation(db, principal, CTX, ev("POST", { vault_id: 42 }))).statusCode).toBe(400);
   });
 
   it("takes a title when starting a chat, by rename's rules (refhub-io/.netlify#101)", async () => {
@@ -198,7 +197,6 @@ describe("export", () => {
     const json = await routes.handleExportConversation(db, principal, CTX, "c-live", ev("GET", null, { format: "json" }));
     expect(json.headers["content-disposition"]).toBe('attachment; filename="bibbi-live-2026-12-21.json"');
     expect(JSON.parse(json.body).messages).toHaveLength(4);
-    expect((await routes.handleExportConversation(db, principal, CTX, "c-live", ev("GET", null, { format: "pdf" }))).statusCode).toBe(400);
   });
 });
 

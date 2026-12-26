@@ -123,3 +123,13 @@ describe("one of several fields", () => {
     expect(validateRequest(route, { params: {}, event: event({}) })).toMatchObject({ code: "invalid_paper_id" });
   });
 });
+
+describe("a problem inside a list or object without its own code", () => {
+  it("answers with the nearest enclosing code (a bad id in tag_ids is invalid_body, not invalid_request)", () => {
+    const route = { input: { body: { type: "object", properties: { tag_ids: { type: "array", items: { type: "string", format: "uuid" }, "x-error-code": "invalid_tag_ids" }, nested: { type: "object", "x-error-code": "invalid_nested", properties: { deep: { type: "array", items: { type: "integer" } } } } }, additionalProperties: false } } };
+    const tagProblem = validateRequest(route, { params: {}, event: { body: JSON.stringify({ tag_ids: ["nope"] }), queryStringParameters: {} } });
+    expect(tagProblem).toMatchObject({ code: "invalid_tag_ids", details: { fields: [{ field: "body.tag_ids.0" }] } });
+    const deepProblem = validateRequest(route, { params: {}, event: { body: JSON.stringify({ nested: { deep: ["x"] } }), queryStringParameters: {} } });
+    expect(deepProblem?.code).toBe("invalid_nested");
+  });
+});

@@ -173,13 +173,4 @@ describe("handleListGlobalAudit key filter", () => {
     expect(parseBody(res).meta.per_page).toBe(10);
   });
 
-  it("refuses a key_id that isn't a UUID, without querying", async () => {
-    const { supabase, calls } = recordingSupabase({ data: [], error: null, count: 0 });
-
-    const res = await handleListGlobalAudit(supabase, makeManagementPrincipal(), CTX, makeEvent({ query: { key_id: "not-a-key" } }));
-
-    expect(res.statusCode).toBe(400);
-    expect(parseBody(res).error.code).toBe("invalid_query");
-    expect(calls).toEqual([]);
-  });
 });

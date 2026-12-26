@@ -244,14 +244,6 @@ describe("handleCreateInboxItem", () => {
 // ─── handleAcceptInboxItem ──────────────────────────────────────────────────
 
 describe("handleAcceptInboxItem", () => {
-  it("returns 400 when vault_id missing", async () => {
-    const supabase = makeMockSupabase({});
-    const principal = makeApiKeyPrincipal();
-
-    const res = await handleAcceptInboxItem(supabase, principal, CTX, "item-1", makeEvent({ method: "POST", body: JSON.stringify({}) }));
-
-    expect(res.statusCode).toBe(400);
-  });
 
   it("returns vault access error when caller lacks editor permission", async () => {
     const vault = makeMockVault({ user_id: "someone-else" });

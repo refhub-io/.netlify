@@ -32,12 +32,30 @@ function fieldName(part, pointer, child) {
 }
 
 /**
+ * The deepest x-error-code on the way from the route's schema down to a failing check, for a check
+ * whose own schema has none (an item of a list, a field of a nested object): a bad id in tag_ids
+ * answers with tag_ids' code, never the generic invalid_request.
+ * @param {Record<string, any>} root @param {string} schemaPath "#/properties/tag_ids/items/format"
+ * @returns {string | undefined}
+ */
+function enclosingCode(root, schemaPath) {
+  let node = root;
+  let code = root?.["x-error-code"];
+  for (const segment of schemaPath.replace(/^#\/?/, "").split("/").slice(0, -1)) {
+    node = node?.[segment.replace(/~1/g, "/").replace(/~0/g, "~")];
+    if (node && typeof node === "object" && typeof node["x-error-code"] === "string") code = node["x-error-code"];
+  }
+  return code;
+}
+
+/**
  * One validation error as a detail and the code it answers with.
  * @param {string} part
  * @param {import('ajv').ErrorObject} error
+ * @param {Record<string, any>} root the schema the error came from
  * @returns {{ code: string; detail: SchemaProblemDetail }}
  */
-function describe(part, error) {
+function describe(part, error, root) {
   const parent = /** @type {Record<string, any> | undefined} */ (error.parentSchema);
   if (error.keyword === "additionalProperties") {
     const name = /** @type {{ additionalProperty: string }} */ (error.params).additionalProperty;
@@ -45,10 +63,10 @@ function describe(part, error) {
   }
   if (error.keyword === "required") {
     const name = /** @type {{ missingProperty: string }} */ (error.params).missingProperty;
-    const code = parent?.properties?.[name]?.["x-error-code"] ?? parent?.["x-error-code"] ?? "invalid_request";
+    const code = parent?.properties?.[name]?.["x-error-code"] ?? parent?.["x-error-code"] ?? enclosingCode(root, error.schemaPath) ?? "invalid_request";
     return { code, detail: { field: fieldName(part, error.instancePath, name), problem: "is required" } };
   }
-  return { code: parent?.["x-error-code"] ?? "invalid_request", detail: { field: fieldName(part, error.instancePath), problem: error.message ?? "is not valid" } };
+  return { code: parent?.["x-error-code"] ?? enclosingCode(root, error.schemaPath) ?? "invalid_request", detail: { field: fieldName(part, error.instancePath), problem: error.message ?? "is not valid" } };
 }
 
 /**
@@ -65,7 +83,7 @@ export function validateRequest(route, { params, event }) {
   const check = (/** @type {string} */ part, /** @type {import('ajv').default} */ ajv, /** @type {object | undefined} */ schema, /** @type {unknown} */ data) => {
     if (!schema) return;
     const validate = validatorFor(ajv, schema);
-    if (!validate(data)) for (const error of validate.errors ?? []) found.push(describe(part, error));
+    if (!validate(data)) for (const error of validate.errors ?? []) found.push(describe(part, error, /** @type {Record<string, any>} */ (schema)));
   };
 
   check("params", paramAjv, input.params, { ...params });

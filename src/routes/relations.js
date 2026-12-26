@@ -192,10 +192,8 @@ export async function handleUpdateRelation(supabase, principal, context, vaultId
 
   const body = parsed.value || {};
   // The type, or either paper (refhub-io/.netlify#101): a moved relation gets create's checks.
+  // The route's schema needs one of the three (#101).
   const movesTo = body.publication_id !== undefined || body.related_publication_id !== undefined;
-  if (body.relation_type === undefined && !movesTo) {
-    return errorResponse(400, "invalid_body", "Give relation_type, publication_id or related_publication_id", context.requestId);
-  }
   if (body.relation_type !== undefined && !RELATION_TYPES.includes(body.relation_type)) {
     return invalidRelationType(context.requestId);
   }

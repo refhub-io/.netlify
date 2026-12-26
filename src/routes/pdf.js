@@ -69,9 +69,7 @@ export async function handlePdfMetadataRoute(context, event, _principal) {
   const sourceUrl = typeof parsedBody.value?.source_url === "string" ? parsedBody.value.source_url.trim() : "";
   const cookieHeader = typeof parsedBody.value?.cookie_header === "string" ? parsedBody.value.cookie_header.trim() : "";
   const referer = typeof parsedBody.value?.referer === "string" ? parsedBody.value.referer.trim() : "";
-  if (!sourceUrl) {
-    return errorResponse(400, "invalid_source_url", "Body must include a non-empty source_url", context.requestId);
-  }
+  // source_url: required, non-blank, by the route's schema (#101)
 
   let pdfBuffer;
   try {
@@ -156,9 +154,7 @@ export async function handleUploadItemPdf(supabase, principal, context, event, v
   const sourceUrl = typeof parsedBody.value?.source_url === "string" ? parsedBody.value.source_url.trim() : "";
   const cookieHeader = typeof parsedBody.value?.cookie_header === "string" ? parsedBody.value.cookie_header.trim() : "";
   const referer = typeof parsedBody.value?.referer === "string" ? parsedBody.value.referer.trim() : "";
-  if (!sourceUrl) {
-    return errorResponse(400, "invalid_source_url", "Body must include a non-empty source_url", context.requestId);
-  }
+  // source_url: required, non-blank, by the route's schema (#101)
 
   console.log("[pdf-upload] received source-url PDF request for vault_pub", {
     itemId,
@@ -252,10 +248,7 @@ export async function handleCompletePublicationPdfDriveUpload(supabase, principa
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
-  const { file_id, web_view_link, source_url } = parsedBody.value || {};
-  if (!file_id) {
-    return errorResponse(400, "missing_file_id", "Body must include file_id", context.requestId);
-  }
+  const { file_id, web_view_link, source_url } = parsedBody.value || {}; // file_id: required by the route's schema (#101)
 
   const result = await recordBrowserDriveUpload(supabase, {
     userId: principal.userId,
@@ -336,10 +329,7 @@ export async function handleCompletePdfDriveUpload(supabase, principal, context,
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   }
 
-  const { file_id, web_view_link, source_url } = parsedBody.value || {};
-  if (!file_id) {
-    return errorResponse(400, "missing_file_id", "Body must include file_id", context.requestId);
-  }
+  const { file_id, web_view_link, source_url } = parsedBody.value || {}; // file_id: required by the route's schema (#101)
 
   const result = await recordBrowserDriveUpload(supabase, {
     userId: principal.userId,

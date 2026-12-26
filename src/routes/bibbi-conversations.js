@@ -41,8 +41,7 @@ export async function handleListConversations(supabase, principal, context) {
 export async function handleCreateConversation(supabase, principal, context, event) {
   const parsed = parseJsonBody(event);
   if (!parsed.ok) return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
-  const vaultId = parsed.value?.vault_id ?? null;
-  if (vaultId !== null && typeof vaultId !== "string") return errorResponse(400, "invalid_body", "vault_id must be a vault id or null", context.requestId);
+  const vaultId = parsed.value?.vault_id ?? null; // a vault id or null: the route's schema (#101)
   if (vaultId && !(await getReadableVault(supabase, principal.userId, vaultId))) {
     return errorResponse(404, "vault_not_found", "bibbi can only be about a vault you own or one shared with you that allows bibbi", context.requestId);
   }
@@ -114,8 +113,7 @@ async function citedTitles(supabase, userId, ids) {
  * @param {import('../types.js').NetlifyEvent} event
  */
 export async function handleExportConversation(supabase, principal, context, id, event) {
-  const format = event.queryStringParameters?.format ?? "markdown";
-  if (format !== "markdown" && format !== "json") return errorResponse(400, "invalid_query", "format must be markdown or json", context.requestId);
+  const format = event.queryStringParameters?.format ?? "markdown"; // markdown or json: the route's schema (#101)
   const row = await getConversation(supabase, principal.userId, id);
   if (!row) return notFound(context);
   const messages = await listMessages(supabase, row.id);

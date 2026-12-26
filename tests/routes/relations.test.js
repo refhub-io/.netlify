@@ -187,16 +187,6 @@ describe("handleUpdateRelation", () => {
     expect(parseBody(res).error.code).toBe("invalid_relation_type");
   });
 
-  it("returns 400 when relation_type missing", async () => {
-    const vault = makeMockVault();
-    const supabase = makeMockSupabase({ vaults: { data: vault, error: null }, vault_shares: { data: null, error: null } });
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({}) });
-
-    const res = await handleUpdateRelation(supabase, principal, CTX, vault.id, "r1", event);
-
-    expect(res.statusCode).toBe(400);
-  });
 
   it("returns 200 on success", async () => {
     const vault = makeMockVault();

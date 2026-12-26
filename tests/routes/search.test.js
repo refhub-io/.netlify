@@ -9,6 +9,7 @@ import {
   makeMockVault,
   parseBody,
 } from "../helpers.js";
+import { expectRouteOutput } from "../helpers/output.js";
 
 const CTX = makeContext();
 
@@ -37,6 +38,7 @@ describe("handleSearchItems", () => {
     const res = await handleSearchItems(supabase, principal, CTX, vault.id, makeEvent());
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleSearchItems", res);
     const body = parseBody(res);
     expect(body.data).toHaveLength(1);
     expect(body.meta.total).toBe(1);
@@ -56,6 +58,7 @@ describe("handleSearchItems", () => {
     const res = await handleSearchItems(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleSearchItems", res);
     expect(parseBody(res).data).toEqual([]);
     expect(parseBody(res).meta.total).toBe(0);
   });
@@ -75,6 +78,7 @@ describe("handleSearchItems", () => {
     const res = await handleSearchItems(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleSearchItems", res);
     expect(parseBody(res).meta.per_page).toBe(7);
   });
 });
@@ -102,6 +106,7 @@ describe("handleGetVaultStats", () => {
     const res = await handleGetVaultStats(supabase, makeApiKeyPrincipal(), CTX, vault.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleGetVaultStats", res);
     expect(parseBody(res).data.relation_count).toBe(2);
   });
 
@@ -123,6 +128,7 @@ describe("handleGetVaultStats", () => {
     const res = await handleGetVaultStats(supabase, principal, CTX, vault.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleGetVaultStats", res);
     const body = parseBody(res);
     expect(body.data.vault_id).toBe(vault.id);
   });
@@ -173,6 +179,7 @@ describe("handleGetVaultChanges", () => {
     const res = await handleGetVaultChanges(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleGetVaultChanges", res);
     expect(parseBody(res).data).toHaveLength(1);
     expect(parseBody(res).meta.since).toBeTruthy();
   });
@@ -210,6 +217,7 @@ describe("handleSearchItems tag filter", () => {
     const res = await handleSearchItems(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { tag: "tag-1" } }));
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleSearchItems", res);
     expect(calls).toContainEqual({ table: "publication_tags", method: "not", args: ["vault_publication_id", "is", null] });
     expect(calls).toContainEqual({ table: "readable_vault_publications", method: "in", args: ["id", ["pub1"]] });
   });
@@ -226,6 +234,7 @@ describe("handleSearchItems doi filter", () => {
     });
     const res = await handleSearchItems(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { doi } }));
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleSearchItems", res);
     return calls.filter((c) => c.table === "readable_vault_publications" && (c.method === "ilike" || c.method === "eq") && c.args[0] === "doi");
   };
 

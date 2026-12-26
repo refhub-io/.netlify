@@ -14,6 +14,7 @@ import {
   makeMockVault,
   parseBody,
 } from "../helpers.js";
+import { expectRouteOutput } from "../helpers/output.js";
 
 const CTX = makeContext();
 
@@ -32,6 +33,7 @@ describe("handleListRelations", () => {
     const res = await handleListRelations(supabase, principal, CTX, vault.id, makeEvent());
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListRelations", res);
     expect(parseBody(res).data).toEqual([]);
   });
 
@@ -49,6 +51,7 @@ describe("handleListRelations", () => {
     const res = await handleListRelations(supabase, principal, CTX, vault.id, makeEvent());
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListRelations", res);
     expect(parseBody(res).data).toHaveLength(1);
   });
 });
@@ -112,6 +115,7 @@ describe("handleCreateRelation", () => {
     const res = await handleCreateRelation(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateRelation", res);
     expect(parseBody(res).data.id).toBe("r1");
   });
 
@@ -209,6 +213,7 @@ describe("handleUpdateRelation", () => {
     const res = await handleUpdateRelation(supabase, principal, CTX, vault.id, "r1", event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleUpdateRelation", res);
     expect(parseBody(res).data.relation_type).toBe("extends");
   });
 
@@ -261,6 +266,7 @@ describe("handleDeleteRelation", () => {
     const res = await handleDeleteRelation(supabase, principal, CTX, vault.id, "r1");
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleDeleteRelation", res);
     expect(parseBody(res).data.id).toBe("r1");
   });
 

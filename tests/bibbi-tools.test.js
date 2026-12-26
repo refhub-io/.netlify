@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "./bibbi-fake-db.js";
+import { expectRouteOutput } from "./helpers/output.js";
 
 const { TOOLS, toolDefinitions } = await import("../src/bibbi/tools.js");
 const { runTool } = await import("../src/bibbi/runTool.js");
@@ -214,6 +215,7 @@ describe("POST /bibbi/conversations/:id/tool-calls/:callId", () => {
     const { routes } = fakeRoutes({ "GET /vaults": () => ok([{ id: "v-own", name: "maps vs charts", permission: "owner", item_count: 1 }]) });
     const res = await handleRunToolCall(db, principal, CTX, "c1", "call_1", deps(routes));
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleRunToolCall", res);
     expect(parseBody(res).data).toMatchObject({ tool_call_id: "call_1", name: "list_vaults", ok: true });
     const stored = db.tables.bibbi_messages.find((m) => m.role === "tool");
     expect(stored).toMatchObject({ tool_call_id: "call_1", tool_name: "list_vaults", seq: 3 });

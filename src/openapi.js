@@ -54,7 +54,9 @@ function operation(route, auths) {
   /** @type {Record<string, any>} */
   const responses = {};
   for (const [status, schema] of Object.entries(route.output ?? {})) {
-    responses[status] = { description: `${status} response`, content: { "application/json": { schema } } };
+    // An entry with `content` names its media types itself (a file, not the JSON envelope).
+    const content = /** @type {any} */ (schema).content ?? { "application/json": { schema } };
+    responses[status] = { description: `${status} response`, content };
   }
   if (!Object.keys(responses).length) responses.default = { description: "not described yet" };
   responses["4XX"] = { description: "an error", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } };

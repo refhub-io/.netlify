@@ -19,6 +19,7 @@ import {
 } from "../helpers.js";
 import { outputProblems } from "../helpers/output.js";
 import { createTag, listTags } from "../../src/schemas/tags.js";
+import { expectRouteOutput } from "../helpers/output.js";
 
 const LIST_TAGS = { method: "GET", path: "/vaults/:vaultId/tags", ...listTags };
 const CREATE_TAG = { method: "POST", path: "/vaults/:vaultId/tags", ...createTag };
@@ -51,6 +52,7 @@ describe("handleListTags", () => {
     expect(outputProblems(LIST_TAGS, res)).toEqual([]);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListTags", res);
     expect(parseBody(res).data).toHaveLength(1);
   });
 });
@@ -109,6 +111,7 @@ describe("handleCreateTag", () => {
     if (res.statusCode === 201) expect(outputProblems(CREATE_TAG, res)).toEqual([]);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateTag", res);
     expect(parseBody(res).data.name).toBe("ML");
   });
 });
@@ -145,6 +148,7 @@ describe("handleUpdateTag", () => {
     const res = await handleUpdateTag(supabase, principal, CTX, vault.id, "t1", event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleUpdateTag", res);
   });
 });
 
@@ -159,6 +163,7 @@ describe("handleDeleteTag", () => {
     const res = await handleDeleteTag(supabase, principal, CTX, vault.id, "t1");
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleDeleteTag", res);
     expect(parseBody(res).data.id).toBe("t1");
   });
 });
@@ -207,6 +212,7 @@ describe("handleAttachTags", () => {
     const res = await handleAttachTags(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleAttachTags", res);
     expect(parseBody(res).data.item_id).toBe("pub1");
   });
 });
@@ -254,6 +260,7 @@ describe("handleDetachTags", () => {
     const res = await handleDetachTags(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleDetachTags", res);
     expect(parseBody(res).data.tag_ids).toEqual(["t1"]);
   });
 });

@@ -14,6 +14,7 @@ import {
   makeMockVault,
   parseBody,
 } from "../helpers.js";
+import { expectRouteOutput } from "../helpers/output.js";
 
 const CTX = makeContext();
 
@@ -41,6 +42,7 @@ describe("handleListSections", () => {
     const res = await handleListSections(supabase, principal, CTX, vault.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListSections", res);
     expect(parseBody(res).data).toHaveLength(1);
   });
 });
@@ -100,6 +102,7 @@ describe("handleCreateSection", () => {
     const res = await handleCreateSection(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateSection", res);
     expect(parseBody(res).data.name).toBe("Methods");
   });
 });
@@ -162,6 +165,7 @@ describe("handleUpdateSection", () => {
     const res = await handleUpdateSection(supabase, principal, CTX, vault.id, "s1", event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleUpdateSection", res);
     expect(parseBody(res).data.name).toBe("Renamed");
   });
 });
@@ -190,6 +194,7 @@ describe("handleDeleteSection", () => {
     const res = await handleDeleteSection(supabase, principal, CTX, vault.id, "s1");
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleDeleteSection", res);
     expect(parseBody(res).data.id).toBe("s1");
   });
 });

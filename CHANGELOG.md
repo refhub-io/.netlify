@@ -6,6 +6,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.12.1] - 2026-12-26
+
+### Added
+- **Every route is described** (part of #101): a one-line `summary`, `input` schemas (path parameters, query, body) and `output` schemas by status, in `src/schemas/` (account, bibbi, discovery, inbox, papers, pdf, relations, sections, tags, vaults). `/api/v1/openapi.json` now describes all of them; Redocly's linter finds it valid. Nothing is enforced yet: requests are handled exactly as before.
+  - Write bodies list exactly the fields each route reads (`additionalProperties: false`); an update's read-only fields (`id`, `vault_id`, `created_at`, `version`, …) are marked `readOnly`: accepted, never applied. Queries leave unknown parameters alone.
+  - Malformed ids are given their own codes for later (`invalid_vault_id`, `invalid_item_id`, `invalid_tag_id`, …); today they reach the database and fail there with a 5xx.
+  - Outputs can name their media types (a vault's BibTeX export, a chat's Markdown export).
+- **Tests keep the schemas honest.** `tests/route-schemas.test.js` requires a summary, a success output and path-parameter schemas on every route, compiles every schema, and keeps relation types and paper fields in step with the handlers. Route tests check their success responses against the route's output (`expectRouteOutput`), and every response that goes through the handler in any test is checked too (`tests/setup-output.js`).
+
+### Changed
+- Request checks (still switched off): Ajv takes union types and "one of these fields" (`anyOf` + `required`), and a field's own error code leads over the generic `invalid_request`.
+
 ## [3.12.0] - 2026-12-26
 
 ### Added

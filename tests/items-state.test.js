@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fakeDb } from "./bibbi-fake-db.js";
 import { makeContext, parseBody } from "./helpers.js";
 import { handleUpdateItemStates } from "../src/routes/items-state.js";
+import { expectRouteOutput } from "./helpers/output.js";
 
 const CTX = makeContext();
 const as = (userId) => ({ authType: "management_user", userId, email: null });
@@ -31,6 +32,7 @@ describe("PATCH /vaults/:vaultId/items/state", () => {
     const db = world();
     const res = await handleUpdateItemStates(db, as("alex"), CTX, "v1", ev({ all: true, reading_state: "read" }));
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleUpdateItemStates", res);
     expect(parseBody(res).data).toEqual({ updated: 3 });
     expect(["p1", "p2", "p3"].map((id) => state(db, id).reading_state)).toEqual(["read", "read", "read"]);
     expect(state(db, "q1").reading_state).toBe("unread");

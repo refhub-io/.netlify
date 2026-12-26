@@ -11,6 +11,8 @@ import { handleUpdateItemStates } from "./routes/items-state.js";
 import { API_SCOPES, requireScope } from "./auth.js";
 import { getUserSupabase } from "./userJwt.js";
 import { errorResponse } from "./http.js";
+import { validateRequest } from "./schemas/validate.js";
+import * as tagSchemas from "./schemas/tags.js";
 import { handleListGlobalAudit, handleListVaultAudit } from "./routes/audit.js";
 import { handleExportVault } from "./routes/export.js";
 import { handleDeleteProviderKey, handleListProviderKeys, handleSetProviderKey } from "./routes/provider-keys.js";
@@ -45,7 +47,10 @@ import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDe
  * One route. `scope: null` needs `scopeExempt`, the reason; an API-key route has `rls: true` or a
  * `serviceRole` reason (tests/route-table.test.js enforces both). `deprecated` marks a route that's
  * going away: it's still served until `removal`, and the route list (src/routeList.js) shows it so
- * clients' drift checks warn first.
+ * clients' drift checks warn first. `summary` says in one line what the route does. `input` and
+ * `output` are the route's JSON Schemas (#101): what it
+ * accepts (path parameters, query, JSON body) and returns, by status; they make the OpenAPI
+ * description (src/openapi.js). With `enforce: true` the router checks the input before the handler.
  * @typedef {{
  *   method: string;
  *   path: string;
@@ -54,6 +59,10 @@ import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDe
  *   rls?: boolean;
  *   serviceRole?: string;
  *   deprecated?: { since: string; removal: string; replacement?: string };
+ *   summary?: string;
+ *   input?: { params?: object; query?: object; body?: object };
+ *   output?: Record<string, object>;
+ *   enforce?: boolean;
  *   run: (args: RouteArgs) => Promise<import('./types.js').NetlifyResponse>;
  * }} Route
  */
@@ -174,9 +183,9 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event, params }) => handleUpdateVaultShare(supabase, principal, context, params.vaultId, params.shareId, event) },
   { method: "DELETE", path: "/vaults/:vaultId/shares/:shareId", scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, params }) => handleDeleteVaultShare(supabase, principal, context, params.vaultId, params.shareId) },
-  { method: "GET", path: "/vaults/:vaultId/tags", scope: API_SCOPES.READ, rls: true,
+  { method: "GET", path: "/vaults/:vaultId/tags", scope: API_SCOPES.READ, rls: true, ...tagSchemas.listTags,
     run: ({ supabase, principal, context, params }) => handleListTags(supabase, principal, context, params.vaultId) },
-  { method: "POST", path: "/vaults/:vaultId/tags", scope: API_SCOPES.WRITE, rls: true,
+  { method: "POST", path: "/vaults/:vaultId/tags", scope: API_SCOPES.WRITE, rls: true, ...tagSchemas.createTag,
     run: ({ supabase, principal, context, event, params }) => handleCreateTag(supabase, principal, context, params.vaultId, event) },
   { method: "POST", path: "/vaults/:vaultId/tags/attach", scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleAttachTags(supabase, principal, context, params.vaultId, event) },
@@ -307,6 +316,10 @@ export async function runRoute(match, { supabase, principal, context, event }) {
   const { route, params } = match;
   if (route.scope && !requireScope(principal, route.scope)) {
     return errorResponse(403, "missing_scope", `Scope ${route.scope} is required`, context.requestId);
+  }
+  if (route.enforce) {
+    const problem = validateRequest(route, { params, event });
+    if (problem) return errorResponse(problem.status, problem.code, problem.message, context.requestId, problem.details);
   }
   const client = route.rls ? (getUserSupabase(principal) ?? supabase) : supabase;
   return route.run({ supabase: client, principal, context, event, params });

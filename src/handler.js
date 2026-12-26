@@ -27,6 +27,7 @@ import {
 import { isLegacySemanticScholarRoute } from "./routes/semantic-scholar.js";
 import { API_KEY_ROUTES, SESSION_ROUTES, matchRoute, runRoute } from "./router.js";
 import { buildRouteList } from "./routeList.js";
+import { buildOpenApi } from "./openapi.js";
 import { checkRateLimit } from "./rateLimit.js";
 
 /** @param {import('./types.js').NetlifyEvent} event */
@@ -191,6 +192,11 @@ export async function handler(event) {
     // The route list (src/routeList.js): public, nothing user-specific, so before any auth.
     if (route.length === 1 && route[0] === "routes" && event.httpMethod === "GET") {
       return withCors(json(200, buildRouteList(), { "cache-control": "public, max-age=300" }), corsHeaders);
+    }
+
+    // The OpenAPI description (src/openapi.js, #101): public too, built from the same tables.
+    if (route.length === 1 && route[0] === "openapi.json" && event.httpMethod === "GET") {
+      return withCors(json(200, buildOpenApi(), { "cache-control": "public, max-age=300" }), corsHeaders);
     }
 
     if (route.length === 2 && route[0] === "google-drive" && route[1] === "callback" && event.httpMethod === "GET") {

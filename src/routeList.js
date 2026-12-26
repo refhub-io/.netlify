@@ -18,6 +18,7 @@ const { version } = JSON.parse(readFileSync(new URL("../package.json", import.me
 /** @type {RouteEntry[]} */
 const PUBLIC_ROUTES = [
   { method: "GET", path: "/routes", auth: ["none"], scope: null, deprecated: null },
+  { method: "GET", path: "/openapi.json", auth: ["none"], scope: null, deprecated: null },
   { method: "GET", path: "/google-drive/callback", auth: ["none"], scope: null, deprecated: null },
 ];
 

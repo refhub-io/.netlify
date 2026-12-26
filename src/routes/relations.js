@@ -16,7 +16,7 @@ import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { READABLE_PAPERS, fetchAllRows, fetchRelationsTouching, touchVaultUpdatedAt } from "./utils.js";
 
-const RELATION_SELECT = "id, publication_id, related_publication_id, relation_type, created_at, created_by";
+export const RELATION_SELECT = "id, publication_id, related_publication_id, relation_type, created_at, created_by";
 
 // The one list of relation types; the database enforces the same list with a CHECK
 // constraint (refhub.io migration). "related" is the default for new relations.

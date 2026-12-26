@@ -24,8 +24,8 @@ import { parseBibtex } from "../bibtex.js";
 import { getConfig } from "../config.js";
 import { parsePagination } from "./utils.js";
 
-const INBOX_ITEM_SELECT =
-  "id, status, source_type, source_ref, parsed_fields, suggested_vault_id, suggested_tag_ids, duplicate_of_publication_id, duplicate_of_vault_publication_id, filed_publication_id, filed_vault_publication_id, sort_order, created_at, updated_at";
+export const INBOX_ITEM_SELECT =
+  "id, user_id, status, source_type, source_ref, parsed_fields, suggested_vault_id, suggested_tag_ids, duplicate_of_publication_id, duplicate_of_vault_publication_id, filed_publication_id, filed_vault_publication_id, sort_order, created_at, updated_at";
 
 /**
  * @param {import('../types.js').Supabase} supabase

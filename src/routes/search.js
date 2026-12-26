@@ -10,7 +10,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse } from "../http.js";
-import { READABLE_PAPERS, VAULT_PUBLICATION_SELECT, fetchAllRows, fetchPage, fetchRelationsTouching, fetchRowsForIds, parsePagination, stripDoiPrefix } from "./utils.js";
+import { READABLE_PAPERS, VAULT_PUBLICATION_SELECT, completePapers, fetchAllRows, fetchPage, fetchRelationsTouching, fetchRowsForIds, parsePagination, stripDoiPrefix } from "./utils.js";
 
 const VALID_SORT_FIELDS = ["created_at", "updated_at", "year", "title"];
 
@@ -86,7 +86,7 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
       return (ascending ? order : -order) || String(a.id).localeCompare(String(b.id));
     });
     return json(200, {
-      data: rows.slice(from, to + 1),
+      data: await completePapers(supabase, rows.slice(from, to + 1), principal.userId),
       meta: { request_id: context.requestId, vault_id: vaultId, total: rows.length, page, per_page: perPage },
     });
   }
@@ -103,7 +103,7 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
   if (error) throw error;
 
   return json(200, {
-    data: data || [],
+    data: await completePapers(supabase, data || [], principal.userId),
     meta: {
       request_id: context.requestId,
       vault_id: vaultId,
@@ -228,7 +228,7 @@ export async function handleGetVaultChanges(supabase, principal, context, vaultI
   if (error) throw error;
 
   return json(200, {
-    data: data || [],
+    data: await completePapers(supabase, data || [], principal.userId),
     meta: {
       request_id: context.requestId,
       vault_id: vaultId,

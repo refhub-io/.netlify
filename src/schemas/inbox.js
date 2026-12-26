@@ -1,7 +1,7 @@
 // Schemas for the inbox: papers captured to file later (refhub-io/.netlify#101).
 import { body, deleted, envelope, id, params, stringOrNull, uuid } from "./common.js";
 
-const inboxItem = {
+export const inboxItem = {
   type: "object",
   properties: {
     id,
@@ -13,7 +13,12 @@ const inboxItem = {
     suggested_tag_ids: { type: ["array", "null"] },
     duplicate_of_publication_id: { anyOf: [id, { type: "null" }] },
     duplicate_of_vault_publication_id: { anyOf: [id, { type: "null" }] },
+    filed_publication_id: { anyOf: [id, { type: "null" }], description: "the paper it became, once accepted or merged" },
+    filed_vault_publication_id: { anyOf: [id, { type: "null" }] },
+    sort_order: { type: ["number", "null"] },
+    user_id: { anyOf: [id, { type: "null" }] },
     created_at: stringOrNull,
+    updated_at: stringOrNull,
   },
   required: ["id"],
 };

@@ -24,14 +24,16 @@ export const vault = {
   required: ["id", "name", "visibility"],
 };
 
-const share = {
+export const share = {
   type: "object",
   properties: {
     id,
+    vault_id: { anyOf: [id, { type: "null" }] },
     shared_with_email: stringOrNull,
     shared_with_user_id: { anyOf: [id, { type: "null" }] },
     shared_with_name: stringOrNull,
     role: { type: "string", enum: ROLES },
+    shared_by: { anyOf: [id, { type: "null" }], description: "who shared it" },
     created_at: { type: "string" },
   },
   required: ["id"],
@@ -158,7 +160,7 @@ export const createShare = {
 /** PATCH /vaults/:vaultId/shares/:shareId */
 export const updateShare = {
   summary: "Change a collaborator's role or the name shown for them",
-  input: { params: shareParams, body: { ...body({ role, name: { type: ["string", "null"], description: "the name shown for them" }, ...readOnly(["id", "shared_with_email", "shared_with_user_id", "shared_with_name", "created_at"]) }), "x-error-code": "invalid_body", anyOf: [{ required: ["role"] }, { required: ["name"] }] } },
+  input: { params: shareParams, body: { ...body({ role, name: { type: ["string", "null"], description: "the name shown for them" }, ...readOnly(["id", "vault_id", "shared_with_email", "shared_with_user_id", "shared_with_name", "shared_by", "created_at"]) }), "x-error-code": "invalid_body", anyOf: [{ required: ["role"] }, { required: ["name"] }] } },
   output: { 200: envelope(share) },
 };
 

@@ -19,7 +19,7 @@ import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
 import { touchVaultUpdatedAt } from "./utils.js";
 
-const SECTION_SELECT = "id, vault_id, name, description, position, created_at, updated_at";
+export const SECTION_SELECT = "id, vault_id, name, description, position, created_at, updated_at";
 
 /**
  * @param {import('../types.js').Supabase} supabase

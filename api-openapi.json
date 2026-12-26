@@ -2205,7 +2205,53 @@
                               }
                             ]
                           },
+                          "filed_publication_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "the paper it became, once accepted or merged"
+                          },
+                          "filed_vault_publication_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sort_order": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "user_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "created_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated_at": {
                             "type": [
                               "string",
                               "null"
@@ -2334,7 +2380,53 @@
                                 }
                               ]
                             },
+                            "filed_publication_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "description": "a uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "the paper it became, once accepted or merged"
+                            },
+                            "filed_vault_publication_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "description": "a uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "sort_order": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "user_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "description": "a uuid"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "created_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "updated_at": {
                               "type": [
                                 "string",
                                 "null"
@@ -2412,7 +2504,53 @@
                                   }
                                 ]
                               },
+                              "filed_publication_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "description": "a uuid"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "the paper it became, once accepted or merged"
+                              },
+                              "filed_vault_publication_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "description": "a uuid"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "sort_order": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "user_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "description": "a uuid"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "created_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "updated_at": {
                                 "type": [
                                   "string",
                                   "null"
@@ -2942,6 +3080,28 @@
                             "type": "string",
                             "description": "a uuid"
                           },
+                          "owner_user_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "label": {
                             "type": "string"
                           },
@@ -2983,6 +3143,14 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "vault_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            "description": "the vaults it's limited to; empty for every vault"
                           }
                         },
                         "required": [
@@ -3047,6 +3215,28 @@
                           "type": "string",
                           "description": "a uuid"
                         },
+                        "owner_user_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "created_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "label": {
                           "type": "string"
                         },
@@ -3088,6 +3278,14 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "vault_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "a uuid"
+                          },
+                          "description": "the vaults it's limited to; empty for every vault"
                         }
                       },
                       "required": [
@@ -3232,6 +3430,28 @@
                           "type": "string",
                           "description": "a uuid"
                         },
+                        "owner_user_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "created_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "label": {
                           "type": "string"
                         },
@@ -3273,6 +3493,14 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "vault_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "a uuid"
+                          },
+                          "description": "the vaults it's limited to; empty for every vault"
                         }
                       },
                       "required": [
@@ -3330,21 +3558,36 @@
                     "x-error-code": "invalid_description"
                   },
                   "scopes": {
-                    "x-error-code": "immutable_field",
-                    "not": {},
-                    "description": "scopes can't change on an existing key: make a new key"
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "its scopes: may be sent back as it is, but a different value answers 400 immutable_field — make a new key"
                   },
                   "expires_at": {
-                    "x-error-code": "immutable_field",
-                    "not": {},
-                    "description": "its expiry can't change on an existing key: make a new key"
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "its expiry: may be sent back as it is, but a different value answers 400 immutable_field — make a new key"
                   },
                   "vault_ids": {
-                    "x-error-code": "immutable_field",
-                    "not": {},
-                    "description": "its vault limits can't change on an existing key: make a new key"
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "its vault limits: may be sent back as it is, but a different value answers 400 immutable_field — make a new key"
                   },
                   "id": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "owner_user_id": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "created_by": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
                   },
@@ -3482,6 +3725,28 @@
                           "type": "string",
                           "description": "a uuid"
                         },
+                        "owner_user_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "created_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "label": {
                           "type": "string"
                         },
@@ -3523,6 +3788,14 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "vault_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "a uuid"
+                          },
+                          "description": "the vaults it's limited to; empty for every vault"
                         }
                       },
                       "required": [
@@ -6202,7 +6475,50 @@
                             "items": {
                               "type": "string",
                               "description": "a uuid"
-                            }
+                            },
+                            "description": "its tags in this vault"
+                          },
+                          "drive_pdf_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "your own Google Drive copy of its PDF, if you stored one"
+                          },
+                          "created_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "updated_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "detached_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "when this copy stopped following its original"
                           },
                           "section_id": {
                             "anyOf": [
@@ -6247,7 +6563,9 @@
                           }
                         },
                         "required": [
-                          "id"
+                          "id",
+                          "tag_ids",
+                          "drive_pdf_url"
                         ]
                       }
                     },
@@ -6580,7 +6898,50 @@
                           "items": {
                             "type": "string",
                             "description": "a uuid"
-                          }
+                          },
+                          "description": "its tags in this vault"
+                        },
+                        "drive_pdf_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "your own Google Drive copy of its PDF, if you stored one"
+                        },
+                        "created_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updated_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "detached_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "when this copy stopped following its original"
                         },
                         "section_id": {
                           "anyOf": [
@@ -6625,7 +6986,9 @@
                         }
                       },
                       "required": [
-                        "id"
+                        "id",
+                        "tag_ids",
+                        "drive_pdf_url"
                       ]
                     },
                     "meta": {
@@ -6791,7 +7154,50 @@
                           "items": {
                             "type": "string",
                             "description": "a uuid"
-                          }
+                          },
+                          "description": "its tags in this vault"
+                        },
+                        "drive_pdf_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "your own Google Drive copy of its PDF, if you stored one"
+                        },
+                        "created_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updated_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "detached_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "when this copy stopped following its original"
                         },
                         "section_id": {
                           "anyOf": [
@@ -6836,7 +7242,9 @@
                         }
                       },
                       "required": [
-                        "id"
+                        "id",
+                        "tag_ids",
+                        "drive_pdf_url"
                       ]
                     },
                     "meta": {
@@ -7136,7 +7544,50 @@
                             "items": {
                               "type": "string",
                               "description": "a uuid"
-                            }
+                            },
+                            "description": "its tags in this vault"
+                          },
+                          "drive_pdf_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "your own Google Drive copy of its PDF, if you stored one"
+                          },
+                          "created_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "updated_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "detached_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "when this copy stopped following its original"
                           },
                           "section_id": {
                             "anyOf": [
@@ -7181,7 +7632,9 @@
                           }
                         },
                         "required": [
-                          "id"
+                          "id",
+                          "tag_ids",
+                          "drive_pdf_url"
                         ]
                       }
                     },
@@ -7314,7 +7767,50 @@
                             "items": {
                               "type": "string",
                               "description": "a uuid"
-                            }
+                            },
+                            "description": "its tags in this vault"
+                          },
+                          "drive_pdf_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "your own Google Drive copy of its PDF, if you stored one"
+                          },
+                          "created_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "updated_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "detached_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "when this copy stopped following its original"
                           },
                           "section_id": {
                             "anyOf": [
@@ -7359,7 +7855,9 @@
                           }
                         },
                         "required": [
-                          "id"
+                          "id",
+                          "tag_ids",
+                          "drive_pdf_url"
                         ]
                       }
                     },
@@ -7685,6 +8183,10 @@
                           "description": "read-only: accepted, never applied"
                         },
                         "created_by": {
+                          "readOnly": true,
+                          "description": "read-only: accepted, never applied"
+                        },
+                        "updated_by": {
                           "readOnly": true,
                           "description": "read-only: accepted, never applied"
                         },
@@ -8100,6 +8602,10 @@
                           "description": "read-only: accepted, never applied"
                         },
                         "created_by": {
+                          "readOnly": true,
+                          "description": "read-only: accepted, never applied"
+                        },
+                        "updated_by": {
                           "readOnly": true,
                           "description": "read-only: accepted, never applied"
                         },
@@ -8651,6 +9157,10 @@
                           "readOnly": true,
                           "description": "read-only: accepted, never applied"
                         },
+                        "updated_by": {
+                          "readOnly": true,
+                          "description": "read-only: accepted, never applied"
+                        },
                         "version": {
                           "readOnly": true,
                           "description": "read-only: accepted, never applied"
@@ -8802,7 +9312,50 @@
                           "items": {
                             "type": "string",
                             "description": "a uuid"
-                          }
+                          },
+                          "description": "its tags in this vault"
+                        },
+                        "drive_pdf_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "your own Google Drive copy of its PDF, if you stored one"
+                        },
+                        "created_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updated_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "detached_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "when this copy stopped following its original"
                         },
                         "section_id": {
                           "anyOf": [
@@ -8847,7 +9400,9 @@
                         }
                       },
                       "required": [
-                        "id"
+                        "id",
+                        "tag_ids",
+                        "drive_pdf_url"
                       ]
                     },
                     "meta": {
@@ -9070,7 +9625,50 @@
                           "items": {
                             "type": "string",
                             "description": "a uuid"
-                          }
+                          },
+                          "description": "its tags in this vault"
+                        },
+                        "drive_pdf_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "your own Google Drive copy of its PDF, if you stored one"
+                        },
+                        "created_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updated_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "detached_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "when this copy stopped following its original"
                         },
                         "section_id": {
                           "anyOf": [
@@ -9115,7 +9713,9 @@
                         }
                       },
                       "required": [
-                        "id"
+                        "id",
+                        "tag_ids",
+                        "drive_pdf_url"
                       ]
                     },
                     "meta": {
@@ -9435,6 +10035,10 @@
                     "description": "read-only: accepted, never applied"
                   },
                   "created_by": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "updated_by": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
                   },
@@ -10918,7 +11522,50 @@
                             "items": {
                               "type": "string",
                               "description": "a uuid"
-                            }
+                            },
+                            "description": "its tags in this vault"
+                          },
+                          "drive_pdf_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "your own Google Drive copy of its PDF, if you stored one"
+                          },
+                          "created_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "updated_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "detached_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "when this copy stopped following its original"
                           },
                           "section_id": {
                             "anyOf": [
@@ -10963,7 +11610,9 @@
                           }
                         },
                         "required": [
-                          "id"
+                          "id",
+                          "tag_ids",
+                          "drive_pdf_url"
                         ]
                       }
                     },
@@ -11530,6 +12179,17 @@
                             "type": "string",
                             "description": "a uuid"
                           },
+                          "vault_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "shared_with_email": {
                             "type": [
                               "string",
@@ -11559,6 +12219,18 @@
                               "viewer",
                               "editor"
                             ]
+                          },
+                          "shared_by": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "who shared it"
                           },
                           "created_at": {
                             "type": "string"
@@ -11638,6 +12310,17 @@
                           "type": "string",
                           "description": "a uuid"
                         },
+                        "vault_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "shared_with_email": {
                           "type": [
                             "string",
@@ -11667,6 +12350,18 @@
                             "viewer",
                             "editor"
                           ]
+                        },
+                        "shared_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "who shared it"
                         },
                         "created_at": {
                           "type": "string"
@@ -11795,6 +12490,17 @@
                           "type": "string",
                           "description": "a uuid"
                         },
+                        "vault_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "shared_with_email": {
                           "type": [
                             "string",
@@ -11824,6 +12530,18 @@
                             "viewer",
                             "editor"
                           ]
+                        },
+                        "shared_by": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "who shared it"
                         },
                         "created_at": {
                           "type": "string"
@@ -11890,6 +12608,10 @@
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
                   },
+                  "vault_id": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
                   "shared_with_email": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
@@ -11899,6 +12621,10 @@
                     "description": "read-only: accepted, never applied"
                   },
                   "shared_with_name": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "shared_by": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
                   },
@@ -12136,6 +12862,29 @@
                             "type": "string",
                             "description": "a uuid"
                           },
+                          "vault_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "user_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "who made it"
+                          },
                           "name": {
                             "type": "string"
                           },
@@ -12240,6 +12989,29 @@
                         "id": {
                           "type": "string",
                           "description": "a uuid"
+                        },
+                        "vault_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "user_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "who made it"
                         },
                         "name": {
                           "type": "string"
@@ -12633,6 +13405,29 @@
                           "type": "string",
                           "description": "a uuid"
                         },
+                        "vault_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "user_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "a uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "who made it"
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -12733,6 +13528,14 @@
                     "description": "the parent tag, for a nested tag"
                   },
                   "id": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "vault_id": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "user_id": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
                   },

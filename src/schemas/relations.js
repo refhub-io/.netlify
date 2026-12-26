@@ -4,7 +4,7 @@ import { body, deleted, envelope, id, params, readOnly, uuid, vaultIdParams } fr
 /** Kept in step with src/routes/relations.js's RELATION_TYPES (tests/route-schemas.test.js checks). */
 export const RELATION_TYPE_NAMES = ["cites", "extends", "builds_on", "contradicts", "reviews", "related"];
 
-const relation = {
+export const relation = {
   type: "object",
   properties: {
     id,

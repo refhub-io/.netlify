@@ -26,7 +26,7 @@ export const PUBLICATION_FIELDS = PUBLICATION_SELECT.split(", ");
 export const READABLE_PAPERS = "readable_vault_publications";
 
 export const VAULT_PUBLICATION_SELECT = /** @type {const} */ (
-  `id, vault_id, original_publication_id, created_by, version, created_at, updated_at, section_id, section_position, featured, featured_note, ${PUBLICATION_SELECT}`
+  `id, vault_id, original_publication_id, created_by, updated_by, version, created_at, updated_at, detached_at, section_id, section_position, featured, featured_note, ${PUBLICATION_SELECT}`
 );
 
 export const VAULT_PUBLICATION_FIELDS = VAULT_PUBLICATION_SELECT.split(", ");
@@ -178,6 +178,35 @@ export async function attachDrivePdfUrls(supabase, items, userId) {
       (item.original_publication_id ? byPublicationId.get(item.original_publication_id) : null) ??
       null,
   }));
+}
+
+/**
+ * Papers as every response gives them (refhub-io/.netlify#101): each with its tag ids in this vault
+ * (\`tag_ids\`, sorted, [] when none) and the caller's own Drive copy of its PDF (\`drive_pdf_url\`, null
+ * when none). Read in batches, so a whole vault's papers fit.
+ * @template {{ id: string; original_publication_id?: string | null }} T
+ * @param {import('../types.js').Supabase} supabase
+ * @param {T[]} items
+ * @param {string} userId
+ * @returns {Promise<(T & { tag_ids: string[]; drive_pdf_url: string | null })[]>}
+ */
+export async function completePapers(supabase, items, userId) {
+  if (!items || items.length === 0) return [];
+  const ids = items.map((item) => item.id).filter(Boolean);
+  const [withPdfs, links] = await Promise.all([
+    attachDrivePdfUrls(supabase, items, userId),
+    fetchRowsForIds(ids, (batch) => supabase
+      .from("publication_tags")
+      .select("vault_publication_id, tag_id")
+      .in("vault_publication_id", batch)
+      .order("tag_id", { ascending: true })),
+  ]);
+  /** @type {Map<string, string[]>} */
+  const tagsByPaper = new Map();
+  for (const link of /** @type {{ vault_publication_id: string; tag_id: string }[]} */ (links ?? [])) {
+    tagsByPaper.set(link.vault_publication_id, [...(tagsByPaper.get(link.vault_publication_id) ?? []), link.tag_id]);
+  }
+  return withPdfs.map((item) => ({ ...item, tag_ids: (tagsByPaper.get(item.id) ?? []).sort(), drive_pdf_url: item.drive_pdf_url ?? null }));
 }
 
 /**

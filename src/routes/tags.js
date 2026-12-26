@@ -20,7 +20,7 @@ import { touchVaultUpdatedAt, validateVaultTagIds } from "./utils.js";
 /** tags.color's database default. */
 const DEFAULT_TAG_COLOR = "#6366f1";
 
-const TAG_SELECT = "id, name, color, parent_id, depth, created_at";
+export const TAG_SELECT = "id, vault_id, user_id, name, color, parent_id, depth, created_at";
 
 /**
  * @param {import('../types.js').Supabase} supabase

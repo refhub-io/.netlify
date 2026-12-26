@@ -196,7 +196,7 @@ describe("PATCH /keys/:keyId (refhub-io/.netlify#101)", () => {
   });
 
   it("never changes scopes, expiry or vault limits: those need a new key", async () => {
-    for (const body of [{ scopes: ["vaults:read", "vaults:admin"] }, { expires_at: null }, { vault_ids: [] }, { label: "x", scopes: ["vaults:read"] }]) {
+    for (const body of [{ scopes: ["vaults:read", "vaults:admin"] }, { expires_at: "2030-01-01T00:00:00Z" }, { vault_ids: ["v1"] }, { label: "x", scopes: ["vaults:write", "vaults:read"] }]) {
       const { supabase, calls } = makeApiKeySupabase({ api_keys: [{ data: API_KEY_ROW, error: null }] });
       vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase, principal: makeManagementPrincipal({ userId: "user-test" }) });
       const res = await patch(body);
@@ -215,6 +215,24 @@ describe("PATCH /keys/:keyId (refhub-io/.netlify#101)", () => {
     const res = await patch({ id: "key-1", key_prefix: "rhk_testprefix", created_at: "2026-08-22T06:00:00.000Z", last_used_at: null, revoked_at: null, label: "new" });
     expect(res.statusCode).toBe(200);
     expect(calls.find((c) => c.method === "update").args[0]).toEqual({ label: "new" });
+  });
+
+  it("takes a fetched key sent back whole: unchanged scopes, expiry and vault limits are fine", async () => {
+    const limited = { ...API_KEY_ROW, expires_at: "2027-01-01T00:00:00.000Z", api_key_vaults: [{ vault_id: "v2" }, { vault_id: "v1" }] };
+    const { supabase, calls } = makeApiKeySupabase({ api_keys: [{ data: limited, error: null }, { data: null, error: null }, { data: { ...limited, label: "renamed" }, error: null }] });
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase, principal: makeManagementPrincipal({ userId: "user-test" }) });
+    const fetched = { id: "key-1", owner_user_id: "user-test", created_by: "user-test", label: "renamed", description: null, key_prefix: "rhk_testprefix", scopes: ["vaults:read"], expires_at: "2027-01-01T00:00:00Z", revoked_at: null, last_used_at: null, created_at: "2026-08-22T06:00:00.000Z", vault_ids: ["v1", "v2"] };
+    const res = await patch(fetched);
+    expect(res.statusCode).toBe(200);
+    expect(calls.find((c) => c.method === "update").args[0]).toEqual({ label: "renamed", description: null });
+  });
+
+  it("refuses a changed vault limit even when the rest is the fetched key", async () => {
+    const { supabase } = makeApiKeySupabase({ api_keys: [{ data: API_KEY_ROW, error: null }] });
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase, principal: makeManagementPrincipal({ userId: "user-test" }) });
+    const res = await patch({ label: "x", scopes: ["vaults:read"], vault_ids: ["v9"] });
+    expect(res.statusCode).toBe(400);
+    expect(JSON.parse(res.body).error).toMatchObject({ code: "immutable_field", details: { fields: [{ field: "body.vault_ids" }] } });
   });
 
   it("refuses a blank label, and a body that changes nothing", async () => {

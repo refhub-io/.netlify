@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.16.0] - 2026-12-26
+
+### Changed
+- **Every response carries every property its object has** (part of #101).
+  - **Papers**, wherever a response has them, now carry `tag_ids` (sorted; `[]` when none), `drive_pdf_url` (`null` when none), `updated_by` and `detached_at`. That's reading one paper, the paper list, search, changes, the vault read, add, upsert (created and updated), and the DOI, BibTeX and URL imports. Before, only reading a paper, an update and the vault read had the Drive link, and no paper response had `tag_ids`. One function, `completePapers`, completes them all.
+  - **Tags** gain `vault_id` and `user_id`, **shares** `vault_id` and `shared_by`, **inbox items** `user_id`, and **API keys** `owner_user_id` and `created_by`.
+  - A guard test compares each response's columns with the generated database schema, so a column added later can't go missing silently. The one column kept out on purpose is listed there with the reason: an API key's `key_hash`.
+- **A fetched object can always be sent back to its update route.** The output schemas list every property, and every update route takes every property its object returns (settable or read-only, never `unknown_field`). A test pins both.
+- **`PATCH /keys/:keyId` takes a fetched key sent back whole.** Unchanged `scopes`, `expires_at` and `vault_ids` are fine. Only a different value answers `immutable_field`. Scopes and vault limits are compared as sets, expiry as a time.
+
 ## [3.15.0] - 2026-12-26
 
 ### Changed

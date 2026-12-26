@@ -15,12 +15,12 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
-import { READABLE_PAPERS, VAULT_PUBLICATION_SELECT, VAULT_SELECT, attachDrivePdfUrls, countItemsPerVault, fetchAllRows, fetchRelationsTouching, fetchRowsForIds } from "./utils.js";
+import { READABLE_PAPERS, VAULT_PUBLICATION_SELECT, VAULT_SELECT, completePapers, countItemsPerVault, fetchAllRows, fetchRelationsTouching, fetchRowsForIds } from "./utils.js";
 
 const VALID_VISIBILITIES = ["private", "protected", "public"];
 const VALID_SHARE_ROLES = ["viewer", "editor"];
 
-const SHARE_SELECT = "id, shared_with_email, shared_with_user_id, shared_with_name, role, created_at";
+export const SHARE_SELECT = "id, vault_id, shared_with_email, shared_with_user_id, shared_with_name, role, shared_by, created_at";
 
 // ---------------------------------------------------------------------------
 // Vault CRUD
@@ -437,7 +437,7 @@ export async function loadVaultContents(supabase, vaultId, userId) {
     .order("created_at", { ascending: true })
     .order("id", { ascending: true }));
 
-  const publications = await attachDrivePdfUrls(supabase, rawPublications, userId);
+  const publications = await completePapers(supabase, rawPublications, userId);
 
   const publicationIds = publications.map((publication) => publication.id);
   const tags = await fetchAllRows(() => supabase

@@ -1,10 +1,12 @@
 // Schemas for the tag routes (refhub-io/.netlify#101).
 import { body, deleted, envelope, id, params, readOnly, uuid, vaultIdParams } from "./common.js";
 
-const tag = {
+export const tag = {
   type: "object",
   properties: {
     id,
+    vault_id: { anyOf: [id, { type: "null" }] },
+    user_id: { anyOf: [id, { type: "null" }], description: "who made it" },
     name: { type: "string" },
     color: { type: ["string", "null"] },
     parent_id: { anyOf: [id, { type: "null" }] },
@@ -41,7 +43,7 @@ export const createTag = {
 /** PATCH /vaults/:vaultId/tags/:tagId */
 export const updateTag = {
   summary: "Rename a tag, or change its colour or parent",
-  input: { params: tagParams, body: body({ name, color, parent_id: parentId, ...readOnly(["id", "depth", "created_at"]) }) },
+  input: { params: tagParams, body: body({ name, color, parent_id: parentId, ...readOnly(["id", "vault_id", "user_id", "depth", "created_at"]) }) },
   output: { 200: envelope(tag) },
 };
 

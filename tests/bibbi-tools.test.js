@@ -1,3 +1,4 @@
+// Ids are uuids, as real ones are: the routes these tests reach check them (#101). item-1 = 000000c1…, v-own = 000000c3…, v-open = 000000c4…, v-shared = 000000c5…, v-gone = 000000c6….
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "./bibbi-fake-db.js";
 import { expectRouteOutput } from "./helpers/output.js";
@@ -25,15 +26,15 @@ function fakeRoutes(handlers) {
 
 const world = () => fakeDb({
   vaults: [
-    { id: "v-own", user_id: "user-1", name: "maps vs charts", bibbi_allowed: false },
-    { id: "v-shared", user_id: "user-2", name: "shared with me", bibbi_allowed: false },
-    { id: "v-open", user_id: "user-2", name: "lab reading list", bibbi_allowed: true },
+    { id: "000000c3-0000-4000-8000-0000000000c3", user_id: "user-1", name: "maps vs charts", bibbi_allowed: false },
+    { id: "000000c5-0000-4000-8000-0000000000c5", user_id: "user-2", name: "shared with me", bibbi_allowed: false },
+    { id: "000000c4-0000-4000-8000-0000000000c4", user_id: "user-2", name: "lab reading list", bibbi_allowed: true },
   ],
   vault_shares: [
-    { vault_id: "v-shared", shared_with_user_id: "user-1", role: "editor" },
-    { vault_id: "v-open", shared_with_user_id: "user-1", role: "viewer" },
+    { vault_id: "000000c5-0000-4000-8000-0000000000c5", shared_with_user_id: "user-1", role: "editor" },
+    { vault_id: "000000c4-0000-4000-8000-0000000000c4", shared_with_user_id: "user-1", role: "viewer" },
   ],
-  bibbi_conversations: [{ id: "c1", user_id: "user-1", title: "t", vault_id: "v-own", created_at: new Date().toISOString(), last_message_at: new Date().toISOString() }],
+  bibbi_conversations: [{ id: "c1", user_id: "user-1", title: "t", vault_id: "000000c3-0000-4000-8000-0000000000c3", created_at: new Date().toISOString(), last_message_at: new Date().toISOString() }],
   bibbi_messages: [],
 });
 const call = (name, args) => ({ id: "call_1", name, arguments: typeof args === "string" ? args : JSON.stringify(args) });
@@ -104,16 +105,16 @@ describe("runTool", () => {
   it("runs a read route as the user and keeps only what the model needs", async () => {
     const { routes, seen } = fakeRoutes({
       "GET /vaults/:vaultId/search": () => ok([
-        { id: "item-1", vault_id: "v-own", title: "Maps beat charts?", authors: ["A", "B", "C", "D", "E", "F"], year: 2020, journal: "VIS", doi: "10.1/x", abstract: "y".repeat(900), notes: "private notes", pdf_url: null },
+        { id: "000000c1-0000-4000-8000-0000000000c1", vault_id: "000000c3-0000-4000-8000-0000000000c3", title: "Maps beat charts?", authors: ["A", "B", "C", "D", "E", "F"], year: 2020, journal: "VIS", doi: "10.1/x", abstract: "y".repeat(900), notes: "private notes", pdf_url: null },
       ], { total: 1, page: 1 }),
     });
-    const result = await runTool({ admin: world(), principal, call: call("search_papers", { vault_id: "v-own", q: "maps" }), deps: { routes, userSupabase: () => userDb } });
+    const result = await runTool({ admin: world(), principal, call: call("search_papers", { vault_id: "000000c3-0000-4000-8000-0000000000c3", q: "maps" }), deps: { routes, userSupabase: () => userDb } });
     expect(result.ok).toBe(true);
-    expect(seen[0].params).toEqual({ vaultId: "v-own" });
+    expect(seen[0].params).toEqual({ vaultId: "000000c3-0000-4000-8000-0000000000c3" });
     expect(seen[0].query).toMatchObject({ q: "maps", limit: "20" });
     expect(seen[0].supabase).toBe(userDb);
     const [paper] = result.result.papers;
-    expect(paper).toMatchObject({ id: "item-1", title: "Maps beat charts?", year: 2020, venue: "VIS", doi: "10.1/x" });
+    expect(paper).toMatchObject({ id: "000000c1-0000-4000-8000-0000000000c1", title: "Maps beat charts?", year: 2020, venue: "VIS", doi: "10.1/x" });
     expect(paper.authors).toEqual(["A", "B", "C", "D", "E"]);
     expect(paper.abstract.length).toBeLessThanOrEqual(401);
     expect(paper).not.toHaveProperty("notes");
@@ -124,32 +125,32 @@ describe("runTool", () => {
   it("lists the user's own vaults and shared ones whose owner allows bibbi, marking which are shared", async () => {
     const { routes } = fakeRoutes({
       "GET /vaults": () => ok([
-        { id: "v-own", name: "maps vs charts", description: "d", permission: "owner", item_count: 3, bibbi_allowed: false },
-        { id: "v-shared", name: "shared with me", description: null, permission: "editor", item_count: 9, bibbi_allowed: false },
-        { id: "v-open", name: "lab reading list", description: null, permission: "viewer", item_count: 4, bibbi_allowed: true },
-        { id: "v-gone", name: "archived", description: null, permission: "viewer", item_count: 1, bibbi_allowed: true, archived_at: "2026-12-01T00:00:00Z" },
+        { id: "000000c3-0000-4000-8000-0000000000c3", name: "maps vs charts", description: "d", permission: "owner", item_count: 3, bibbi_allowed: false },
+        { id: "000000c5-0000-4000-8000-0000000000c5", name: "shared with me", description: null, permission: "editor", item_count: 9, bibbi_allowed: false },
+        { id: "000000c4-0000-4000-8000-0000000000c4", name: "lab reading list", description: null, permission: "viewer", item_count: 4, bibbi_allowed: true },
+        { id: "000000c6-0000-4000-8000-0000000000c6", name: "archived", description: null, permission: "viewer", item_count: 1, bibbi_allowed: true, archived_at: "2026-12-01T00:00:00Z" },
       ]),
     });
     const result = await runTool({ admin: world(), principal, call: call("list_vaults", {}), deps: { routes, userSupabase: () => userDb } });
     expect(result.result.vaults).toEqual([
-      { id: "v-own", name: "maps vs charts", description: "d", item_count: 3, shared: false, visibility: null },
-      { id: "v-open", name: "lab reading list", description: null, item_count: 4, shared: true, visibility: null },
+      { id: "000000c3-0000-4000-8000-0000000000c3", name: "maps vs charts", description: "d", item_count: 3, shared: false, visibility: null },
+      { id: "000000c4-0000-4000-8000-0000000000c4", name: "lab reading list", description: null, item_count: 4, shared: true, visibility: null },
     ]);
   });
 
   it("runs search_papers on a shared vault whose owner allows bibbi", async () => {
     const { routes, seen } = fakeRoutes({ "GET /vaults/:vaultId/search": () => ok([], { total: 0, page: 1 }) });
-    const result = await runTool({ admin: world(), principal, call: call("search_papers", { vault_id: "v-open", q: "maps" }), deps: { routes, userSupabase: () => userDb } });
+    const result = await runTool({ admin: world(), principal, call: call("search_papers", { vault_id: "000000c4-0000-4000-8000-0000000000c4", q: "maps" }), deps: { routes, userSupabase: () => userDb } });
     expect(result.ok).toBe(true);
-    expect(seen[0].params).toEqual({ vaultId: "v-open" });
+    expect(seen[0].params).toEqual({ vaultId: "000000c4-0000-4000-8000-0000000000c4" });
     expect(result.summary).toBe('searching_papers: "maps" in lab reading list');
   });
 
   it("refuses a shared vault once the owner turns bibbi off", async () => {
     const admin = world();
-    admin.tables.vaults.find((v) => v.id === "v-open").bibbi_allowed = false;
+    admin.tables.vaults.find((v) => v.id === "000000c4-0000-4000-8000-0000000000c4").bibbi_allowed = false;
     const { routes, seen } = fakeRoutes({ "GET /vaults/:vaultId/search": () => ok([]) });
-    const result = await runTool({ admin, principal, call: call("search_papers", { vault_id: "v-open", q: "maps" }), deps: { routes, userSupabase: () => userDb } });
+    const result = await runTool({ admin, principal, call: call("search_papers", { vault_id: "000000c4-0000-4000-8000-0000000000c4", q: "maps" }), deps: { routes, userSupabase: () => userDb } });
     expect(result.ok).toBe(false);
     expect(result.result).toEqual({ error: "vault_not_available", message: "bibbi can't read this vault: it isn't yours, or its owner hasn't allowed bibbi" });
     expect(seen).toEqual([]);
@@ -157,7 +158,7 @@ describe("runTool", () => {
 
   it("refuses a shared vault that doesn't allow bibbi, without running the route", async () => {
     const { routes, seen } = fakeRoutes({ "GET /vaults/:vaultId/tags": () => ok([]) });
-    const result = await runTool({ admin: world(), principal, call: call("list_tags", { vault_id: "v-shared" }), deps: { routes, userSupabase: () => userDb } });
+    const result = await runTool({ admin: world(), principal, call: call("list_tags", { vault_id: "000000c5-0000-4000-8000-0000000000c5" }), deps: { routes, userSupabase: () => userDb } });
     expect(result.ok).toBe(false);
     expect(result.result).toEqual({ error: "vault_not_available", message: "bibbi can't read this vault: it isn't yours, or its owner hasn't allowed bibbi" });
     expect(seen).toEqual([]);
@@ -168,7 +169,7 @@ describe("runTool", () => {
     const deps = { routes, userSupabase: () => userDb };
     const notJson = await runTool({ admin: world(), principal, call: call("search_papers", "{not json"), deps });
     expect(notJson.result.error).toBe("invalid_arguments");
-    const missing = await runTool({ admin: world(), principal, call: call("get_paper", { vault_id: "v-own" }), deps });
+    const missing = await runTool({ admin: world(), principal, call: call("get_paper", { vault_id: "000000c3-0000-4000-8000-0000000000c3" }), deps });
     expect(missing.result).toMatchObject({ error: "invalid_arguments" });
     expect(JSON.stringify(missing.result.details)).toContain("item_id");
     const unknown = await runTool({ admin: world(), principal, call: call("delete_everything", {}), deps });
@@ -177,7 +178,7 @@ describe("runTool", () => {
 
   it("passes an API error through as a short result instead of throwing", async () => {
     const { routes } = fakeRoutes({ "GET /vaults/:vaultId/items/:itemId": () => ({ statusCode: 404, headers: {}, body: JSON.stringify({ error: { code: "item_not_found", message: "Item not found" } }) }) });
-    const result = await runTool({ admin: world(), principal, call: call("get_paper", { vault_id: "v-own", item_id: "nope" }), deps: { routes, userSupabase: () => userDb } });
+    const result = await runTool({ admin: world(), principal, call: call("get_paper", { vault_id: "000000c3-0000-4000-8000-0000000000c3", item_id: "99999999-9999-4999-8999-999999999999" }), deps: { routes, userSupabase: () => userDb } });
     expect(result).toMatchObject({ ok: false, result: { error: "item_not_found" } });
   });
 
@@ -212,7 +213,7 @@ describe("POST /bibbi/conversations/:id/tool-calls/:callId", () => {
 
   it("runs a call from the last assistant message once, stores its result, and refuses a replay", async () => {
     const db = withAssistantCall(world());
-    const { routes } = fakeRoutes({ "GET /vaults": () => ok([{ id: "v-own", name: "maps vs charts", permission: "owner", item_count: 1 }]) });
+    const { routes } = fakeRoutes({ "GET /vaults": () => ok([{ id: "000000c3-0000-4000-8000-0000000000c3", name: "maps vs charts", permission: "owner", item_count: 1 }]) });
     const res = await handleRunToolCall(db, principal, CTX, "c1", "call_1", deps(routes));
     expect(res.statusCode).toBe(200);
     expectRouteOutput("handleRunToolCall", res);
@@ -251,9 +252,17 @@ describe("POST /bibbi/conversations/:id/tool-calls/:callId", () => {
   });
 
   it("stores a huge result cut to 12 000 characters", async () => {
-    const db = withAssistantCall(world(), [{ id: "call_1", name: "get_paper", arguments: JSON.stringify({ vault_id: "v-own", item_id: "item-1" }) }]);
-    const { routes } = fakeRoutes({ "GET /vaults/:vaultId/items/:itemId": () => ok({ id: "item-1", title: "T", abstract: "a".repeat(30000), notes: "n" }) });
+    const db = withAssistantCall(world(), [{ id: "call_1", name: "get_paper", arguments: JSON.stringify({ vault_id: "000000c3-0000-4000-8000-0000000000c3", item_id: "000000c1-0000-4000-8000-0000000000c1" }) }]);
+    const { routes } = fakeRoutes({ "GET /vaults/:vaultId/items/:itemId": () => ok({ id: "000000c1-0000-4000-8000-0000000000c1", title: "T", abstract: "a".repeat(30000), notes: "n" }) });
     await handleRunToolCall(db, principal, CTX, "c1", "call_1", deps(routes));
     expect(db.tables.bibbi_messages.find((m) => m.role === "tool").content.length).toBeLessThanOrEqual(12020);
+  });
+});
+
+describe("a malformed id from the model", () => {
+  it("comes back as the route's own code, so the model can tell it used the wrong id", async () => {
+    const { routes } = fakeRoutes({ "GET /vaults/:vaultId/items/:itemId": () => { throw new Error("the route ran"); } });
+    const result = await runTool({ admin: world(), principal, call: call("get_paper", { vault_id: "000000c3-0000-4000-8000-0000000000c3", item_id: "Attention maps" }), deps: { routes, userSupabase: () => ({}) } });
+    expect(result).toMatchObject({ ok: false, result: { error: "invalid_item_id" } });
   });
 });

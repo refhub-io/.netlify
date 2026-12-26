@@ -104,10 +104,73 @@ describe("vaults and shares: checked by the router", () => {
     expect(refuseInvalidInput(changes, { vaultId: V }, { body: undefined, queryStringParameters: { since: "2026-01-01" } }, "r")).toBeNull();
   });
 
-  it("marks the group enforced, and leaves the imports to the papers group", () => {
+  it("marks the group enforced", () => {
     const group = API_KEY_ROUTES.filter((r) => r.path === "/vaults" || /^\/vaults\/:vaultId(\/(archive|visibility|shares|stats|changes|audit|export)(\/:shareId)?)?$/.test(r.path));
     expect(group).toHaveLength(15);
     for (const route of group) expect(route.enforce, `${route.method} ${route.path}`).toBe(true);
-    for (const route of API_KEY_ROUTES.filter((r) => r.path.includes("/import/"))) expect(route.enforce).toBeFalsy();
+  });
+});
+
+const I = "55555555-5555-4555-8555-555555555555";
+const PAPER_CASES = [
+  ["POST", `/vaults/${V}/items`, { items: [] }, "invalid_body"],
+  ["POST", `/vaults/${V}/items`, { items: [{}] }, "invalid_item"],
+  ["POST", `/vaults/${V}/items`, { items: [{ title: "   " }] }, "invalid_item"],
+  ["POST", `/vaults/${V}/items`, { items: [{ title: "x", titel: "y" }] }, "unknown_field"],
+  ["POST", `/vaults/${V}/items`, { items: [{ title: "x", year: "2020" }] }, "invalid_body"],
+  ["POST", `/vaults/${V}/items`, { papers: [{ title: "x" }] }, "unknown_field"],
+  ["POST", `/vaults/${V}/items/upsert`, { items: [{ title: "x", colour: 1 }] }, "unknown_field"],
+  ["POST", `/vaults/${V}/items/import-preview`, { items: [{ title: "x", authors: "A B" }] }, "invalid_body"],
+  ["PATCH", `/vaults/${V}/items/${I}`, { year: "twenty" }, "invalid_body"],
+  ["PATCH", `/vaults/${V}/items/${I}`, { titel: "x" }, "unknown_field"],
+  ["PATCH", `/vaults/${V}/items/state`, { reading_state: "read" }, "invalid_body"],
+  ["PATCH", `/vaults/${V}/items/state`, { all: true, reading_state: "finished" }, "invalid_body"],
+  ["POST", `/vaults/${V}/import/doi`, {}, "invalid_body"],
+  ["POST", `/vaults/${V}/import/bibtex`, {}, "invalid_body"],
+  ["POST", `/vaults/${V}/import/url`, { url: "" }, "invalid_body"],
+  ["POST", `/vaults/${V}/items/${I}/pdf`, {}, "invalid_source_url"],
+  ["POST", `/vaults/${V}/items/${I}/pdf/complete`, {}, "missing_file_id"],
+  ["POST", "/pdf-metadata", { cookie_header: "a=b" }, "invalid_source_url"],
+  ["GET", `/vaults/${V}/items/not-a-uuid`, undefined, "invalid_item_id"],
+  ["DELETE", `/vaults/nope/items/${I}`, undefined, "invalid_vault_id"],
+];
+
+describe("papers: checked by the router", () => {
+  for (const [method, path, body, code] of PAPER_CASES) {
+    it(`${method} ${path.replace(V, ":vaultId").replace(I, ":itemId")} ${JSON.stringify(body) ?? ""} → 400 ${code}`, async () => {
+      expect(await answer(method, path, body)).toEqual({ status: 400, code });
+    });
+  }
+
+  it("refuses bad query values on its reads", async () => {
+    expect(await answer("GET", `/vaults/${V}/items`, undefined, { per_page: "abc" })).toEqual({ status: 400, code: "invalid_query" });
+    expect(await answer("GET", `/vaults/${V}/search`, undefined, { year: "twenty" })).toEqual({ status: 400, code: "invalid_query" });
+  });
+
+  /** @param {string} method @param {string} path @param {unknown} body @param {Record<string, string>} [query] */
+  const passes = (method, path, body, query = {}) => {
+    const match = matchRoute(API_KEY_ROUTES, method, path.split("/").filter(Boolean));
+    return refuseInvalidInput(match.route, match.params, { body: body === undefined ? undefined : JSON.stringify(body), queryStringParameters: query }, "r");
+  };
+
+  it("leaves a paper without a title to upsert and preview, which report it per item as before", () => {
+    expect(passes("POST", `/vaults/${V}/items/upsert`, { items: [{ doi: "10.1/x" }, { title: "ok" }] })).toBeNull();
+    expect(passes("POST", `/vaults/${V}/items/import-preview`, { items: [{ doi: "10.1/x" }] })).toBeNull();
+  });
+
+  it("takes what every released extension sends", () => {
+    // 1.0.0 and 2.x: nine captured fields; v3: up to 18 (checked in check-inputs too).
+    const old = { title: "T", authors: ["A B"], year: 2024, journal: "J", doi: "10.1/x", url: "https://x", abstract: "a", publication_type: "article", pdf_url: "https://x.pdf" };
+    expect(passes("POST", `/vaults/${V}/items`, { items: [old] })).toBeNull();
+    expect(passes("POST", `/vaults/${V}/items/${I}/pdf`, { source_url: "https://x.pdf", cookie_header: "a=b", referer: "https://x" })).toBeNull();
+    expect(passes("POST", `/vaults/${V}/items/${I}/pdf/complete`, { file_id: "f1", web_view_link: null, source_url: "https://x.pdf" })).toBeNull();
+    expect(passes("POST", "/pdf-metadata", { source_url: "https://x.pdf", referer: "https://x" })).toBeNull();
+    expect(passes("POST", `/vaults/${V}/items/import-preview`, { items: [{ title: "T", doi: "10.1/x" }] })).toBeNull();
+  });
+
+  it("marks the group enforced", () => {
+    const group = API_KEY_ROUTES.filter((r) => r.path === "/pdf-metadata" || /^\/vaults\/:vaultId\/(items|search|import)/.test(r.path));
+    expect(group).toHaveLength(20);
+    for (const route of group) expect(route.enforce, `${route.method} ${route.path}`).toBe(true);
   });
 });

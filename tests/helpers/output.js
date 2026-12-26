@@ -16,6 +16,8 @@ const compiled = new WeakMap();
 export function outputProblems(route, response) {
   const schema = route.output?.[String(response.statusCode)];
   if (!schema) return [`${route.method} ${route.path} declares no output for status ${response.statusCode}`];
+  // A file (export, PDF): its media types are declared; the body isn't the JSON envelope.
+  if (/** @type {any} */ (schema).content) return [];
   let validate = compiled.get(schema);
   if (!validate) { validate = bodyAjv.compile(schema); compiled.set(schema, validate); }
   const body = response.body ? JSON.parse(response.body) : null;

@@ -52,3 +52,11 @@ describe("schema copies kept in step", () => {
     expect(RELATION_TYPE_NAMES).toEqual(RELATION_TYPES);
   });
 });
+
+describe("paper fields kept in step", () => {
+  it("describes every field a paper can be written with", async () => {
+    const { PUBLICATION_FIELDS } = await import("../src/routes/utils.js");
+    const { paperFields } = await import("../src/schemas/papers.js");
+    expect(Object.keys(paperFields).sort()).toEqual([...PUBLICATION_FIELDS].sort());
+  });
+});

@@ -1,3 +1,4 @@
+// Ids are uuids, as real ones are: the routes these tests reach check them (#101). vault-1 = 000000c0…, item-1 = 000000c1….
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/auth.js", async (importOriginal) => {
@@ -12,11 +13,11 @@ import { authenticateApiKey } from "../src/auth.js";
 import { handler } from "../src/handler.js";
 import { makeApiKeyPrincipal, makeCapturingSupabaseMulti, parseBody } from "./helpers.js";
 
-const VAULT = { id: "vault-1", user_id: "user-test", visibility: "private" };
+const VAULT = { id: "000000c0-0000-4000-8000-0000000000c0", user_id: "user-test", visibility: "private" };
 
 const EXISTING_ITEM = {
-  id: "item-1",
-  vault_id: "vault-1",
+  id: "000000c1-0000-4000-8000-0000000000c1",
+  vault_id: "000000c0-0000-4000-8000-0000000000c0",
   title: "Deep Learning for Vision",
   authors: ["ada lovelace", "alan turing"],
   year: 2019,
@@ -28,7 +29,7 @@ const EXISTING_ITEM = {
 function makePatchEvent(body) {
   return {
     httpMethod: "PATCH",
-    path: "/api/v1/vaults/vault-1/items/item-1",
+    path: "/api/v1/vaults/000000c0-0000-4000-8000-0000000000c0/items/000000c1-0000-4000-8000-0000000000c1",
     headers: {
       origin: "https://refhub.io",
       authorization: "Bearer rhk_test_secret",
@@ -84,8 +85,8 @@ describe("PATCH /vaults/:vaultId/items/:itemId — bibliographic rollup", () => 
 
     expect(res.statusCode).toBe(200);
     expect(rpc).toHaveBeenCalledWith("update_vault_publication_with_rollup", {
-      p_vault_publication_id: "item-1",
-      p_vault_id: "vault-1",
+      p_vault_publication_id: "000000c1-0000-4000-8000-0000000000c1",
+      p_vault_id: "000000c0-0000-4000-8000-0000000000c0",
       p_patch: { pdf_url: "https://drive.example/view" },
       p_actor_user_id: "user-test",
     });
@@ -153,8 +154,8 @@ describe("PATCH /vaults/:vaultId/items/:itemId — bibliographic rollup", () => 
     // canonical/sibling rollup itself (no other bibliographic field is present in the patch).
     expect(res.statusCode).toBe(200);
     expect(rpc).toHaveBeenCalledWith("update_vault_publication_with_rollup", {
-      p_vault_publication_id: "item-1",
-      p_vault_id: "vault-1",
+      p_vault_publication_id: "000000c1-0000-4000-8000-0000000000c1",
+      p_vault_id: "000000c0-0000-4000-8000-0000000000c0",
       p_patch: { notes: "updated notes" },
       p_actor_user_id: "user-test",
     });
@@ -179,7 +180,7 @@ describe("PATCH /vaults/:vaultId/items/:itemId — bibliographic rollup", () => 
 
   it("maps the RPC's own not-found race (P0002) to 404 item_not_found, not a generic 502", async () => {
     const { supabase, rpc } = makeSupabaseWithRpc({
-      rpcError: { message: "vault publication item-1 not found in vault vault-1", code: "P0002" },
+      rpcError: { message: "vault publication 000000c1-0000-4000-8000-0000000000c1 not found in vault 000000c0-0000-4000-8000-0000000000c0", code: "P0002" },
     });
     vi.mocked(authenticateApiKey).mockResolvedValue({
       supabase,

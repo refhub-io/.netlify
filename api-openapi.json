@@ -4471,7 +4471,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/provider-keys": {
@@ -7325,7 +7326,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/import/doi": {
@@ -7581,7 +7583,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/import/url": {
@@ -7843,7 +7846,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items": {
@@ -8194,7 +8198,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "post": {
         "operationId": "post_vaults_vaultId_items",
@@ -8433,8 +8438,8 @@
                         "title": {
                           "type": "string",
                           "pattern": "\\S",
-                          "x-error-code": "invalid_body",
-                          "description": "required when creating a paper"
+                          "x-error-code": "invalid_item",
+                          "description": "required"
                         },
                         "authors": {
                           "type": [
@@ -8444,6 +8449,7 @@
                           "items": {
                             "type": "string"
                           },
+                          "x-error-code": "invalid_body",
                           "description": "one name per entry"
                         },
                         "year": {
@@ -8457,58 +8463,67 @@
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "volume": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "issue": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "pages": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "doi": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "url": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "abstract": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "pdf_url": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "bibtex_key": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "publication_type": {
                           "type": [
@@ -8521,27 +8536,31 @@
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "booktitle": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "chapter": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "edition": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "editor": {
                           "type": [
@@ -8550,74 +8569,86 @@
                           ],
                           "items": {
                             "type": "string"
-                          }
+                          },
+                          "x-error-code": "invalid_body"
                         },
                         "howpublished": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "institution": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "number": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "organization": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "publisher": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "school": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "series": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "type": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "eid": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "isbn": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "issn": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "keywords": {
                           "type": [
@@ -8626,7 +8657,8 @@
                           ],
                           "items": {
                             "type": "string"
-                          }
+                          },
+                          "x-error-code": "invalid_body"
                         },
                         "reading_state": {
                           "type": [
@@ -8754,7 +8786,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/import-preview": {
@@ -8850,10 +8883,7 @@
                       "type": "object",
                       "properties": {
                         "title": {
-                          "type": "string",
-                          "pattern": "\\S",
-                          "x-error-code": "invalid_body",
-                          "description": "required when creating a paper"
+                          "description": "papers without a usable title are reported per paper (errors / invalid), not refused"
                         },
                         "authors": {
                           "type": [
@@ -8863,6 +8893,7 @@
                           "items": {
                             "type": "string"
                           },
+                          "x-error-code": "invalid_body",
                           "description": "one name per entry"
                         },
                         "year": {
@@ -8876,58 +8907,67 @@
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "volume": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "issue": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "pages": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "doi": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "url": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "abstract": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "pdf_url": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "bibtex_key": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "publication_type": {
                           "type": [
@@ -8940,27 +8980,31 @@
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "booktitle": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "chapter": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "edition": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "editor": {
                           "type": [
@@ -8969,74 +9013,86 @@
                           ],
                           "items": {
                             "type": "string"
-                          }
+                          },
+                          "x-error-code": "invalid_body"
                         },
                         "howpublished": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "institution": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "number": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "organization": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "publisher": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "school": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "series": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "type": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "eid": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "isbn": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "issn": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "keywords": {
                           "type": [
@@ -9045,7 +9101,8 @@
                           ],
                           "items": {
                             "type": "string"
-                          }
+                          },
+                          "x-error-code": "invalid_body"
                         },
                         "reading_state": {
                           "type": [
@@ -9156,9 +9213,6 @@
                           "description": "read-only: accepted, never applied"
                         }
                       },
-                      "required": [
-                        "title"
-                      ],
                       "additionalProperties": false
                     },
                     "minItems": 1,
@@ -9173,7 +9227,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/state": {
@@ -9306,7 +9361,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/upsert": {
@@ -9402,10 +9458,7 @@
                       "type": "object",
                       "properties": {
                         "title": {
-                          "type": "string",
-                          "pattern": "\\S",
-                          "x-error-code": "invalid_body",
-                          "description": "required when creating a paper"
+                          "description": "papers without a usable title are reported per paper (errors / invalid), not refused"
                         },
                         "authors": {
                           "type": [
@@ -9415,6 +9468,7 @@
                           "items": {
                             "type": "string"
                           },
+                          "x-error-code": "invalid_body",
                           "description": "one name per entry"
                         },
                         "year": {
@@ -9428,58 +9482,67 @@
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "volume": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "issue": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "pages": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "doi": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "url": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "abstract": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "pdf_url": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "bibtex_key": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "publication_type": {
                           "type": [
@@ -9492,27 +9555,31 @@
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "booktitle": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "chapter": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "edition": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "editor": {
                           "type": [
@@ -9521,74 +9588,86 @@
                           ],
                           "items": {
                             "type": "string"
-                          }
+                          },
+                          "x-error-code": "invalid_body"
                         },
                         "howpublished": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "institution": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "number": {
                           "type": [
                             "string",
                             "number",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "organization": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "publisher": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "school": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "series": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "type": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "eid": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "isbn": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "issn": {
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-error-code": "invalid_body"
                         },
                         "keywords": {
                           "type": [
@@ -9597,7 +9676,8 @@
                           ],
                           "items": {
                             "type": "string"
-                          }
+                          },
+                          "x-error-code": "invalid_body"
                         },
                         "reading_state": {
                           "type": [
@@ -9708,9 +9788,6 @@
                           "description": "read-only: accepted, never applied"
                         }
                       },
-                      "required": [
-                        "title"
-                      ],
                       "additionalProperties": false
                     },
                     "minItems": 1,
@@ -9729,7 +9806,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/{itemId}": {
@@ -9961,7 +10039,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "delete": {
         "operationId": "delete_vaults_vaultId_items_itemId",
@@ -10044,7 +10123,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "patch": {
         "operationId": "patch_vaults_vaultId_items_itemId",
@@ -10296,6 +10376,7 @@
                     "items": {
                       "type": "string"
                     },
+                    "x-error-code": "invalid_body",
                     "description": "one name per entry"
                   },
                   "year": {
@@ -10309,58 +10390,67 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "volume": {
                     "type": [
                       "string",
                       "number",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "issue": {
                     "type": [
                       "string",
                       "number",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "pages": {
                     "type": [
                       "string",
                       "number",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "doi": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "url": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "abstract": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "pdf_url": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "bibtex_key": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "publication_type": {
                     "type": [
@@ -10373,27 +10463,31 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "booktitle": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "chapter": {
                     "type": [
                       "string",
                       "number",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "edition": {
                     "type": [
                       "string",
                       "number",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "editor": {
                     "type": [
@@ -10402,74 +10496,86 @@
                     ],
                     "items": {
                       "type": "string"
-                    }
+                    },
+                    "x-error-code": "invalid_body"
                   },
                   "howpublished": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "institution": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "number": {
                     "type": [
                       "string",
                       "number",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "organization": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "publisher": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "school": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "series": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "type": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "eid": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "isbn": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "issn": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-error-code": "invalid_body"
                   },
                   "keywords": {
                     "type": [
@@ -10478,7 +10584,8 @@
                     ],
                     "items": {
                       "type": "string"
-                    }
+                    },
+                    "x-error-code": "invalid_body"
                   },
                   "reading_state": {
                     "type": [
@@ -10593,7 +10700,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf": {
@@ -10705,7 +10813,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf/complete": {
@@ -10817,7 +10926,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf/content": {
@@ -10946,7 +11056,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf/outline": {
@@ -11022,7 +11133,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf/session": {
@@ -11103,7 +11215,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf/text": {
@@ -11216,7 +11329,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/items/{itemId}/references": {
@@ -11310,7 +11424,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/relations": {
@@ -12172,7 +12287,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/sections": {

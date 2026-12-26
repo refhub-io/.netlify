@@ -3,10 +3,10 @@
 // (tests/route-schemas.test.js keeps them in step).
 import { body, deleted, envelope, id, params, readOnly, stringOrNull, uuid, vaultIdParams } from "./common.js";
 
-const text = { type: ["string", "null"] };
+const text = { type: ["string", "null"], "x-error-code": "invalid_body" };
 /** Free-text fields that are often numbers (volume 12, pages 45): either is taken, stored as text. */
-const textOrNumber = { type: ["string", "number", "null"] };
-const strings = { type: ["array", "null"], items: { type: "string" } };
+const textOrNumber = { type: ["string", "number", "null"], "x-error-code": "invalid_body" };
+const strings = { type: ["array", "null"], items: { type: "string" }, "x-error-code": "invalid_body" };
 
 /** Every bibliographic field a paper can be written with. */
 export const paperFields = {
@@ -57,9 +57,25 @@ const curationFields = {
 };
 
 /** A paper to add: a title and any other fields, its tags and (owner only) its curation fields. */
-const newPaper = body({ ...paperFields, tag_ids: tagIds, ...curationFields, ...readOnly(PAPER_READ_ONLY) }, ["title"]);
-/** A paper to add or update by DOI or bibtex_key. */
-const upsertPaper = newPaper;
+const newPaper = body({
+  ...paperFields,
+  // A missing or blank title answers invalid_item, as the handler always has.
+  title: { ...paperFields.title, "x-error-code": "invalid_item", description: "required" },
+  tag_ids: tagIds,
+  ...curationFields,
+  ...readOnly(PAPER_READ_ONLY),
+}, ["title"]);
+/**
+ * A paper to add or update by DOI or bibtex_key. Its title isn't checked here: upsert and its preview
+ * report a paper without a usable title in their per-paper results and carry on with the rest.
+ */
+const upsertPaper = body({
+  ...paperFields,
+  title: { description: "papers without a usable title are reported per paper (errors / invalid), not refused" },
+  tag_ids: tagIds,
+  ...curationFields,
+  ...readOnly(PAPER_READ_ONLY),
+});
 
 export const paper = {
   type: "object",

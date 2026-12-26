@@ -1,3 +1,4 @@
+// Ids are uuids, as real ones are: the routes these tests reach check them (#101). vault-1 = 000000c0…, item-1 = 000000c1…, pub-1 = 000000c2….
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/auth.js", async (importOriginal) => {
@@ -29,7 +30,7 @@ import { makeApiKeyPrincipal, makeManagementPrincipal, makeMockSupabase, makeMoc
 function makePdfEvent(overrides = {}) {
   return {
     httpMethod: "POST",
-    path: overrides.path ?? "/api/v1/vaults/vault-1/items/item-1/pdf",
+    path: overrides.path ?? "/api/v1/vaults/000000c0-0000-4000-8000-0000000000c0/items/000000c1-0000-4000-8000-0000000000c1/pdf",
     headers: {
       origin: "https://refhub.io",
       authorization: "Bearer rhk_test_secret",
@@ -79,9 +80,9 @@ describe("PDF upload handler errors", () => {
   it("still accepts a JSON source_url body on the vault-item /pdf route", async () => {
     vi.mocked(authenticateApiKey).mockResolvedValue({
       supabase: makeMockSupabaseMulti({
-        vaults: [{ data: { id: "vault-1", user_id: "user-test", visibility: "private" }, error: null }],
+        vaults: [{ data: { id: "000000c0-0000-4000-8000-0000000000c0", user_id: "user-test", visibility: "private" }, error: null }],
         vault_shares: [{ data: null, error: null }],
-        vault_publications: [{ data: { id: "item-1", original_publication_id: "pub-1", title: "Paper", year: 2026, doi: null }, error: null }],
+        vault_publications: [{ data: { id: "000000c1-0000-4000-8000-0000000000c1", original_publication_id: "000000c2-0000-4000-8000-0000000000c2", title: "Paper", year: 2026, doi: null }, error: null }],
       }),
       principal: makeApiKeyPrincipal({ scopes: ["vaults:write"] }),
     });
@@ -109,15 +110,15 @@ describe("PDF upload handler errors", () => {
   it("creates resumable PDF sessions on the browser google-drive route with management auth", async () => {
     vi.mocked(authenticateManagementUser).mockResolvedValue({
       supabase: makeMockSupabase({
-        vaults: { data: { id: "vault-1", user_id: "user-test", visibility: "private" }, error: null },
-        vault_publications: { data: { id: "item-1", title: "Large Paper", year: 2026 }, error: null },
+        vaults: { data: { id: "000000c0-0000-4000-8000-0000000000c0", user_id: "user-test", visibility: "private" }, error: null },
+        vault_publications: { data: { id: "000000c1-0000-4000-8000-0000000000c1", title: "Large Paper", year: 2026 }, error: null },
       }),
       principal: makeManagementPrincipal(),
     });
     vi.mocked(createDriveResumableSession).mockResolvedValue({ upload_url: "https://drive.example/upload", file_name: "Large Paper.pdf" });
 
     const res = await handler(makePdfEvent({
-      path: "/api/v1/google-drive/vaults/vault-1/items/item-1/pdf/session",
+      path: "/api/v1/google-drive/vaults/000000c0-0000-4000-8000-0000000000c0/items/000000c1-0000-4000-8000-0000000000c1/pdf/session",
       headers: { authorization: "Bearer supabase-session-jwt", "content-type": "application/json" },
       body: null,
     }));
@@ -135,8 +136,8 @@ describe("PDF upload handler errors", () => {
   it("records completed resumable PDF uploads on the browser google-drive route with management auth", async () => {
     vi.mocked(authenticateManagementUser).mockResolvedValue({
       supabase: makeMockSupabaseMulti({
-        vaults: [{ data: { id: "vault-1", user_id: "user-test", visibility: "private" }, error: null }],
-        vault_publications: [{ data: { id: "item-1", original_publication_id: "pub-1" }, error: null }],
+        vaults: [{ data: { id: "000000c0-0000-4000-8000-0000000000c0", user_id: "user-test", visibility: "private" }, error: null }],
+        vault_publications: [{ data: { id: "000000c1-0000-4000-8000-0000000000c1", original_publication_id: "000000c2-0000-4000-8000-0000000000c2" }, error: null }],
       }),
       principal: makeManagementPrincipal(),
     });
@@ -150,7 +151,7 @@ describe("PDF upload handler errors", () => {
     });
 
     const res = await handler(makePdfEvent({
-      path: "/api/v1/google-drive/vaults/vault-1/items/item-1/pdf/complete",
+      path: "/api/v1/google-drive/vaults/000000c0-0000-4000-8000-0000000000c0/items/000000c1-0000-4000-8000-0000000000c1/pdf/complete",
       headers: { authorization: "Bearer supabase-session-jwt", "content-type": "application/json" },
       body: JSON.stringify({ file_id: "drive-file-1", web_view_link: "https://drive.example/view" }),
     }));
@@ -160,8 +161,8 @@ describe("PDF upload handler errors", () => {
     expect(authenticateApiKey).not.toHaveBeenCalled();
     expect(recordBrowserDriveUpload).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       userId: "user-test",
-      publicationId: "pub-1",
-      vaultPublicationId: "item-1",
+      publicationId: "000000c2-0000-4000-8000-0000000000c2",
+      vaultPublicationId: "000000c1-0000-4000-8000-0000000000c1",
       fileId: "drive-file-1",
       webViewLink: "https://drive.example/view",
     }));
@@ -170,15 +171,15 @@ describe("PDF upload handler errors", () => {
   it("keeps the API-key resumable PDF session route under /vaults", async () => {
     vi.mocked(authenticateApiKey).mockResolvedValue({
       supabase: makeMockSupabase({
-        vaults: { data: { id: "vault-1", user_id: "user-test", visibility: "private" }, error: null },
-        vault_publications: { data: { id: "item-1", title: "Large Paper", year: 2026 }, error: null },
+        vaults: { data: { id: "000000c0-0000-4000-8000-0000000000c0", user_id: "user-test", visibility: "private" }, error: null },
+        vault_publications: { data: { id: "000000c1-0000-4000-8000-0000000000c1", title: "Large Paper", year: 2026 }, error: null },
       }),
       principal: makeApiKeyPrincipal({ scopes: ["vaults:write"] }),
     });
     vi.mocked(createDriveResumableSession).mockResolvedValue({ upload_url: "https://drive.example/upload", file_name: "Large Paper.pdf" });
 
     const res = await handler(makePdfEvent({
-      path: "/api/v1/vaults/vault-1/items/item-1/pdf/session",
+      path: "/api/v1/vaults/000000c0-0000-4000-8000-0000000000c0/items/000000c1-0000-4000-8000-0000000000c1/pdf/session",
       headers: { authorization: "Bearer rhk_test_secret", "content-type": "application/json" },
       body: null,
     }));
@@ -191,8 +192,8 @@ describe("PDF upload handler errors", () => {
   it("keeps the API-key resumable PDF complete route under /vaults", async () => {
     vi.mocked(authenticateApiKey).mockResolvedValue({
       supabase: makeMockSupabaseMulti({
-        vaults: [{ data: { id: "vault-1", user_id: "user-test", visibility: "private" }, error: null }],
-        vault_publications: [{ data: { id: "item-1", original_publication_id: "pub-1" }, error: null }],
+        vaults: [{ data: { id: "000000c0-0000-4000-8000-0000000000c0", user_id: "user-test", visibility: "private" }, error: null }],
+        vault_publications: [{ data: { id: "000000c1-0000-4000-8000-0000000000c1", original_publication_id: "000000c2-0000-4000-8000-0000000000c2" }, error: null }],
       }),
       principal: makeApiKeyPrincipal({ scopes: ["vaults:write"] }),
     });
@@ -206,7 +207,7 @@ describe("PDF upload handler errors", () => {
     });
 
     const res = await handler(makePdfEvent({
-      path: "/api/v1/vaults/vault-1/items/item-1/pdf/complete",
+      path: "/api/v1/vaults/000000c0-0000-4000-8000-0000000000c0/items/000000c1-0000-4000-8000-0000000000c1/pdf/complete",
       headers: { authorization: "Bearer rhk_test_secret", "content-type": "application/json" },
       body: JSON.stringify({ file_id: "drive-file-1", web_view_link: "https://drive.example/view" }),
     }));
@@ -216,8 +217,8 @@ describe("PDF upload handler errors", () => {
     expect(authenticateManagementUser).not.toHaveBeenCalled();
     expect(recordBrowserDriveUpload).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       userId: "user-test",
-      publicationId: "pub-1",
-      vaultPublicationId: "item-1",
+      publicationId: "000000c2-0000-4000-8000-0000000000c2",
+      vaultPublicationId: "000000c1-0000-4000-8000-0000000000c1",
       fileId: "drive-file-1",
       webViewLink: "https://drive.example/view",
     }));
@@ -226,14 +227,14 @@ describe("PDF upload handler errors", () => {
   it("creates resumable PDF sessions on the publication-level route", async () => {
     vi.mocked(authenticateManagementUser).mockResolvedValue({
       supabase: makeMockSupabase({
-        publications: { data: { id: "pub-1", title: "Solo Paper", year: 2025 }, error: null },
+        publications: { data: { id: "000000c2-0000-4000-8000-0000000000c2", title: "Solo Paper", year: 2025 }, error: null },
       }),
       principal: makeManagementPrincipal({ userId: "user-test" }),
     });
     vi.mocked(createDriveResumableSession).mockResolvedValue({ upload_url: "https://drive.example/upload", file_name: "Solo Paper.pdf" });
 
     const res = await handler(makePdfEvent({
-      path: "/api/v1/publications/pub-1/pdf/session",
+      path: "/api/v1/publications/000000c2-0000-4000-8000-0000000000c2/pdf/session",
       headers: { authorization: "Bearer supabase-session-jwt", "content-type": "application/json" },
       body: null,
     }));
@@ -251,7 +252,7 @@ describe("PDF upload handler errors", () => {
   it("records completed resumable PDF uploads on the publication-level route", async () => {
     vi.mocked(authenticateManagementUser).mockResolvedValue({
       supabase: makeMockSupabase({
-        publications: { data: { id: "pub-1" }, error: null },
+        publications: { data: { id: "000000c2-0000-4000-8000-0000000000c2" }, error: null },
       }),
       principal: makeManagementPrincipal({ userId: "user-test" }),
     });
@@ -265,7 +266,7 @@ describe("PDF upload handler errors", () => {
     });
 
     const res = await handler(makePdfEvent({
-      path: "/api/v1/publications/pub-1/pdf/complete",
+      path: "/api/v1/publications/000000c2-0000-4000-8000-0000000000c2/pdf/complete",
       headers: { authorization: "Bearer supabase-session-jwt", "content-type": "application/json" },
       body: JSON.stringify({ file_id: "drive-file-1", web_view_link: "https://drive.example/view" }),
     }));
@@ -273,7 +274,7 @@ describe("PDF upload handler errors", () => {
     expect(res.statusCode).toBe(200);
     expect(recordBrowserDriveUpload).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       userId: "user-test",
-      publicationId: "pub-1",
+      publicationId: "000000c2-0000-4000-8000-0000000000c2",
       vaultPublicationId: null,
       fileId: "drive-file-1",
       webViewLink: "https://drive.example/view",

@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.17.0] - 2026-12-26
+
+### Changed
+- **Papers now refuse input their schemas don't take** (part of #101). This covers 20 routes: the paper list, search, read, add, update, delete, upsert, import-preview, `items/state`, the DOI, BibTeX and URL imports, the item PDF routes (upload, session, complete, content, outline, text), references and `/pdf-metadata`.
+  - A field a paper doesn't have answers 400 `unknown_field`, naming it (`body.items.0.titel`); a malformed vault or paper id answers `invalid_vault_id` / `invalid_item_id`.
+  - Mistyped values answer `invalid_body` / `invalid_query` with `details.fields`. That includes **`year` sent as text** (`"2024"`), which Postgres used to convert quietly, and `authors` as one string, which the database used to refuse with a 5xx.
+  - Adding a paper without a title (or a blank one) still answers `invalid_item`, as before. **Upsert and its preview still report a paper without a title in their per-paper results** and save the rest; only a wrong type or an unknown field refuses the whole request.
+- Callers checked before switching it on:
+  - every refhub CLI paper and import command, run for real;
+  - what every released extension sends (1.0.0, 2.0.0, 2.0.1: nine captured fields and the PDF bodies with `cookie_header`/`referer`; 3.0.0: up to 18 fields plus `tag_ids`);
+  - `discover add` and `enrich`;
+  - bibbi's tools and proposals. A malformed id from the model now comes back as `invalid_item_id`, so it can tell it used the wrong id.
+
 ## [3.16.0] - 2026-12-26
 
 ### Changed

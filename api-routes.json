@@ -298,6 +298,15 @@
       "deprecated": null
     },
     {
+      "method": "PATCH",
+      "path": "/keys/:keyId",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
       "method": "POST",
       "path": "/keys/:keyId/revoke",
       "auth": [

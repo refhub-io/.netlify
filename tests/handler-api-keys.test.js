@@ -177,3 +177,59 @@ describe("management API key routes", () => {
     expect(authenticateManagementUser).not.toHaveBeenCalled();
   });
 });
+
+describe("PATCH /keys/:keyId (refhub-io/.netlify#101)", () => {
+  beforeEach(() => {
+    vi.mocked(authenticateManagementUser).mockReset();
+  });
+  const patch = (body) => handler({ ...makeKeyEvent("PATCH"), body: JSON.stringify(body) });
+
+  it("renames a key and changes its description", async () => {
+    const renamed = { ...API_KEY_ROW, label: "claude agent", description: "for the paper drafter" };
+    const { supabase, calls } = makeApiKeySupabase({ api_keys: [{ data: API_KEY_ROW, error: null }, { data: null, error: null }, { data: renamed, error: null }] });
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase, principal: makeManagementPrincipal({ userId: "user-test" }) });
+    const res = await patch({ label: "  claude agent ", description: "for the paper drafter" });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).data).toMatchObject({ label: "claude agent", description: "for the paper drafter" });
+    expect(calls.find((c) => c.method === "update").args[0]).toEqual({ label: "claude agent", description: "for the paper drafter" });
+    expect(calls).toContainEqual({ method: "eq", args: ["owner_user_id", "user-test"] });
+  });
+
+  it("never changes scopes, expiry or vault limits: those need a new key", async () => {
+    for (const body of [{ scopes: ["vaults:read", "vaults:admin"] }, { expires_at: null }, { vault_ids: [] }, { label: "x", scopes: ["vaults:read"] }]) {
+      const { supabase, calls } = makeApiKeySupabase({ api_keys: [{ data: API_KEY_ROW, error: null }] });
+      vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase, principal: makeManagementPrincipal({ userId: "user-test" }) });
+      const res = await patch(body);
+      expect(res.statusCode).toBe(400);
+      const { error } = JSON.parse(res.body);
+      expect(error.code).toBe("immutable_field");
+      expect(error.message).toMatch(/new key/);
+      expect(error.details.fields.length).toBeGreaterThan(0);
+      expect(calls.some((c) => c.method === "update")).toBe(false);
+    }
+  });
+
+  it("accepts the key's own read-only fields sent back, without applying them", async () => {
+    const { supabase, calls } = makeApiKeySupabase({ api_keys: [{ data: API_KEY_ROW, error: null }, { data: null, error: null }, { data: { ...API_KEY_ROW, label: "new" }, error: null }] });
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase, principal: makeManagementPrincipal({ userId: "user-test" }) });
+    const res = await patch({ id: "key-1", key_prefix: "rhk_testprefix", created_at: "2026-08-22T06:00:00.000Z", last_used_at: null, revoked_at: null, label: "new" });
+    expect(res.statusCode).toBe(200);
+    expect(calls.find((c) => c.method === "update").args[0]).toEqual({ label: "new" });
+  });
+
+  it("refuses a blank label, and a body that changes nothing", async () => {
+    for (const [body, code] of [[{ label: "  " }, "invalid_label"], [{}, "invalid_body"], [{ description: 5 }, "invalid_description"]]) {
+      const { supabase } = makeApiKeySupabase({ api_keys: [{ data: API_KEY_ROW, error: null }] });
+      vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase, principal: makeManagementPrincipal({ userId: "user-test" }) });
+      const res = await patch(body);
+      expect(res.statusCode).toBe(400);
+      expect(JSON.parse(res.body).error.code).toBe(code);
+    }
+  });
+
+  it("answers 404 for a key that isn't yours", async () => {
+    const { supabase } = makeApiKeySupabase({ api_keys: [{ data: null, error: null }] });
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase, principal: makeManagementPrincipal({ userId: "user-test" }) });
+    expect((await patch({ label: "x" })).statusCode).toBe(404);
+  });
+});

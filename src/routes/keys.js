@@ -291,6 +291,69 @@ export async function handleCreateApiKey(supabase, principal, context, event) {
   });
 }
 
+/** What a key can never change: a different scope, expiry or vault limit needs a new key. */
+const IMMUTABLE_KEY_FIELDS = ["scopes", "expires_at", "vault_ids"];
+
+/**
+ * Renames a key or changes its description (refhub-io/.netlify#101). Its scopes, expiry and vault
+ * limits never change: asking to answers immutable_field, since that needs a new key. The key's other
+ * fields sent back (id, key_prefix, created_at, …) are accepted and ignored.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} keyId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
+export async function handleUpdateApiKey(supabase, principal, context, keyId, event) {
+  const parsedBody = parseJsonBody(event);
+  if (!parsedBody.ok) {
+    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
+  }
+  const body = parsedBody.value || {};
+
+  const immutable = IMMUTABLE_KEY_FIELDS.filter((field) => body[field] !== undefined);
+  if (immutable.length > 0) {
+    return errorResponse(
+      400,
+      "immutable_field",
+      `${immutable.join(", ")} can't be changed on an existing key: make a new key for that`,
+      context.requestId,
+      { fields: immutable.map((field) => ({ field: `body.${field}`, problem: "can't be changed; make a new key" })) },
+    );
+  }
+
+  /** @type {{ label?: string; description?: string | null }} */
+  const updateRow = {};
+  if (body.label !== undefined) {
+    const label = typeof body.label === "string" ? body.label.trim() : "";
+    if (!label) return errorResponse(400, "invalid_label", "label must be non-empty text", context.requestId);
+    updateRow.label = label;
+  }
+  if (body.description !== undefined) {
+    if (body.description !== null && typeof body.description !== "string") {
+      return errorResponse(400, "invalid_description", "description must be a string or null", context.requestId);
+    }
+    updateRow.description = body.description?.trim() || null;
+  }
+  if (Object.keys(updateRow).length === 0) {
+    return errorResponse(400, "invalid_body", "Give label or description", context.requestId);
+  }
+
+  const existingKey = await fetchManagedApiKey(supabase, keyId, principal.userId);
+  if (!existingKey) {
+    return errorResponse(404, "api_key_not_found", "API key not found", context.requestId);
+  }
+
+  const updateResult = await supabase.from("api_keys").update(updateRow).eq("id", keyId).eq("owner_user_id", principal.userId);
+  if (updateResult.error) throw updateResult.error;
+
+  const updatedKey = await fetchManagedApiKey(supabase, keyId, principal.userId);
+  if (!updatedKey) {
+    return errorResponse(404, "api_key_not_found", "API key not found", context.requestId);
+  }
+  return json(200, { data: serializeApiKeyRecord(updatedKey), meta: { request_id: context.requestId } });
+}
+
 /**
  * @param {import('../types.js').Supabase} supabase
  * @param {import('../types.js').Principal} principal

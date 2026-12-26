@@ -45,6 +45,16 @@ describe("conversations", () => {
     expect((await routes.handleCreateConversation(db, principal, CTX, ev("POST", { vault_id: 42 }))).statusCode).toBe(400);
   });
 
+  it("takes a title when starting a chat, by rename's rules (refhub-io/.netlify#101)", async () => {
+    const db = world();
+    const named = await routes.handleCreateConversation(db, principal, CTX, ev("POST", { vault_id: "vault-own", title: "  attention   kernels " }));
+    expect(named.statusCode).toBe(201);
+    expect(parseBody(named).data.title).toBe("attention kernels");
+    const tooLong = await routes.handleCreateConversation(db, principal, CTX, ev("POST", { title: "x".repeat(121) }));
+    expect(tooLong.statusCode).toBe(400);
+    expect(parseBody(tooLong).error.code).toBe("invalid_title");
+  });
+
   it("lists only the user's live chats, newest first, with when each will be deleted", async () => {
     const db = world();
     db.tables.bibbi_conversations.push({ id: "c-newer", user_id: "user-1", title: "newer", vault_id: null, created_at: daysAgo(0), last_message_at: daysAgo(0) });

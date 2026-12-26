@@ -1,6 +1,6 @@
 // Schemas for a signed-in user's account routes: refhub API keys and their own provider keys
 // (refhub-io/.netlify#101).
-import { body, deleted, envelope, id, params, stringOrNull, uuid } from "./common.js";
+import { body, deleted, envelope, id, params, readOnly, stringOrNull, uuid } from "./common.js";
 import { API_SCOPES } from "../auth.js";
 
 const apiKey = {
@@ -45,6 +45,26 @@ export const createApiKey = {
       required: ["data", "meta", "secret"],
     },
   },
+};
+
+/** A key's scopes, expiry and vault limits never change: sending them answers immutable_field. */
+const immutable = (/** @type {string} */ what) => ({ "x-error-code": "immutable_field", not: {}, description: `${what} can't change on an existing key: make a new key` });
+
+/** PATCH /keys/:keyId */
+export const updateApiKey = {
+  summary: "Rename a refhub API key or change its description",
+  input: {
+    params: keyParams,
+    body: body({
+      label: { type: "string", pattern: "\\S", "x-error-code": "invalid_label" },
+      description: { type: ["string", "null"], "x-error-code": "invalid_description" },
+      scopes: immutable("scopes"),
+      expires_at: immutable("its expiry"),
+      vault_ids: immutable("its vault limits"),
+      ...readOnly(["id", "key_prefix", "created_at", "last_used_at", "revoked_at"]),
+    }),
+  },
+  output: { 200: envelope(apiKey) },
 };
 
 /** DELETE /keys/:keyId */

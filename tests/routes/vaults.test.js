@@ -495,3 +495,62 @@ describe("handleDeleteVaultShare", () => {
     expect(parseBody(res).data.id).toBe("s1");
   });
 });
+
+// ─── every settable property (no gating) ─────────────────────────────────────
+
+describe("vaults take every property they can have", () => {
+  const writes = (vault) => makeCapturingSupabaseMulti({ vaults: [{ data: vault, error: null }, { data: vault, error: null }], vault_shares: [{ data: null, error: null }] }, ["vaults"]);
+
+  it("saves category, abstract and bibbi_allowed on create", async () => {
+    const { supabase, captured } = writes(makeMockVault());
+    const event = makeEvent({ method: "POST", body: JSON.stringify({ name: "v", category: "hci", abstract: "about it", bibbi_allowed: true }) });
+    const res = await handleCreateVault(supabase, makeApiKeyPrincipal(), CTX, event);
+    expect(res.statusCode).toBe(201);
+    expect(captured.vaults.inserts[0]).toMatchObject({ category: "hci", abstract: "about it", bibbi_allowed: true });
+  });
+
+  it("changes bibbi_allowed on update", async () => {
+    const vault = makeMockVault();
+    const { supabase, captured } = writes(vault);
+    const res = await handleUpdateVault(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ bibbi_allowed: true }) }));
+    expect(res.statusCode).toBe(200);
+    expect(captured.vaults.updates[0]).toEqual({ bibbi_allowed: true });
+  });
+
+  it("changes visibility on update, with the visibility route's rules", async () => {
+    const vault = makeMockVault({ visibility: "private" });
+    const { supabase, captured } = writes(vault);
+    const res = await handleUpdateVault(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ name: "renamed", visibility: "public", public_slug: "renamed" }) }));
+    expect(res.statusCode).toBe(200);
+    expect(captured.vaults.updates[0]).toEqual({ name: "renamed", visibility: "public", public_slug: "renamed" });
+  });
+
+  it("refuses public without a slug on update, as the visibility route does", async () => {
+    const vault = makeMockVault();
+    const res = await handleUpdateVault(writes(vault).supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ visibility: "public" }) }));
+    expect(res.statusCode).toBe(400);
+    expect(parseBody(res).error.code).toBe("invalid_body");
+  });
+
+  it("clears the slug when made private on update", async () => {
+    const vault = makeMockVault({ visibility: "public", public_slug: "old" });
+    const { supabase, captured } = writes(vault);
+    await handleUpdateVault(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ visibility: "private" }) }));
+    expect(captured.vaults.updates[0]).toEqual({ visibility: "private", public_slug: null });
+  });
+
+  it("refuses an unknown visibility on update", async () => {
+    const vault = makeMockVault();
+    const res = await handleUpdateVault(writes(vault).supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ visibility: "secret" }) }));
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("changes a share's display name", async () => {
+    const vault = makeMockVault();
+    const share = { id: "s1", shared_with_email: "a@b.c", shared_with_user_id: null, shared_with_name: "Ada", role: "viewer", created_at: "2026-01-01" };
+    const { supabase, captured } = makeCapturingSupabaseMulti({ vaults: [{ data: vault, error: null }], vault_shares: [{ data: share, error: null }] }, ["vault_shares"]);
+    const res = await handleUpdateVaultShare(supabase, makeApiKeyPrincipal(), CTX, vault.id, "s1", makeEvent({ body: JSON.stringify({ name: "Ada L." }) }));
+    expect(res.statusCode).toBe(200);
+    expect(captured.vault_shares.updates[0]).toEqual({ shared_with_name: "Ada L." });
+  });
+});

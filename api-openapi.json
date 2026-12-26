@@ -478,6 +478,15 @@
                     ],
                     "x-error-code": "invalid_body",
                     "description": "the vault the chat is about"
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 120,
+                    "x-error-code": "invalid_title",
+                    "description": "1 to 120 characters; the first message names it when left out"
                   }
                 },
                 "additionalProperties": false
@@ -3187,6 +3196,181 @@
       }
     },
     "/keys/{keyId}": {
+      "patch": {
+        "operationId": "patch_keys_keyId",
+        "summary": "Rename a refhub API key or change its description",
+        "x-refhub-scope": null,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "keyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "x-error-code": "invalid_key_id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "a uuid"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "key_prefix": {
+                          "type": "string"
+                        },
+                        "scopes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "expires_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "revoked_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "last_used_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "created_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "x-error-code": "invalid_label"
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "x-error-code": "invalid_description"
+                  },
+                  "scopes": {
+                    "x-error-code": "immutable_field",
+                    "not": {},
+                    "description": "scopes can't change on an existing key: make a new key"
+                  },
+                  "expires_at": {
+                    "x-error-code": "immutable_field",
+                    "not": {},
+                    "description": "its expiry can't change on an existing key: make a new key"
+                  },
+                  "vault_ids": {
+                    "x-error-code": "immutable_field",
+                    "not": {},
+                    "description": "its vault limits can't change on an existing key: make a new key"
+                  },
+                  "id": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "key_prefix": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "created_at": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "last_used_at": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "revoked_at": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "operationId": "delete_keys_keyId",
         "summary": "Delete a refhub API key",
@@ -5004,6 +5188,25 @@
                     ],
                     "x-error-code": "invalid_body",
                     "description": "its public address, refhub.io/public/<slug>; required for public"
+                  },
+                  "category": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "its codex category"
+                  },
+                  "abstract": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "a longer description, shown in the codex"
+                  },
+                  "bibbi_allowed": {
+                    "type": "boolean",
+                    "x-error-code": "invalid_body",
+                    "description": "let people it's shared with use bibbi in it; off when left out"
                   }
                 },
                 "required": [
@@ -5218,7 +5421,7 @@
       },
       "patch": {
         "operationId": "patch_vaults_vaultId",
-        "summary": "Change a vault's name, description, colour, category or abstract",
+        "summary": "Change a vault's name, description, colour, category, abstract, visibility or bibbi setting",
         "x-refhub-scope": "vaults:admin",
         "security": [
           {
@@ -5395,19 +5598,34 @@
                     ],
                     "description": "a longer description, shown in the codex"
                   },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "protected",
+                      "public"
+                    ],
+                    "x-error-code": "invalid_body",
+                    "description": "as on the visibility route: public needs public_slug, private clears it"
+                  },
+                  "public_slug": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "x-error-code": "invalid_body",
+                    "description": "its public address, refhub.io/public/<slug>; required for public"
+                  },
+                  "bibbi_allowed": {
+                    "type": "boolean",
+                    "x-error-code": "invalid_body",
+                    "description": "let people it's shared with use bibbi in it"
+                  },
                   "id": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
                   },
                   "user_id": {
-                    "readOnly": true,
-                    "description": "read-only: accepted, never applied"
-                  },
-                  "public_slug": {
-                    "readOnly": true,
-                    "description": "read-only: accepted, never applied"
-                  },
-                  "visibility": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
                   },
@@ -5423,10 +5641,6 @@
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
                   },
-                  "bibbi_allowed": {
-                    "readOnly": true,
-                    "description": "read-only: accepted, never applied"
-                  },
                   "permission": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
@@ -5436,7 +5650,29 @@
                     "description": "read-only: accepted, never applied"
                   }
                 },
-                "additionalProperties": false
+                "additionalProperties": false,
+                "if": {
+                  "properties": {
+                    "visibility": {
+                      "const": "public"
+                    }
+                  },
+                  "required": [
+                    "visibility"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "public_slug"
+                  ],
+                  "properties": {
+                    "public_slug": {
+                      "type": "string",
+                      "minLength": 1,
+                      "x-error-code": "invalid_body"
+                    }
+                  }
+                }
               }
             }
           }
@@ -7391,6 +7627,42 @@
                           "x-error-code": "invalid_body",
                           "description": "tags of this vault to give the paper"
                         },
+                        "section_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "x-error-code": "invalid_body",
+                          "description": "owner only: its section, or null"
+                        },
+                        "section_position": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "x-error-code": "invalid_body",
+                          "description": "owner only"
+                        },
+                        "featured": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "x-error-code": "invalid_body",
+                          "description": "owner only"
+                        },
+                        "featured_note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "owner only"
+                        },
                         "id": {
                           "readOnly": true,
                           "description": "read-only: accepted, never applied"
@@ -7769,6 +8041,42 @@
                           },
                           "x-error-code": "invalid_body",
                           "description": "tags of this vault to give the paper"
+                        },
+                        "section_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "x-error-code": "invalid_body",
+                          "description": "owner only: its section, or null"
+                        },
+                        "section_position": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "x-error-code": "invalid_body",
+                          "description": "owner only"
+                        },
+                        "featured": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "x-error-code": "invalid_body",
+                          "description": "owner only"
+                        },
+                        "featured_note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "owner only"
                         },
                         "id": {
                           "readOnly": true,
@@ -8281,6 +8589,42 @@
                           },
                           "x-error-code": "invalid_body",
                           "description": "tags of this vault to give the paper"
+                        },
+                        "section_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "x-error-code": "invalid_body",
+                          "description": "owner only: its section, or null"
+                        },
+                        "section_position": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "x-error-code": "invalid_body",
+                          "description": "owner only"
+                        },
+                        "featured": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "x-error-code": "invalid_body",
+                          "description": "owner only"
+                        },
+                        "featured_note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "owner only"
                         },
                         "id": {
                           "readOnly": true,
@@ -10081,7 +10425,7 @@
     "/vaults/{vaultId}/relations/{relationId}": {
       "patch": {
         "operationId": "patch_vaults_vaultId_relations_relationId",
-        "summary": "Change a relation's type",
+        "summary": "Change a relation's type, or either of its papers",
         "x-refhub-scope": "vaults:write",
         "security": [
           {
@@ -10204,15 +10548,19 @@
                     "x-error-code": "invalid_relation_type",
                     "description": "how the first paper relates to the second"
                   },
-                  "id": {
-                    "readOnly": true,
-                    "description": "read-only: accepted, never applied"
-                  },
                   "publication_id": {
-                    "readOnly": true,
-                    "description": "read-only: accepted, never applied"
+                    "type": "string",
+                    "format": "uuid",
+                    "x-error-code": "invalid_body",
+                    "description": "move the relation to start from this paper (in this vault)"
                   },
                   "related_publication_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "x-error-code": "invalid_body",
+                    "description": "move it to point at this paper (in this vault)"
+                  },
+                  "id": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
                   },
@@ -10225,10 +10573,25 @@
                     "description": "read-only: accepted, never applied"
                   }
                 },
-                "required": [
-                  "relation_type"
-                ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "x-error-code": "invalid_body",
+                "anyOf": [
+                  {
+                    "required": [
+                      "relation_type"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "publication_id"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "related_publication_id"
+                    ]
+                  }
+                ]
               }
             }
           }
@@ -11369,7 +11732,7 @@
     "/vaults/{vaultId}/shares/{shareId}": {
       "patch": {
         "operationId": "patch_vaults_vaultId_shares_shareId",
-        "summary": "Change a collaborator's role",
+        "summary": "Change a collaborator's role or the name shown for them",
         "x-refhub-scope": "vaults:admin",
         "security": [
           {
@@ -11497,6 +11860,13 @@
                     ],
                     "x-error-code": "invalid_body"
                   },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "the name shown for them"
+                  },
                   "id": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
@@ -11518,10 +11888,20 @@
                     "description": "read-only: accepted, never applied"
                   }
                 },
-                "required": [
-                  "role"
-                ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "x-error-code": "invalid_body",
+                "anyOf": [
+                  {
+                    "required": [
+                      "role"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "name"
+                    ]
+                  }
+                ]
               }
             }
           }

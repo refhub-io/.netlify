@@ -97,6 +97,74 @@ export async function handleDeleteItem(supabase, principal, context, vaultId, it
   });
 }
 
+// ─── A paper's curation fields and tags ───────────────────────────────────────
+
+/** The vault-curation fields a paper can be given: owner only (see checkCurationFields). */
+const CURATION_FIELDS = ["section_id", "section_position", "featured", "featured_note"];
+
+/**
+ * The curation fields a request gives a paper.
+ * @param {Record<string, unknown>} input
+ * @returns {Record<string, unknown>}
+ */
+function curationFieldsOf(input) {
+  /** @type {Record<string, unknown>} */
+  const patch = {};
+  for (const field of CURATION_FIELDS) if (input?.[field] !== undefined) patch[field] = input[field];
+  return patch;
+}
+
+/**
+ * Checks curation fields wherever a paper gets them (add, upsert, update): only the vault's owner
+ * may set them, matching enforce_vault_section_owner_only's intent (that trigger trusts this
+ * backend's check for service-role connections, so this is the only enforcement), and a section
+ * must be one of this vault's. Null when every patch is empty or allowed; otherwise the answer.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {string} vaultId
+ * @param {Record<string, unknown>[]} patches
+ * @param {string} requestId
+ */
+async function checkCurationFields(supabase, principal, vaultId, patches, requestId) {
+  const used = patches.filter((patch) => Object.keys(patch).length > 0);
+  if (used.length === 0) return null;
+  const ownerAccess = await resolveVaultAccess(supabase, principal, vaultId, "owner");
+  if (!ownerAccess.ok) {
+    const message = ownerAccess.code === "insufficient_vault_access" ? "Only the vault owner can change section/featured state" : vaultAccessErrorMessage(ownerAccess.code);
+    return errorResponse(ownerAccess.status, ownerAccess.code, message, requestId);
+  }
+  if (used.some((patch) => patch.section_id !== undefined && patch.section_id !== null && typeof patch.section_id !== "string")) {
+    return errorResponse(400, "invalid_body", "section_id is not a valid UUID", requestId);
+  }
+  const sectionIds = /** @type {string[]} */ ([...new Set(used.map((patch) => patch.section_id).filter((id) => typeof id === "string"))]);
+  if (sectionIds.length > 0) {
+    const { data, error } = await supabase.from("vault_sections").select("id").eq("vault_id", vaultId).in("id", sectionIds);
+    if (error) {
+      // 22P02 = invalid_text_representation, e.g. a malformed uuid: a client error, the same 400 as a miss.
+      if (error.code === "22P02") return errorResponse(400, "invalid_body", "section_id is not a valid UUID", requestId);
+      throw error;
+    }
+    const found = new Set((data || []).map((section) => section.id));
+    if (sectionIds.some((id) => !found.has(id))) return errorResponse(400, "invalid_body", "section_id does not belong to this vault", requestId);
+  }
+  return null;
+}
+
+/**
+ * Replaces a paper's tags with these (already checked to be the vault's).
+ * @param {import('../types.js').Supabase} supabase
+ * @param {string} itemId
+ * @param {string[]} tagIds
+ */
+async function replacePaperTags(supabase, itemId, tagIds) {
+  const deleteResult = await supabase.from("publication_tags").delete().eq("vault_publication_id", itemId);
+  if (deleteResult.error) throw deleteResult.error;
+  if (tagIds.length > 0) {
+    const insertResult = await supabase.from("publication_tags").insert(tagIds.map((tagId) => ({ publication_id: null, vault_publication_id: itemId, tag_id: tagId })));
+    if (insertResult.error) throw insertResult.error;
+  }
+}
+
 // ─── Bulk upsert ──────────────────────────────────────────────────────────────
 
 /**
@@ -172,6 +240,10 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
   const updated = [];
   const errors = [];
 
+  // Curation fields (refhub-io/.netlify#101): owner only, checked once for the whole request.
+  const curationRefused = await checkCurationFields(supabase, principal, vaultId, body.items.map(curationFieldsOf), context.requestId);
+  if (curationRefused) return curationRefused;
+
   for (const item of body.items) {
     if (!item?.title || typeof item.title !== "string") {
       errors.push({ title: item?.title ?? null, error: "Each item must include a title" });
@@ -193,6 +265,13 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
           actorUserId: principal.userId,
         });
         if (rollupError) throw rollupError;
+        const curation = curationFieldsOf(item);
+        if (Object.keys(curation).length > 0) {
+          const { error: curationError } = await supabase.from("vault_publications").update(curation).eq("id", existing.id).eq("vault_id", vaultId);
+          if (curationError) throw curationError;
+        }
+        // tag_ids replaces the paper's tags, as on a single update; it used to be dropped (#101).
+        if (item.tag_ids !== undefined) await replacePaperTags(supabase, existing.id, await validateVaultTagIds(supabase, vaultId, item.tag_ids || []));
 
         const { data: updatedItem, error: readError } = await supabase
           .from("vault_publications")
@@ -204,7 +283,8 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
         updated.push(updatedItem);
       } else {
         // One transaction: the canonical record and the vault's copy, or neither.
-        created.push(await createVaultPublicationAs(supabase, vaultId, pickPublicationFields(item), principal.userId));
+        const tagIds = await validateVaultTagIds(supabase, vaultId, item.tag_ids || []);
+        created.push(await createVaultPublicationAs(supabase, vaultId, /** @type {import('../types.js').PaperFields} */ ({ ...pickPublicationFields(item), ...curationFieldsOf(item) }), principal.userId, tagIds));
       }
     } catch (caught) {
       const err = /** @type {import('../types.js').CodedError} */ (caught);
@@ -356,6 +436,10 @@ export async function handleAddItems(supabase, principal, context, vaultId, even
     }
   }
 
+  // Curation fields (refhub-io/.netlify#101): owner only, checked once for the whole request.
+  const curationRefused = await checkCurationFields(supabase, principal, vaultId, items.map(curationFieldsOf), context.requestId);
+  if (curationRefused) return curationRefused;
+
   const normalizedItems = [];
   for (const item of items) {
     const tagIds = await validateVaultTagIds(supabase, vaultId, item.tag_ids || []);
@@ -370,6 +454,7 @@ export async function handleAddItems(supabase, principal, context, vaultId, even
         created_by: principal.userId,
         version: 1,
         ...pickPublicationFields(item),
+        ...curationFieldsOf(item),
       },
     });
   }
@@ -532,43 +617,11 @@ export async function handleUpdateItem(supabase, principal, context, vaultId, it
   // this backend's own check for service-role connections (see
   // 20260908000000_vault_sections_service_role_bypass.sql in refhub.io),
   // so this is the only enforcement for this specific patch.
-  const SECTION_FEATURED_FIELDS = ["section_id", "section_position", "featured", "featured_note"];
-  /** @type {Record<string, any>} */
-  const sectionFeaturedPatch = {};
-  for (const field of SECTION_FEATURED_FIELDS) {
-    if (body[field] !== undefined) sectionFeaturedPatch[field] = body[field];
-  }
+  const sectionFeaturedPatch = curationFieldsOf(body);
 
   if (Object.keys(sectionFeaturedPatch).length > 0) {
-    const ownerAccess = await resolveVaultAccess(supabase, principal, vaultId, "owner");
-    if (!ownerAccess.ok) {
-      const message =
-        ownerAccess.code === "insufficient_vault_access"
-          ? "Only the vault owner can change section/featured state"
-          : vaultAccessErrorMessage(ownerAccess.code);
-      return errorResponse(ownerAccess.status, ownerAccess.code, message, context.requestId);
-    }
-
-    if ("section_id" in sectionFeaturedPatch && sectionFeaturedPatch.section_id !== null) {
-      const sectionCheck = await supabase
-        .from("vault_sections")
-        .select("id")
-        .eq("id", sectionFeaturedPatch.section_id)
-        .eq("vault_id", vaultId)
-        .maybeSingle();
-      if (sectionCheck.error) {
-        // 22P02 = invalid_text_representation, e.g. a malformed/empty UUID —
-        // that's a client error, not an infra failure, so map it to the same
-        // 400 a "doesn't belong to this vault" miss would return.
-        if (sectionCheck.error.code === "22P02") {
-          return errorResponse(400, "invalid_body", "section_id is not a valid UUID", context.requestId);
-        }
-        throw sectionCheck.error;
-      }
-      if (!sectionCheck.data) {
-        return errorResponse(400, "invalid_body", "section_id does not belong to this vault", context.requestId);
-      }
-    }
+    const curationRefused = await checkCurationFields(supabase, principal, vaultId, [sectionFeaturedPatch], context.requestId);
+    if (curationRefused) return curationRefused;
 
     const sectionPatchResult = await supabase
       .from("vault_publications")
@@ -612,30 +665,7 @@ export async function handleUpdateItem(supabase, principal, context, vaultId, it
   }
 
   if (body.tag_ids !== undefined) {
-    const tagIds = await validateVaultTagIds(supabase, vaultId, body.tag_ids || []);
-
-    const deleteResult = await supabase
-      .from("publication_tags")
-      .delete()
-      .eq("vault_publication_id", itemId);
-
-    if (deleteResult.error) {
-      throw deleteResult.error;
-    }
-
-    if (tagIds.length > 0) {
-      const insertResult = await supabase.from("publication_tags").insert(
-        tagIds.map((tagId) => ({
-          publication_id: null,
-          vault_publication_id: itemId,
-          tag_id: tagId,
-        })),
-      );
-
-      if (insertResult.error) {
-        throw insertResult.error;
-      }
-    }
+    await replacePaperTags(supabase, itemId, await validateVaultTagIds(supabase, vaultId, body.tag_ids || []));
   }
 
   const refreshed = await supabase

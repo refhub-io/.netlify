@@ -22,6 +22,12 @@
  */
 
 /**
+ * A table's update shape: what an update may set.
+ * @template {keyof Database['public']['Tables']} T
+ * @typedef {import('./generated/database.ts').TablesUpdate<T>} Update
+ */
+
+/**
  * A Supabase client for the API's database: the service role, or a user-scoped client, which
  * auth.js marks with `actsAsUser` (refhub-io/.netlify#49).
  * @typedef {import('@supabase/supabase-js').SupabaseClient<Database> & { actsAsUser?: boolean }} Supabase

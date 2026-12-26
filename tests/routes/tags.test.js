@@ -17,6 +17,11 @@ import {
   makeMockVault,
   parseBody,
 } from "../helpers.js";
+import { outputProblems } from "../helpers/output.js";
+import { createTag, listTags } from "../../src/schemas/tags.js";
+
+const LIST_TAGS = { method: "GET", path: "/vaults/:vaultId/tags", ...listTags };
+const CREATE_TAG = { method: "POST", path: "/vaults/:vaultId/tags", ...createTag };
 
 const CTX = makeContext();
 
@@ -43,6 +48,7 @@ describe("handleListTags", () => {
     const principal = makeApiKeyPrincipal();
 
     const res = await handleListTags(supabase, principal, CTX, vault.id);
+    expect(outputProblems(LIST_TAGS, res)).toEqual([]);
 
     expect(res.statusCode).toBe(200);
     expect(parseBody(res).data).toHaveLength(1);
@@ -100,6 +106,7 @@ describe("handleCreateTag", () => {
     const event = makeEvent({ body: JSON.stringify({ name: "ML" }) });
 
     const res = await handleCreateTag(supabase, principal, CTX, vault.id, event);
+    if (res.statusCode === 201) expect(outputProblems(CREATE_TAG, res)).toEqual([]);
 
     expect(res.statusCode).toBe(201);
     expect(parseBody(res).data.name).toBe("ML");

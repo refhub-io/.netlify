@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.12.0] - 2026-12-26
+
+### Added
+- **`GET /api/v1/openapi.json`**: the API described as OpenAPI 3.1 (part of #101), built from the router's tables, public like `/routes`. Each operation carries its scope (`x-refhub-scope`), how it's signed in (API key, session or both), its path and query parameters, and, where a route declares them, its request body and responses. `api-openapi.json` is the committed copy; `npm run routes:snapshot` writes it with `api-routes.json`.
+- **Route schemas.** A route can declare `summary`, `input` (JSON Schemas for path parameters, query and body) and `output` (by status). `src/schemas/` holds them; the tag routes (`GET`/`POST /vaults/:vaultId/tags`) are described as the first ones, and their tests check real responses against `output` (`tests/helpers/output.js`).
+- **Request checks, ready but not switched on.** A route marked `enforce: true` has its input checked before its handler (`src/schemas/validate.js`, Ajv): a mismatch answers 400 with the field's own code (`x-error-code` in the schema, so codes like `invalid_limit` stay), `unknown_field` for a body field the route doesn't take, or `invalid_request`, and `details` lists `[{ field, problem }]`. Query strings are read as their declared types, and unknown query parameters are ignored. No route is enforced yet: that comes per route group, after checking what each client sends.
+
+### Changed
+- The route list (`/routes`, `api-routes.json`) includes `/openapi.json`.
+
 ## [3.11.6] - 2026-12-25
 
 ### Fixed

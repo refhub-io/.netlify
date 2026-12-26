@@ -11,6 +11,7 @@ import {
   parseBody,
   withRecordedRpc,
 } from "../helpers.js";
+import { expectRouteOutput } from "../helpers/output.js";
 
 
 const CTX = makeContext();
@@ -47,6 +48,7 @@ describe("handleDeleteItem", () => {
     const res = await handleDeleteItem(supabase, principal, CTX, vault.id, "item1");
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleDeleteItem", res);
     expect(parseBody(res).data.id).toBe("item1");
   });
 });
@@ -67,6 +69,7 @@ describe("handleGetItem", () => {
     const res = await handleGetItem(supabase, principal, CTX, vault.id, item.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleGetItem", res);
     const body = parseBody(res);
     expect(body.data.id).toBe(item.id);
     expect(body.meta.vault_id).toBe(vault.id);
@@ -103,6 +106,7 @@ describe("handleGetItem", () => {
     const res = await handleGetItem(supabase, principal, CTX, vault.id, item.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleGetItem", res);
     const body = parseBody(res);
     expect(body.data.drive_pdf_url).toBe("https://drive.example/view");
     expect(body.data.pdf_url).toBe("https://journal.example/paper.pdf");
@@ -138,6 +142,7 @@ describe("handleBulkUpsertItems", () => {
     const res = await handleBulkUpsertItems(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleBulkUpsertItems", res);
     const body = parseBody(res);
     expect(body.data.errors).toEqual([]);
     expect(body.data.created).toHaveLength(1);
@@ -166,6 +171,7 @@ describe("handleBulkUpsertItems", () => {
     const res = await handleBulkUpsertItems(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleBulkUpsertItems", res);
     expect(parseBody(res).data.created).toEqual([]);
     // A fixed message for the code, not the database's text (#12).
     expect(parseBody(res).data.errors).toEqual([{ title: "Refused Paper", error: "You can't add papers to this vault" }]);
@@ -184,6 +190,7 @@ describe("handleBulkUpsertItems", () => {
     const res = await handleBulkUpsertItems(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleBulkUpsertItems", res);
     expect(parseBody(res).data.errors).toHaveLength(1);
   });
 
@@ -197,6 +204,7 @@ describe("handleBulkUpsertItems", () => {
 
     const first = await handleBulkUpsertItems(supabaseA, principalA, CTX, vault.id, makeEvt());
     expect(first.statusCode).toBe(200);
+    expectRouteOutput("handleBulkUpsertItems", first);
 
     // Principal B uses the same key but must NOT get A's cached result
     const principalB = makeApiKeyPrincipal({ userId: "user-B" });
@@ -225,11 +233,13 @@ describe("handleBulkUpsertItems", () => {
 
     const first = await handleBulkUpsertItems(makeSupabase(), principal, CTX, vault.id, eventFn());
     expect(first.statusCode).toBe(200);
+    expectRouteOutput("handleBulkUpsertItems", first);
 
     // Second call with same key — even with a broken supabase it should return cached result
     const brokenSupabase = makeMockSupabase({ vaults: { data: null, error: { message: "boom" } } });
     const second = await handleBulkUpsertItems(brokenSupabase, principal, CTX, vault.id, eventFn());
     expect(second.statusCode).toBe(200);
+    expectRouteOutput("handleBulkUpsertItems", second);
     expect(parseBody(second)).toEqual(parseBody(first));
   });
 
@@ -254,6 +264,7 @@ describe("handleBulkUpsertItems", () => {
     const res = await handleBulkUpsertItems(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleBulkUpsertItems", res);
     expect(parseBody(res).data.updated).toEqual([{ id: "vp1", doi: "10.1/updated", version: 2 }]);
     const calls = rpcCalls.filter((c) => c.fn === "update_vault_publication_with_rollup");
     expect(calls).toHaveLength(1);
@@ -300,6 +311,7 @@ describe("handleImportPreview", () => {
 
     // Buggy code: 403 (requires write scope). Fixed code: 200 (preview is read-only).
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleImportPreview", res);
   });
 
   it("classifies new items as would_create", async () => {
@@ -317,6 +329,7 @@ describe("handleImportPreview", () => {
     const res = await handleImportPreview(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleImportPreview", res);
     const body = parseBody(res);
     expect(body.data.would_create).toHaveLength(1);
     expect(body.data.would_update).toHaveLength(0);
@@ -338,6 +351,7 @@ describe("handleImportPreview", () => {
     const res = await handleImportPreview(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleImportPreview", res);
     const body = parseBody(res);
     expect(body.data.would_update).toHaveLength(1);
     expect(body.data.would_create).toHaveLength(0);

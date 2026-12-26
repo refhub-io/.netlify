@@ -10,6 +10,7 @@ import {
   makeMockVault,
   parseBody,
 } from "../helpers.js";
+import { expectRouteOutput } from "../helpers/output.js";
 
 const CTX = makeContext();
 
@@ -54,6 +55,7 @@ describe("handleListVaultAudit", () => {
     const res = await handleListVaultAudit(supabase, principal, CTX, vault.id, makeEvent());
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListVaultAudit", res);
     const body = parseBody(res);
     expect(body.data).toHaveLength(1);
     expect(body.meta.total).toBe(1);
@@ -72,6 +74,7 @@ describe("handleListVaultAudit", () => {
     const res = await handleListVaultAudit(supabase, principal, CTX, vault.id, makeEvent());
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListVaultAudit", res);
     expect(parseBody(res).data).toEqual([]);
   });
 
@@ -88,6 +91,7 @@ describe("handleListVaultAudit", () => {
     const res = await handleListVaultAudit(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListVaultAudit", res);
     const body = parseBody(res);
     expect(body.meta.page).toBe(2);
     expect(body.meta.per_page).toBe(10);
@@ -110,6 +114,7 @@ describe("handleListGlobalAudit", () => {
     const res = await handleListGlobalAudit(supabase, principal, CTX, makeEvent());
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListGlobalAudit", res);
     const body = parseBody(res);
     expect(body.data).toHaveLength(1);
   });
@@ -123,6 +128,7 @@ describe("handleListGlobalAudit", () => {
     const res = await handleListGlobalAudit(supabase, principal, CTX, makeEvent());
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListGlobalAudit", res);
     expect(parseBody(res).data).toEqual([]);
   });
 
@@ -136,6 +142,7 @@ describe("handleListGlobalAudit", () => {
     const res = await handleListGlobalAudit(supabase, principal, CTX, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListGlobalAudit", res);
   });
 });
 
@@ -160,6 +167,7 @@ describe("handleListGlobalAudit key filter", () => {
     const res = await handleListGlobalAudit(supabase, principal, CTX, makeEvent({ query: { key_id: KEY, per_page: "10" } }));
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListGlobalAudit", res);
     expect(calls).toContainEqual({ method: "eq", args: ["owner_user_id", principal.userId] });
     expect(calls).toContainEqual({ method: "eq", args: ["api_key_id", KEY] });
     expect(parseBody(res).meta.per_page).toBe(10);

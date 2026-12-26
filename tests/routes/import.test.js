@@ -11,6 +11,7 @@ import {
   parseBody,
   withRecordedRpc,
 } from "../helpers.js";
+import { expectRouteOutput } from "../helpers/output.js";
 
 const CTX = makeContext();
 
@@ -62,6 +63,7 @@ describe("handleImportBibtex", () => {
     const res = await handleImportBibtex(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleImportBibtex", res);
     expect(parseBody(res).data.created).toHaveLength(1);
     expect(parseBody(res).data.errors).toHaveLength(0);
   });
@@ -79,6 +81,7 @@ describe("handleImportBibtex: what reaches the database", () => {
     const res = await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleImportBibtex", res);
     expect(rpcCalls[0].args.p_data).toMatchObject({ title: "T", year: 2026, volume: "12" });
     expect(rpcCalls[0].args.p_data).not.toHaveProperty("skipped_fields");
     expect(parseBody(res).data.skipped_fields).toEqual([{ bibtex_key: "k1", title: "T", fields: ["address", "month"] }]);
@@ -99,6 +102,7 @@ describe("insertVaultPublication", () => {
     const res = await handleImportUrl(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleImportUrl", res);
     const calls = rpcCalls.filter((c) => c.fn === "create_vault_publication_as");
     expect(calls).toHaveLength(1);
     expect(calls[0].args).toMatchObject({ p_vault_id: vault.id, p_actor_user_id: principal.userId });
@@ -155,6 +159,7 @@ describe("handleImportUrl", () => {
     const res = await handleImportUrl(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleImportUrl", res);
     expect(parseBody(res).data.id).toBe("vp1");
   });
 
@@ -174,6 +179,7 @@ describe("handleImportUrl", () => {
     const res = await handleImportUrl(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleImportUrl", res);
   });
 });
 
@@ -208,6 +214,7 @@ describe("handleImportBibtex: the BibTeX field", () => {
     const res = await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleImportBibtex", res);
     expect(rpcCalls[0].args.p_data).toMatchObject({ title: "From bibtex", year: 2024 });
   });
 
@@ -229,6 +236,7 @@ describe("import tag_ids", () => {
     const res = await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleImportBibtex", res);
     expect(captured.publication_tags.inserts).toEqual([[
       { vault_publication_id: "vp1", publication_id: null, tag_id: TAG_A },
       { vault_publication_id: "vp1", publication_id: null, tag_id: TAG_B },
@@ -244,6 +252,7 @@ describe("import tag_ids", () => {
     const res = await handleImportUrl(supabase, makeApiKeyPrincipal(), CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleImportUrl", res);
     expect(captured.publication_tags.inserts).toEqual([[{ vault_publication_id: "vp1", publication_id: null, tag_id: TAG_A }]]);
   });
 
@@ -313,6 +322,7 @@ describe("import duplicates", () => {
     const res = await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ content }) }));
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleImportBibtex", res);
     const data = parseBody(res).data;
     expect(rpcCalls.map((c) => c.args.p_data.title)).toEqual(["New", "Different"]);
     expect(data.created.map((p) => p.id)).toEqual(["vp1", "vp2"]);
@@ -328,6 +338,7 @@ describe("import duplicates", () => {
     const res = await handleImportBibtex(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ body: JSON.stringify({ content: "@article{k1, title = {Has a DOI}, doi = {10.1/fresh}}" }) }));
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleImportBibtex", res);
     expect(rpcCalls).toHaveLength(1);
     expect(parseBody(res).data.duplicates).toEqual([]);
   });

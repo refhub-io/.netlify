@@ -1,0 +1,49 @@
+// Schemas for a vault's curated sections (refhub-io/.netlify#101).
+import { body, deleted, envelope, id, params, readOnly, vaultIdParams } from "./common.js";
+
+const section = {
+  type: "object",
+  properties: {
+    id,
+    vault_id: id,
+    name: { type: "string" },
+    description: { type: ["string", "null"] },
+    position: { type: ["integer", "null"] },
+    created_at: { type: "string" },
+    updated_at: { type: ["string", "null"] },
+  },
+  required: ["id", "name"],
+};
+
+const sectionParams = params({ vaultId: "invalid_vault_id", sectionId: "invalid_section_id" });
+const name = { type: "string", pattern: "\\S", "x-error-code": "invalid_body", description: "the section's name; must not be blank" };
+const description = { type: ["string", "null"], description: "a line about the section" };
+const position = { type: "integer", "x-error-code": "invalid_body", description: "its place among the vault's sections" };
+
+/** GET /vaults/:vaultId/sections */
+export const listSections = {
+  summary: "List a vault's sections, in order",
+  input: { params: vaultIdParams },
+  output: { 200: envelope({ type: "array", items: section }) },
+};
+
+/** POST /vaults/:vaultId/sections */
+export const createSection = {
+  summary: "Create a section in a vault",
+  input: { params: vaultIdParams, body: body({ name, description, position }, ["name"]) },
+  output: { 201: envelope(section) },
+};
+
+/** PATCH /vaults/:vaultId/sections/:sectionId */
+export const updateSection = {
+  summary: "Change a section's name, description or position",
+  input: { params: sectionParams, body: body({ name, description, position, ...readOnly(["id", "vault_id", "created_at", "updated_at"]) }) },
+  output: { 200: envelope(section) },
+};
+
+/** DELETE /vaults/:vaultId/sections/:sectionId */
+export const deleteSection = {
+  summary: "Delete a section (its papers stay in the vault)",
+  input: { params: sectionParams },
+  output: { 200: deleted },
+};

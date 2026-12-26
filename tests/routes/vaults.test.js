@@ -20,6 +20,7 @@ import {
   makeMockVault,
   parseBody,
 } from "../helpers.js";
+import { expectRouteOutput } from "../helpers/output.js";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -67,6 +68,7 @@ describe("handleCreateVault", () => {
     const res = await handleCreateVault(supabase, principal, CTX, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateVault", res);
     expect(parseBody(res).data).toEqual(mockVault);
   });
 
@@ -91,6 +93,7 @@ describe("handleCreateVault", () => {
     const res = await handleCreateVault(supabase, principal, CTX, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateVault", res);
   });
 });
 
@@ -132,6 +135,7 @@ describe("handleUpdateVault", () => {
     const res = await handleUpdateVault(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleUpdateVault", res);
     expect(parseBody(res).data.name).toBe("Renamed");
   });
 });
@@ -156,6 +160,7 @@ describe("handleDeleteVault", () => {
     const res = await handleDeleteVault(supabase, principal, CTX, vault.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleDeleteVault", res);
     expect(parseBody(res).data.id).toBe(vault.id);
   });
 
@@ -167,6 +172,7 @@ describe("handleDeleteVault", () => {
     const res = await handleDeleteVault(supabase, principal, CTX, vault.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleDeleteVault", res);
   });
 });
 
@@ -224,6 +230,7 @@ describe("handleArchiveVault", () => {
     const res = await handleArchiveVault(supabase, principal, CTX, vault.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleArchiveVault", res);
     expect(parseBody(res).data.id).toBe(vault.id);
     expect(parseBody(res).data.archived_at).toBe("2026-01-01T00:00:00Z");
   });
@@ -287,6 +294,7 @@ describe("handleUpdateVaultVisibility", () => {
     const res = await handleUpdateVaultVisibility(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleUpdateVaultVisibility", res);
   });
 });
 
@@ -307,6 +315,7 @@ describe("handleListVaultShares", () => {
     const res = await handleListVaultShares(supabase, principal, CTX, vault.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListVaultShares", res);
     expect(parseBody(res).data).toHaveLength(1);
   });
 
@@ -323,6 +332,7 @@ describe("handleListVaultShares", () => {
     const res = await handleListVaultShares(supabase, makeApiKeyPrincipal(), CTX, vault.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListVaultShares", res);
     expect(parseBody(res).data).toHaveLength(2);
     expect(captured.vault_shares.orFilters).toEqual([]);
   });
@@ -343,6 +353,7 @@ describe("handleListVaultShares", () => {
     const res = await handleListVaultShares(supabase, principal, CTX, vault.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListVaultShares", res);
     expect(captured.vault_shares.orFilters).toEqual(["shared_with_user_id.eq.stranger-1,shared_by.eq.stranger-1"]);
   });
 
@@ -360,6 +371,7 @@ describe("handleListVaultShares", () => {
     const res = await handleListVaultShares(supabase, principal, CTX, vault.id);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListVaultShares", res);
     expect(parseBody(res).data).toEqual([{ id: "mine" }]);
     expect(captured.vault_shares.orFilters).toEqual(["shared_with_user_id.eq.editor-1,shared_by.eq.editor-1"]);
   });
@@ -425,6 +437,7 @@ describe("handleCreateVaultShare", () => {
     const res = await handleCreateVaultShare(supabase, principal, CTX, vault.id, event);
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateVaultShare", res);
     expect(parseBody(res).data.id).toBe("s1");
   });
 });
@@ -462,6 +475,7 @@ describe("handleUpdateVaultShare", () => {
     const res = await handleUpdateVaultShare(supabase, principal, CTX, vault.id, "s1", event);
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleUpdateVaultShare", res);
     expect(parseBody(res).data.role).toBe("editor");
   });
 });
@@ -477,6 +491,7 @@ describe("handleDeleteVaultShare", () => {
     const res = await handleDeleteVaultShare(supabase, principal, CTX, vault.id, "s1");
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleDeleteVaultShare", res);
     expect(parseBody(res).data.id).toBe("s1");
   });
 });

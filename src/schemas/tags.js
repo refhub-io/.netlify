@@ -1,5 +1,5 @@
 // Schemas for the tag routes (refhub-io/.netlify#101).
-import { envelope, id, uuid, vaultIdParams } from "./common.js";
+import { body, deleted, envelope, id, params, readOnly, uuid, vaultIdParams } from "./common.js";
 
 const tag = {
   type: "object",
@@ -14,6 +14,16 @@ const tag = {
   required: ["id", "name"],
 };
 
+const tagParams = params({ vaultId: "invalid_vault_id", tagId: "invalid_tag_id" });
+const name = { type: "string", pattern: "\\S", "x-error-code": "invalid_body", description: "the tag's name; must not be blank" };
+const color = { type: ["string", "null"], description: "a colour such as #6366f1; the default colour when left out or null" };
+const parentId = { anyOf: [uuid, { type: "null" }], "x-error-code": "invalid_body", description: "the parent tag, for a nested tag" };
+const attachBody = body({
+  item_id: { ...uuid, "x-error-code": "invalid_body", description: "the paper (its id in this vault)" },
+  tag_ids: { type: "array", items: uuid, minItems: 1, "x-error-code": "invalid_body", description: "tags of this vault" },
+}, ["item_id", "tag_ids"]);
+const attached = envelope({ type: "object", properties: { item_id: id, tag_ids: { type: "array", items: id } }, required: ["item_id", "tag_ids"] });
+
 /** GET /vaults/:vaultId/tags */
 export const listTags = {
   summary: "List a vault's tags",
@@ -24,18 +34,34 @@ export const listTags = {
 /** POST /vaults/:vaultId/tags */
 export const createTag = {
   summary: "Create a tag in a vault",
-  input: {
-    params: vaultIdParams,
-    body: {
-      type: "object",
-      properties: {
-        name: { type: "string", pattern: "\\S", "x-error-code": "invalid_body", description: "the tag's name; must not be blank" },
-        color: { type: ["string", "null"], description: "a colour such as #6366f1; the default colour when left out" },
-        parent_id: { anyOf: [uuid, { type: "null" }], description: "the parent tag, for a nested tag" },
-      },
-      required: ["name"],
-      additionalProperties: false,
-    },
-  },
+  input: { params: vaultIdParams, body: body({ name, color, parent_id: parentId }, ["name"]) },
   output: { 201: envelope(tag) },
+};
+
+/** PATCH /vaults/:vaultId/tags/:tagId */
+export const updateTag = {
+  summary: "Rename a tag, or change its colour or parent",
+  input: { params: tagParams, body: body({ name, color, parent_id: parentId, ...readOnly(["id", "depth", "created_at"]) }) },
+  output: { 200: envelope(tag) },
+};
+
+/** DELETE /vaults/:vaultId/tags/:tagId */
+export const deleteTag = {
+  summary: "Delete a tag",
+  input: { params: tagParams },
+  output: { 200: deleted },
+};
+
+/** POST /vaults/:vaultId/tags/attach */
+export const attachTags = {
+  summary: "Add tags to a paper (tags it already has are kept)",
+  input: { params: vaultIdParams, body: attachBody },
+  output: { 200: attached },
+};
+
+/** POST /vaults/:vaultId/tags/detach */
+export const detachTags = {
+  summary: "Remove tags from a paper (tags it doesn't have are ignored)",
+  input: { params: vaultIdParams, body: attachBody },
+  output: { 200: attached },
 };

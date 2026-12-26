@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { handleListInboxItems, handleCreateInboxItem, handleAcceptInboxItem, handleRejectInboxItem, handlePostponeInboxItem, handleMergeInboxItem, handleDeleteInboxItem } from "../../src/routes/inbox.js";
 import { makeMockSupabase, makeMockSupabaseMulti, makeCapturingSupabaseMulti, makeApiKeyPrincipal, makeContext, makeEvent, parseBody, makeMockVault } from "../helpers.js";
+import { expectRouteOutput } from "../helpers/output.js";
 
 const CTX = makeContext();
 
@@ -17,6 +18,7 @@ describe("handleListInboxItems", () => {
     const res = await handleListInboxItems(supabase, principal, CTX, makeEvent());
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleListInboxItems", res);
     expect(parseBody(res).data).toEqual(items);
   });
 });
@@ -65,6 +67,7 @@ describe("handleCreateInboxItem", () => {
     }));
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateInboxItem", res);
     expect(parseBody(res).data).toEqual(created);
   });
 
@@ -113,6 +116,7 @@ describe("handleCreateInboxItem", () => {
     }));
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateInboxItem", res);
     expect(parseBody(res).data).toEqual([item1, item2]);
     expect(parseBody(res)).not.toHaveProperty("errors");
   });
@@ -128,6 +132,7 @@ describe("handleCreateInboxItem", () => {
     }));
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateInboxItem", res);
     expect(parseBody(res).skipped_fields).toEqual([{ index: 0, source_ref: "k1", fields: ["address", "month"] }]);
     const stored = captured.inbox_items.inserts[0].parsed_fields;
     expect(stored).toMatchObject({ title: "Paper One", year: 2020 });
@@ -153,6 +158,7 @@ describe("handleCreateInboxItem", () => {
     }));
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateInboxItem", res);
     const body = parseBody(res);
     expect(body.data).toEqual([item1, item3]);
     expect(body.errors).toEqual([
@@ -207,6 +213,7 @@ describe("handleCreateInboxItem", () => {
     }));
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateInboxItem", res);
     expect(parseBody(res).data.parsed_fields.title).toBe("10.1/x");
     expect(parseBody(res).data.parsed_fields.doi).toBe("10.1/x");
   });
@@ -229,6 +236,7 @@ describe("handleCreateInboxItem", () => {
     }));
 
     expect(res.statusCode).toBe(201);
+    expectRouteOutput("handleCreateInboxItem", res);
     expect(parseBody(res).data.parsed_fields.doi).toBe("10.1/y");
   });
 });
@@ -277,6 +285,7 @@ describe("handleAcceptInboxItem", () => {
     }));
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleAcceptInboxItem", res);
     expect(parseBody(res).data).toEqual({ vault_publication_id: "vp-1", publication_id: "pub-1" });
     expect(rpcSpy).toHaveBeenCalledWith("accept_inbox_item", {
       p_inbox_item_id: "item-1",
@@ -305,6 +314,7 @@ describe("handleAcceptInboxItem", () => {
     }));
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleAcceptInboxItem", res);
     expect(rpcSpy).toHaveBeenCalledWith("accept_inbox_item", { p_inbox_item_id: "item-1", p_target_vault_id: vault.id, p_tag_ids: ["t1"] });
   });
 
@@ -387,6 +397,7 @@ describe("handleRejectInboxItem", () => {
     const res = await handleRejectInboxItem(supabase, principal, CTX, "item-1");
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleRejectInboxItem", res);
     expect(parseBody(res).data).toEqual({ id: "item-1" });
   });
 
@@ -435,6 +446,7 @@ describe("handlePostponeInboxItem", () => {
     const res = await handlePostponeInboxItem(supabase, principal, CTX, "item-1");
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handlePostponeInboxItem", res);
     expect(parseBody(res).data).toEqual({ id: "item-1", sort_order: 8 });
   });
 
@@ -480,6 +492,7 @@ describe("handleMergeInboxItem", () => {
     const res = await handleMergeInboxItem(supabase, principal, CTX, "item-1");
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleMergeInboxItem", res);
     expect(parseBody(res).data).toEqual({ id: "item-1", filed_publication_id: "pub-1" });
   });
 
@@ -494,6 +507,7 @@ describe("handleMergeInboxItem", () => {
     const res = await handleMergeInboxItem(supabase, makeApiKeyPrincipal(), CTX, "item-1");
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleMergeInboxItem", res);
     expect(captured.inbox_items.updates).toEqual([{ status: "merged", filed_publication_id: null, filed_vault_publication_id: "vp-1" }]);
     expect(parseBody(res).data).toEqual({ id: "item-1", filed_publication_id: null, filed_vault_publication_id: "vp-1" });
   });
@@ -560,6 +574,7 @@ describe("handleDeleteInboxItem", () => {
     const res = await handleDeleteInboxItem(supabase, principal, CTX, "item-1");
 
     expect(res.statusCode).toBe(200);
+    expectRouteOutput("handleDeleteInboxItem", res);
     expect(parseBody(res).data).toEqual({ id: "item-1" });
   });
 

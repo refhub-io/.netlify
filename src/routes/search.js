@@ -51,33 +51,39 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
 
     tagFilterIds = (taggedItems || []).map((t) => t.vault_publication_id).filter((id) => typeof id === "string");
 
-    // Short-circuit: tag exists but no items carry it
-    if (tagFilterIds.length === 0) {
-      return json(200, {
-        data: [],
-        meta: { request_id: context.requestId, vault_id: vaultId, total: 0, page, per_page: perPage },
-      });
-    }
   }
+
+  // Author: part of a name, in any case and word order (authorMatches). PostgREST can't match inside
+  // a text[] entry, so the vault's authors are read a page at a time and matched here.
+  if (params.author && params.author.trim()) {
+    const authored = await fetchAllRows(() => supabase.from(READABLE_PAPERS).select("id, authors").eq("vault_id", vaultId).order("id", { ascending: true }));
+    const matched = authored.filter((row) => authorMatches(/** @type {string[] | null} */ (row.authors), String(params.author))).map((row) => String(row.id));
+    tagFilterIds = tagFilterIds ? matched.filter((id) => new Set(tagFilterIds).has(id)) : matched;
+  }
+
+  const empty = () => json(200, { data: [], meta: { request_id: context.requestId, vault_id: vaultId, total: 0, page, per_page: perPage } });
+  if (tagFilterIds && tagFilterIds.length === 0) return empty();
 
   // Words (refhub-io/refhub.io#447): search_vault_paper_ids finds the papers with every word of q, or
   // the most of them, best first, in what the caller may read. The other filters apply on top, and
   // the results keep that order unless a sort is asked for.
-  if (params.q && params.q.trim()) {
-    const { data: hits, error: searchError } = await supabase.rpc("search_vault_paper_ids", { p_vault_id: vaultId, p_query: params.q });
-    if (searchError) throw searchError;
-    let ids = (hits ?? []).map((hit) => String(hit.id));
-    if (tagFilterIds) {
-      const tagged = new Set(tagFilterIds);
-      ids = ids.filter((id) => tagged.has(id));
+  // An id list (words, a tag, an author) is read in batches of ids, then sorted and paged here: a
+  // single id=in.(…) past ~250 ids is "414 URI too long" (a tag on a large vault used to hit it).
+  const words = Boolean(params.q && params.q.trim());
+  if (words || tagFilterIds) {
+    let ids = tagFilterIds ?? [];
+    if (words) {
+      const { data: hits, error: searchError } = await supabase.rpc("search_vault_paper_ids", { p_vault_id: vaultId, p_query: String(params.q) });
+      if (searchError) throw searchError;
+      const hitIds = (hits ?? []).map((hit) => String(hit.id));
+      ids = tagFilterIds ? hitIds.filter((id) => new Set(tagFilterIds).has(id)) : hitIds;
     }
-    if (ids.length === 0) {
-      return json(200, { data: [], meta: { request_id: context.requestId, vault_id: vaultId, total: 0, page, per_page: perPage } });
-    }
+    if (ids.length === 0) return empty();
     const rank = new Map(ids.map((id, i) => [id, i]));
     const fetched = await fetchRowsForIds(ids, (batch) => withFilters(supabase.from(READABLE_PAPERS).select(VAULT_PUBLICATION_SELECT).eq("vault_id", vaultId).in("id", batch), params).order("id", { ascending: true }));
     const rows = fetched.filter((row) => rank.has(String(row.id)));
-    const explicitSort = VALID_SORT_FIELDS.includes(requestedSort);
+    // Words keep their relevance order unless a sort is asked for; other id lists sort as a list does.
+    const explicitSort = !words || VALID_SORT_FIELDS.includes(requestedSort);
     rows.sort((a, b) => {
       if (!explicitSort) return (rank.get(String(a.id)) ?? 0) - (rank.get(String(b.id)) ?? 0);
       const x = /** @type {any} */ (a)[sortField];
@@ -96,8 +102,6 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
     .select(VAULT_PUBLICATION_SELECT, { count: "exact" })
     .eq("vault_id", vaultId), params);
 
-  if (tagFilterIds) query = query.in("id", tagFilterIds);
-
   const { data, error, count } = await fetchPage(query.order(sortField, { ascending }).order("id", { ascending: true }), from, to);
 
   if (error) throw error;
@@ -115,7 +119,8 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
 }
 
 /**
- * The author, year, DOI and type filters of a search, on a query of the readable papers.
+ * The year, DOI and type filters of a search, on a query of the readable papers (the author and tag
+ * filters are id lists, read before).
  * @template Q
  * @param {Q} query
  * @param {Record<string, string | undefined>} params
@@ -123,10 +128,6 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
  */
 function withFilters(query, params) {
   let q = /** @type {any} */ (query);
-  if (params.author) {
-    // authors is a text[] column; use array-containment (exact element match)
-    q = q.contains("authors", [params.author]);
-  }
 
   if (params.year) {
     const yr = parseInt(params.year, 10);
@@ -243,5 +244,23 @@ export async function handleGetVaultChanges(supabase, principal, context, vaultI
       per_page: perPage,
       since: sinceDate.toISOString(),
     },
+  });
+}
+
+/** @param {string} text lower case, accents and punctuation gone, words split */
+const nameWords = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * Whether one of a paper's authors has every word of the query, as part of a word or whole, in any
+ * case and order, accents ignored: "smith", "John Smith" and "smith john" all find "Smith, John".
+ * @param {string[] | null | undefined} authors
+ * @param {string} query
+ */
+export function authorMatches(authors, query) {
+  const wanted = nameWords(query);
+  if (!Array.isArray(authors) || wanted.length === 0) return false;
+  return authors.some((author) => {
+    const have = nameWords(String(author ?? ""));
+    return wanted.every((word) => have.some((part) => part.includes(word)));
   });
 }

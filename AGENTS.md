@@ -12,7 +12,7 @@ Every route declares its input and output (refhub-io/.netlify#101):
 - a response carries every property its object has: papers go through `completePapers` (`tag_ids`, `drive_pdf_url`), and `tests/complete-responses.test.js` pins each response's columns to the generated database schema; an update route takes every field its object returns (read-only ones accepted and ignored);
 - after adding or changing a route or a schema, run `npm run routes:snapshot` (writes `api-routes.json` and `api-openapi.json`, served at `/api/v1/openapi.json`) and add the route to the README's route list (`tests/readme-routes.test.js`).
 
-This API is a shared dependency of `refhub.io` and `refhub-cli` (and agent integrations like `refhub-skill`) — a route or response-shape change here can break all of them. Check `docs/V2_ROADMAP.md` (what of the v2 plan shipped, and the ideas not built) before making structural changes.
+This API is a shared dependency of `refhub.io` and `refhub-cli` (and agent integrations like `refhub-skill`) — a route or response-shape change here can break all of them. Open an issue before making structural changes; the CLI's and the skill's daily drift checks compare what they send and document against `/api/v1/openapi.json`.
 
 ## 2. Do the work that's actually asked for
 

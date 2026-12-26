@@ -31,7 +31,7 @@ Preserve existing boundaries:
 - auth and scope helpers from `src/auth.js`;
 - route and response shapes that `refhub.io`, `refhub-cli`, and agent skills depend on.
 
-Check `docs/V2_ROADMAP.md` (what of the v2 plan shipped, and what wasn't built) before structural API changes.
+Before structural API changes, open an issue: a route or response-shape change can break the web app, the CLI, the extension and the skill (their daily drift checks will say so).
 
 ## Scope and branch discipline
 

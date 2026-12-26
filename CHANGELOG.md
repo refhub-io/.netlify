@@ -20,6 +20,7 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
     - the PDF reading routes.
   - **`docs/API_USAGE.md`:** `openapi.json` and what the drift checks read; the snapshot files; author search; inbox accept's `item`; renaming a key; a "typical error" for input that doesn't match.
   - **`AGENTS.md` / `CONTRIBUTING.md`:** how a route declares its input and output (schemas, `enforce`, complete responses, snapshot, README list).
+- **`docs/V2_ROADMAP.md` is gone**: the v2 plan shipped (the README and `docs/API_USAGE.md` document what exists), and the docs keep only what says how to use, run or extend the API. Its "not built" ideas are listed in the PR that removed it.
 - **bibbi's guardrails are pinned to refhub-skill 3.2.3** (closes #137, opened by the daily skill-drift check). The skill's guardrail changed from "never send visibility to `PATCH /vaults/:vaultId`" to "never resend an `unknown_field` request unchanged". bibbi's prompt had neither rule: it doesn't call that route, and "don't retry the same call blindly" covers the other. So only the version it names and the fingerprint change. The test fixture is the skill's current `SKILL.md`.
 
 ## [3.20.1] - 2026-12-26

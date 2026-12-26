@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.17.1] - 2026-12-26
+
+### Fixed
+- **Search's `author` filter matches part of a name**, in any case and word order, accents ignored: `author=smith`, `SMITH` and `john smith` all find "Smith, John", and `gartner` finds "Gärtner". Every word must be in the same author ("John Doe" doesn't match a paper by Smith, John and Doe, Jane). It used to match only one whole author entry exactly. Applies to `GET /vaults/:vaultId/items` and `/search`.
+- **A tag on many papers no longer breaks search.** The tag filter put every tagged paper's id in one request, and past about 250 ids that answered 500 (PostgREST's "URI too long"). The tag and author filters now read papers in batches of ids, then sort and page them as a list does.
+
 ## [3.17.0] - 2026-12-26
 
 ### Changed

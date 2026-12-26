@@ -2,7 +2,7 @@
 // request below gets the status and code its handler gave before, now without reaching the handler
 // (the database mock throws if it does). Bibbi's internal calls (callRoute) are checked the same way.
 import { describe, expect, it } from "vitest";
-import { API_KEY_ROUTES, matchRoute, refuseInvalidInput, runRoute } from "../src/router.js";
+import { API_KEY_ROUTES, SESSION_ROUTES, matchRoute, refuseInvalidInput, runRoute } from "../src/router.js";
 import { callRoute } from "../src/bibbi/callRoute.js";
 import { makeApiKeyPrincipal, makeContext } from "./helpers.js";
 
@@ -172,5 +172,79 @@ describe("papers: checked by the router", () => {
     const group = API_KEY_ROUTES.filter((r) => r.path === "/pdf-metadata" || /^\/vaults\/:vaultId\/(items|search|import)/.test(r.path));
     expect(group).toHaveLength(20);
     for (const route of group) expect(route.enforce, `${route.method} ${route.path}`).toBe(true);
+  });
+});
+
+const INBOX_CASES = [
+  ["POST", "/inbox", {}, "invalid_body"],
+  ["POST", "/inbox", { source_type: "web", source_ref: "x" }, "invalid_body"],
+  ["POST", "/inbox", { source_type: "doi", source_ref: "10.1/x", vault: "v" }, "unknown_field"],
+  ["POST", `/inbox/${I}/accept`, {}, "invalid_body"],
+  ["POST", `/inbox/${I}/accept`, { vault_id: V, tags: [] }, "unknown_field"],
+  ["POST", "/inbox/not-a-uuid/reject", undefined, "invalid_inbox_item_id"],
+  ["DELETE", "/inbox/nope", undefined, "invalid_inbox_item_id"],
+  ["POST", "/semantic-scholar/search", {}, "invalid_query"],
+  ["POST", "/semantic-scholar/search", { query: "x", limit: 50 }, "invalid_limit"],
+  ["POST", "/semantic-scholar/search", { query: "x", q: "y" }, "unknown_field"],
+  ["POST", "/semantic-scholar/references", {}, "invalid_paper_id"],
+  ["POST", "/semantic-scholar/recommendations", { paper_ids: [] }, "invalid_paper_id"],
+  ["POST", "/semantic-scholar/lookup", { doi: 5 }, "invalid_lookup_request"],
+  ["POST", "/semantic-scholar/doi-metadata", {}, "invalid_doi"],
+];
+
+/** @param {import('../src/router.js').Route[]} routes */
+async function answerOn(routes, method, path, body, query = {}) {
+  const match = matchRoute(routes, method, path.split("/").filter(Boolean));
+  const response = await runRoute(match, { supabase: untouchable, principal: makeApiKeyPrincipal(), context: makeContext(), event: { httpMethod: method, body: body === undefined ? undefined : JSON.stringify(body), queryStringParameters: query, headers: {} } });
+  return { status: response.statusCode, code: JSON.parse(response.body).error?.code };
+}
+/** @param {import('../src/router.js').Route[]} routes */
+const passesOn = (routes, method, path, body) => {
+  const match = matchRoute(routes, method, path.split("/").filter(Boolean));
+  return refuseInvalidInput(match.route, match.params, { body: body === undefined ? undefined : JSON.stringify(body), queryStringParameters: {} }, "r");
+};
+
+describe("inbox and Semantic Scholar: checked by the router", () => {
+  for (const [method, path, body, code] of INBOX_CASES) {
+    it(`${method} ${path.replace(I, ":itemId")} ${JSON.stringify(body) ?? ""} → 400 ${code}`, async () => {
+      expect(await answerOn(API_KEY_ROUTES, method, path, body)).toEqual({ status: 400, code });
+    });
+  }
+
+  it("checks the session's Semantic Scholar routes the same way", async () => {
+    expect(await answerOn(SESSION_ROUTES, "POST", "/semantic-scholar/search", { query: "x", limit: 0 })).toEqual({ status: 400, code: "invalid_limit" });
+    expect(await answerOn(SESSION_ROUTES, "POST", "/semantic-scholar/citations", { paper_id: "x", extra: 1 })).toEqual({ status: 400, code: "unknown_field" });
+  });
+
+  it("refuses a bad inbox page", async () => {
+    expect(await answerOn(API_KEY_ROUTES, "GET", "/inbox", undefined, { per_page: "abc" })).toEqual({ status: 400, code: "invalid_query" });
+  });
+
+  it("takes what the web app, the CLI, the extension and bibbi send", () => {
+    // web app (session): src/lib/semanticScholar.ts, src/lib/bibtex.ts
+    for (const [path, body] of [
+      ["/semantic-scholar/lookup", { doi: "10.1/x" }], ["/semantic-scholar/lookup", { title: "A title" }],
+      ["/semantic-scholar/references", { paper_id: "abc", limit: 25 }], ["/semantic-scholar/citations", { paper_id: "abc", limit: 25 }],
+      ["/semantic-scholar/recommendations", { paper_ids: ["a", "b", "c", "d", "e"], limit: 25 }],
+      ["/semantic-scholar/search", { query: "attention", limit: 25 }], ["/semantic-scholar/search", { query: "a title", limit: 5 }],
+      ["/semantic-scholar/doi-metadata", { doi: "10.1/x" }],
+    ]) expect(passesOn(SESSION_ROUTES, "POST", path, body), path).toBeNull();
+    // CLI and the extension (API key)
+    for (const [path, body] of [
+      ["/semantic-scholar/doi-metadata", { doi: "10.1/x" }], ["/semantic-scholar/search", { query: "x" }],
+      ["/semantic-scholar/recommendations", { paper_id: "abc" }], ["/semantic-scholar/cited-by", { paper_id: "abc", limit: 10 }],
+      ["/inbox", { source_type: "doi", source_ref: "10.1/x" }], ["/inbox", { source_type: "bibtex", source_ref: "@misc{k, title={T}}" }],
+      ["/inbox", { source_type: "manual", parsed_fields: { title: "T" } }],
+      [`/inbox/${I}/accept`, { vault_id: V, tag_ids: [] }],
+    ]) expect(passesOn(API_KEY_ROUTES, "POST", path, body), path).toBeNull();
+    for (const action of ["reject", "merge", "postpone"]) expect(passesOn(API_KEY_ROUTES, "POST", `/inbox/${I}/${action}`, undefined), action).toBeNull();
+  });
+
+  it("marks the group enforced", () => {
+    const keyGroup = API_KEY_ROUTES.filter((r) => /^\/(inbox|semantic-scholar|extension)/.test(r.path));
+    const sessionGroup = SESSION_ROUTES.filter((r) => r.path.startsWith("/semantic-scholar"));
+    expect(keyGroup).toHaveLength(16);
+    expect(sessionGroup).toHaveLength(8);
+    for (const route of [...keyGroup, ...sessionGroup]) expect(route.enforce, `${route.method} ${route.path}`).toBe(true);
   });
 });

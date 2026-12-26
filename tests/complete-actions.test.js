@@ -4,37 +4,11 @@
 import { describe, expect, it } from "vitest";
 import { handleGetVaultChanges } from "../src/routes/search.js";
 import { handleAcceptInboxItem, handleMergeInboxItem, handlePostponeInboxItem, handleRejectInboxItem, INBOX_ITEM_SELECT } from "../src/routes/inbox.js";
-import { makeApiKeyPrincipal, makeContext, makeEvent, makeMockVault, parseBody } from "./helpers.js";
+import { makeApiKeyPrincipal, makeContext, makeEvent, makeMockVault, makeRecordingSupabase as recorder, parseBody } from "./helpers.js";
 import { expectRouteOutput } from "./helpers/output.js";
 
 const CTX = makeContext();
 
-/** A Supabase stand-in: each table answers from its queue in turn, and every call is recorded. */
-function recorder(queues, rpcs = {}) {
-  const calls = [];
-  const cursors = {};
-  const chain = (table, result) => {
-    const proxy = new Proxy({}, {
-      get(_, prop) {
-        if (prop === "then") return (resolve, reject) => Promise.resolve(result).then(resolve, reject);
-        if (prop === "maybeSingle" || prop === "single") return () => { calls.push({ table, method: prop, args: [] }); return Promise.resolve(result); };
-        return (...args) => { calls.push({ table, method: prop, args }); return proxy; };
-      },
-    });
-    return proxy;
-  };
-  return {
-    calls,
-    supabase: {
-      from(table) {
-        const i = cursors[table] ?? 0;
-        cursors[table] = i + 1;
-        return chain(table, (queues[table] ?? [])[i] ?? { data: null, error: null });
-      },
-      rpc: (fn) => Promise.resolve(rpcs[fn] ?? { data: [{ allowed: true, retry_after_seconds: 0 }], error: null }),
-    },
-  };
-}
 const owned = () => { const vault = makeMockVault(); return { vault, access: { vaults: [{ data: vault, error: null }], vault_shares: [{ data: null, error: null }] } }; };
 
 describe("GET /vaults/:vaultId/changes pages", () => {

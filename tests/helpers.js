@@ -228,3 +228,30 @@ export function withRecordedRpc(supabase, rpcResults = {}) {
     rpcCalls,
   };
 }
+
+/** A Supabase stand-in: each table answers from its queue in turn, and every call is recorded. */
+export function makeRecordingSupabase(queues, rpcs = {}) {
+  const calls = [];
+  const cursors = {};
+  const chain = (table, result) => {
+    const proxy = new Proxy({}, {
+      get(_, prop) {
+        if (prop === "then") return (resolve, reject) => Promise.resolve(result).then(resolve, reject);
+        if (prop === "maybeSingle" || prop === "single") return () => { calls.push({ table, method: prop, args: [] }); return Promise.resolve(result); };
+        return (...args) => { calls.push({ table, method: prop, args }); return proxy; };
+      },
+    });
+    return proxy;
+  };
+  return {
+    calls,
+    supabase: {
+      from(table) {
+        const i = cursors[table] ?? 0;
+        cursors[table] = i + 1;
+        return chain(table, (queues[table] ?? [])[i] ?? { data: null, error: null });
+      },
+      rpc: (fn) => Promise.resolve(rpcs[fn] ?? { data: [{ allowed: true, retry_after_seconds: 0 }], error: null }),
+    },
+  };
+}

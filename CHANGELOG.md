@@ -13,6 +13,11 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - A field a route doesn't take answers 400 `unknown_field`; a malformed inbox item id answers `invalid_inbox_item_id`.
   - Bad values keep their codes (`invalid_body`, `invalid_query`, `invalid_limit`, `invalid_paper_id`, `invalid_lookup_request`, `invalid_doi`), now with `details.fields`.
   - Callers checked first: the web app's five Semantic Scholar request shapes (lookup, references and citations, recommendations, search, DOI metadata; never more than 25 a page), the CLI's inbox and discover commands, the extension's DOI lookup and Drive status, and bibbi's inbox proposals. bibbi's references (up to 100) call the handler directly and aren't affected.
+## [3.17.1] - 2026-12-26
+
+### Fixed
+- **Search's `author` filter matches part of a name**, in any case and word order, accents ignored: `author=smith`, `SMITH` and `john smith` all find "Smith, John", and `gartner` finds "Gärtner". Every word must be in the same author ("John Doe" doesn't match a paper by Smith, John and Doe, Jane). It used to match only one whole author entry exactly. Applies to `GET /vaults/:vaultId/items` and `/search`.
+- **A tag on many papers no longer breaks search.** The tag filter put every tagged paper's id in one request, and past about 250 ids that answered 500 (PostgREST's "URI too long"). The tag and author filters now read papers in batches of ids, then sort and page them as a list does.
 
 ## [3.17.0] - 2026-12-26
 

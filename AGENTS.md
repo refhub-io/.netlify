@@ -6,6 +6,12 @@ Repo-local operating guide for coding agents working in this repo. The point is 
 
 Before adding or changing a route, read `README.md` (route list, auth model, `src/` structure) and `docs/API_USAGE.md`. Match the existing patterns: session-JWT management routes vs. `rhk_...` API-key data routes, the shared helpers in `src/http.js`/`src/auth.js`, and the response shapes already in use. Don't invent a new convention for one endpoint.
 
+Every route declares its input and output (refhub-io/.netlify#101):
+
+- its schemas live in `src/schemas/<group>.js` and are spread into its router entry, with `enforce: true`: the router refuses input that doesn't match before the handler runs (`unknown_field`, `invalid_<thing>_id`, the field's own code). Don't repeat those shape checks in the handler; keep business rules there;
+- a response carries every property its object has: papers go through `completePapers` (`tag_ids`, `drive_pdf_url`), and `tests/complete-responses.test.js` pins each response's columns to the generated database schema; an update route takes every field its object returns (read-only ones accepted and ignored);
+- after adding or changing a route or a schema, run `npm run routes:snapshot` (writes `api-routes.json` and `api-openapi.json`, served at `/api/v1/openapi.json`) and add the route to the README's route list (`tests/readme-routes.test.js`).
+
 This API is a shared dependency of `refhub.io` and `refhub-cli` (and agent integrations like `refhub-skill`) — a route or response-shape change here can break all of them. Check `docs/V2_ROADMAP.md` (what of the v2 plan shipped, and the ideas not built) before making structural changes.
 
 ## 2. Do the work that's actually asked for

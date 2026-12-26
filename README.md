@@ -8,6 +8,13 @@ versioned `/api/v1` backend for api-key access to refhub vaults. single function
 
 ## // routes
 
+### public — no token
+
+```
+GET    /api/v1/routes                   ← the route list: method, path, auth, scope, deprecation
+GET    /api/v1/openapi.json             ← the API described as OpenAPI 3.1: every route's input and output schemas
+```
+
 ### management routes — supabase session jwt
 
 These routes are for the logged-in refhub frontend and reject `rhk_...` API keys.
@@ -15,6 +22,7 @@ These routes are for the logged-in refhub frontend and reject `rhk_...` API keys
 ```
 GET    /api/v1/keys
 POST   /api/v1/keys
+PATCH  /api/v1/keys/:keyId              ← rename or describe; scopes, expiry and vault limits never change
 POST   /api/v1/keys/:keyId/revoke
 DELETE /api/v1/keys/:keyId
 
@@ -82,6 +90,9 @@ POST   /api/v1/vaults/:vaultId/items/:itemId/pdf
 POST   /api/v1/vaults/:vaultId/items/:itemId/pdf/session
 POST   /api/v1/vaults/:vaultId/items/:itemId/pdf/complete
 GET    /api/v1/vaults/:vaultId/items/:itemId/pdf/content
+GET    /api/v1/vaults/:vaultId/items/:itemId/pdf/outline   ← the stored PDF's sections and pages
+GET    /api/v1/vaults/:vaultId/items/:itemId/pdf/text      ← part of its text, by section or pages
+GET    /api/v1/vaults/:vaultId/items/:itemId/references    ← the papers it cites, from Semantic Scholar
 GET    /api/v1/vaults/:vaultId/tags
 POST   /api/v1/vaults/:vaultId/tags
 PATCH  /api/v1/vaults/:vaultId/tags/:tagId
@@ -113,7 +124,17 @@ POST   /api/v1/inbox/:itemId/postpone
 DELETE /api/v1/inbox/:itemId
 GET    /api/v1/extension/google-drive-status
 POST   /api/v1/pdf-metadata
+POST   /api/v1/semantic-scholar/recommendations   ← discovery; these also take a session
+POST   /api/v1/semantic-scholar/related
+POST   /api/v1/semantic-scholar/references
+POST   /api/v1/semantic-scholar/citations
+POST   /api/v1/semantic-scholar/cited-by
+POST   /api/v1/semantic-scholar/lookup
+POST   /api/v1/semantic-scholar/doi-metadata
+POST   /api/v1/semantic-scholar/search
 ```
+
+`tests/readme-routes.test.js` fails when this list and the router disagree.
 
 ---
 
@@ -272,6 +293,17 @@ if this backend moves away from the service-role key, keep these checks and vali
 
 ## // endpoint contracts
 
+### input, errors and responses
+
+every route checks its input against its schema before the handler runs (the schemas are in `src/schemas/`, published at `GET /api/v1/openapi.json`):
+
+- a field the route doesn't take answers `400 unknown_field`, naming it in `error.details.fields` (e.g. `body.items.0.titel`); reads ignore query params they don't know
+- a malformed id in the path answers its own code: `invalid_vault_id`, `invalid_item_id`, `invalid_tag_id`, …
+- a value of the wrong type or out of range answers the route's code (`invalid_body`, `invalid_query`, `invalid_limit`, …) with `error.details.fields`: `[{ "field": "body.year", "problem": "must be integer,null" }]`. `year: "2024"` is refused, not converted
+- a fetched object can always be sent back to its update route: the fields it can't change are accepted and ignored
+
+every response carries every property its object has. papers, wherever a response has them (read, list, search, changes, the vault read, add, upsert, imports, inbox accept), carry `tag_ids` (`[]` when none), `drive_pdf_url` (`null` when none), `updated_by` and `detached_at`. `tests/complete-responses.test.js` pins each response's columns to the generated database schema.
+
 ### `GET /api/v1/keys`
 
 auth: supabase session jwt. returns api keys owned by the authenticated user.
@@ -289,6 +321,8 @@ auth: supabase session jwt. returns api keys owned by the authenticated user.
       "revoked_at": null,
       "last_used_at": null,
       "created_at": "2026-03-24T08:30:00Z",
+      "owner_user_id": "uuid",
+      "created_by": "uuid",
       "vault_ids": ["uuid"]
     }
   ],
@@ -316,6 +350,10 @@ rules:
 - `expires_at` optional; must be a future iso-8601 timestamp when present
 - `vault_ids` optional; every vault must be accessible to the authenticated user
 - response returns plaintext key once as `secret` — only the hash is stored
+
+### `PATCH /api/v1/keys/:keyId`
+
+auth: supabase session jwt. renames a key or changes its description: `{ "label"?: "...", "description"?: "..." | null }`. a key's scopes, expiry and vault limits never change: a *different* `scopes`, `expires_at` or `vault_ids` answers `400 immutable_field`, naming them (make a new key). a fetched key sent back whole is fine: unchanged values and its read-only fields are accepted and ignored.
 
 ### `POST /api/v1/keys/:keyId/revoke`
 
@@ -456,6 +494,15 @@ All upload routes on this page return the stored Drive link as `driveUrl` in the
 
 Uploads via either PDF route only ever write to `publication_pdf_assets` — never to the item's own `pdf_url` column. `pdf_url` is bibliographic metadata (the publisher-hosted link, matching the refhub frontend's `publisher_pdf` field) and is shared across every vault the underlying publication appears in; a Drive file is a storage asset scoped to the uploading user's own Drive account. Folding the two together would silently overwrite `pdf_url` and leak one user's private Drive link into a field every vault collaborator sees. Instead, item read responses (`GET /vaults/:vaultId`, `GET /vaults/:vaultId/items/:itemId`, and the refreshed row returned by `PATCH .../items/:itemId`) include a separate `drive_pdf_url` field — the same `stored_pdf_url` the frontend reads directly from `publication_pdf_assets` (vault-specific copy first, falling back to a same-publication asset from another vault), surfaced here for API-key clients that don't have direct Supabase access.
 
+### PDF reading routes
+
+for a paper whose PDF you stored in your Google Drive (`vaults:read`):
+
+- `GET …/items/:itemId/pdf/content` — the PDF itself: a redirect to a short-lived download link
+- `GET …/items/:itemId/pdf/outline` — its sections and page count, read from the PDF once and kept
+- `GET …/items/:itemId/pdf/text?section=<id>` or `?pages=<from>-<to>` — part of its text
+- `GET …/items/:itemId/references` — the papers it cites, matched through Semantic Scholar (up to 100)
+
 ### Publication-level PDF upload
 
 auth: supabase session jwt only. Uploads a PDF for a publication the authenticated user owns directly (not scoped to a specific vault item) and stores it in their linked Google Drive. Records the asset in `publication_pdf_assets`. Mirrors the vault-item resumable flow exactly — there is no raw-bytes variant of this route.
@@ -496,7 +543,7 @@ every list endpoint pages the same way:
 ```
 
 - `page`: from `1`; default `1`
-- `per_page`: rows per page, at least `1`; a missing, zero or malformed value uses the endpoint's default, and larger values are capped at its maximum
+- `per_page`: rows per page, at least `1`; a missing value uses the endpoint's default, larger values are capped at its maximum, and a zero or malformed one answers `400 invalid_query`
 - `limit`: deprecated alias for `per_page`, still accepted; `per_page` wins when both are sent
 
 | endpoint | default | max |
@@ -504,8 +551,9 @@ every list endpoint pages the same way:
 | `GET /api/v1/vaults/:vaultId/items` · `GET /api/v1/vaults/:vaultId/search` | 25 | 100 |
 | `GET /api/v1/audit` · `GET /api/v1/vaults/:vaultId/audit` | 25 | 100 |
 | `GET /api/v1/inbox` | 50 | 200 |
+| `GET /api/v1/vaults/:vaultId/changes` | 1000 | 1000 |
 
-responses report `meta.page` and `meta.per_page`; items, search and audit also report `meta.total`. a page past the end returns an empty `data` with the real total. `GET /api/v1/inbox` repeats `per_page` as `meta.limit` for older clients.
+responses report `meta.page` and `meta.per_page`; items, search, changes and audit also report `meta.total`. a page past the end returns an empty `data` with the real total. `GET /api/v1/inbox` repeats `per_page` as `meta.limit` for older clients.
 
 ### `GET /api/v1/vaults`
 
@@ -529,7 +577,7 @@ scope: `vaults:read`. returns vaults accessible through ownership or explicit sh
 
 ### `GET /api/v1/vaults/:vaultId`
 
-scope: `vaults:read`. returns vault metadata + `vault_publications` + vault-scoped `tags` + `publication_tags` + `publication_relations`. Each publication in `vault_publications` also carries a `drive_pdf_url` field — see the note on the PDF upload routes above.
+scope: `vaults:read`. returns vault metadata + `vault_publications` + vault-scoped `tags` + `publication_tags` + `publication_relations`. each publication is complete, as every paper response is (`tag_ids`, `drive_pdf_url`; see "input, errors and responses").
 
 ### vault and organization routes
 
@@ -541,6 +589,10 @@ Tag, relation, search, stats, changes, import, and audit routes are implemented 
 - add/update/delete items, tags, relations, imports: `vaults:write`
 - export: `vaults:export`
 - vault CRUD/visibility/shares: `vaults:admin`
+
+create and update take every property a vault can have: `name`, `description`, `color`, `category`, `abstract`, `bibbi_allowed`, and `visibility` / `public_slug` (by the visibility route's rules: `public` needs a slug, `private` clears it). share update takes `role` and/or `name` (the name shown for them).
+
+`GET /api/v1/vaults/:vaultId/changes?since=<iso-8601>`: the papers updated after that time, oldest first, paged up to 1000 at a time with `meta.total`; read the pages until you have `meta.total`.
 
 ### `POST /api/v1/vaults/:vaultId/items`
 
@@ -561,8 +613,9 @@ scope: `vaults:write` · permission: editor.
 }
 ```
 
-- bulk insert supported
+- bulk insert supported; a paper without a title (or a blank one) answers `400 invalid_item`
 - `tag_ids` must already exist in the vault — no implicit tag creation
+- the curation fields (`section_id`, `section_position`, `featured`, `featured_note`) are accepted here and on upsert, with the same **owner** rule as on update (below). upsert applies `tag_ids` too (a created paper gets them, an updated one has them replaced), and reports a paper without a title in its `errors` instead of refusing the request
 - requests above `REFHUB_API_MAX_BODY_BYTES` rejected with `413`
 - pre-validates full batch and attempts rollback on insert failure
 
@@ -592,7 +645,7 @@ Imports don't create a paper the vault already has. The rule is the web app's: t
 
 ### `GET /api/v1/vaults/:vaultId/search`
 
-Lists the vault's papers matching every filter given, `vaults:read`. `q`: case-insensitive substring of the title or abstract. `author`: one author's full name, exactly as stored. `year`. `doi`: the DOI, ignoring case and any `https://doi.org/` or `doi:` prefix (a DOI containing `*` is matched exactly). `tag` (or `tag_id`): papers with that tag. `type`: the publication type. Paged with `page` and `per_page` (or `limit`): 25 by default, at most 100. `sort` (`created_at`, `updated_at`, `year`, `title`) and `order` (`asc`, else descending).
+Lists the vault's papers matching every filter given, `vaults:read`. `q`: words — papers with every word (filler words ignored, parts of words match) in the title, abstract, venue, authors or keywords, best first; when none has them all, those with the most. `author`: part of one author's name, in any case and word order, accents ignored (`smith` and `john smith` find "Smith, John"). `year`. `doi`: the DOI, ignoring case and any `https://doi.org/` or `doi:` prefix (a DOI containing `*` is matched exactly). `tag` (or `tag_id`): papers with that tag. `type`: the publication type. Paged with `page` and `per_page` (or `limit`): 25 by default, at most 100. `sort` (`created_at`, `updated_at`, `year`, `title`) and `order` (`asc`, else descending).
 
 ### `GET /api/v1/vaults/:vaultId/sections` · `POST /api/v1/vaults/:vaultId/sections` · `PATCH .../sections/:sectionId` · `DELETE .../sections/:sectionId`
 
@@ -628,6 +681,8 @@ bibtex keys and escaping match the web app's export (pinned by `tests/fixtures/b
 ### relations: `relation_type`
 
 `POST` and `PATCH /api/v1/vaults/:vaultId/relations[/:relationId]` accept one of `cites`, `extends`, `builds_on`, `contradicts`, `reviews` or `related` (the default on create). anything else returns `400 invalid_relation_type`, with the allowed values in `error.details.allowed`. the database enforces the same list.
+
+`PATCH` takes `relation_type` and/or `publication_id` / `related_publication_id` (at least one): a changed paper moves the relation, with create's checks (both papers in the vault, not the same paper, `409 relation_exists` for a pair that already has one).
 
 two items have at most one relation in each direction, whatever its type: creating a second one for the same `publication_id` → `related_publication_id` returns `409 relation_exists`, with the existing relation's `relation_id` and `relation_type` in `error.details` (change its type with `PATCH`). the reverse direction is a separate pair.
 

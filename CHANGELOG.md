@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.15.0] - 2026-12-26
+
+### Changed
+- **Vaults and shares now refuse input their schemas don't take** (part of #101): the 15 routes for vaults, their visibility, archive, shares, stats, changes, audit and export.
+  - A field the route doesn't take answers 400 `unknown_field`, naming it; a malformed vault or share id answers `invalid_vault_id` / `invalid_share_id` instead of a 5xx.
+  - Bad values keep their codes (`invalid_body`, `unsupported_format`, `invalid_query`), now with `details.fields`.
+  - **One read changes:** an audit `page` or `per_page` that isn't a positive whole number (`per_page=abc`, `0`) now answers 400 `invalid_query`; it used to fall back to the default quietly. A `per_page` above the maximum is still capped, and unknown query params are still ignored.
+  - Callers checked first: every refhub CLI vault, share, stats, changes, audit and export command was run against these routes; bibbi's visibility proposal and vault list fit the schemas; the extension only lists vaults; the web app doesn't call them.
+
 ## [3.14.0] - 2026-12-26
 
 ### Changed

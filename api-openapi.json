@@ -5013,7 +5013,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "post": {
         "operationId": "post_vaults",
@@ -5238,7 +5239,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}": {
@@ -5417,7 +5419,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "patch": {
         "operationId": "patch_vaults_vaultId",
@@ -5676,7 +5679,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "delete": {
         "operationId": "delete_vaults_vaultId",
@@ -5749,7 +5753,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/archive": {
@@ -5892,7 +5897,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/audit": {
@@ -6083,7 +6089,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/changes": {
@@ -6274,7 +6281,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/export": {
@@ -6340,7 +6348,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/import/bibtex": {
@@ -11590,7 +11599,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "post": {
         "operationId": "post_vaults_vaultId_shares",
@@ -11734,7 +11744,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/shares/{shareId}": {
@@ -11913,7 +11924,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "delete": {
         "operationId": "delete_vaults_vaultId_shares_shareId",
@@ -11996,7 +12008,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/stats": {
@@ -12080,7 +12093,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults/{vaultId}/tags": {
@@ -13018,7 +13032,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     }
   }

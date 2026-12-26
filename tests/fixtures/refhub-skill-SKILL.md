@@ -97,6 +97,8 @@ Authorization: Bearer <supabase-session-jwt>
 
 Required for: key management (`/keys`), Google Drive link-management routes, and global audit (`GET /audit`). API-key agents should use `/semantic-scholar/*` and `/vaults/:vaultId/items/:itemId/pdf*`. Publication-level PDF upload (`POST /publications/:publicationId/pdf/session` + `/complete`, for a library paper outside any vault) is a **session-JWT route** (every `/publications/*` path is): an API key gets `401 refhub_api_key_not_supported`. API-key agents upload through the item route instead.
 
+Key management: `GET /keys`, `POST /keys` (`{ label, description?, scopes, expires_at?, vault_ids? }`; the secret is shown once), `PATCH /keys/:keyId` (`{ label?, description? }` — rename or describe, API 3.13.0+), `POST /keys/:keyId/revoke`, `DELETE /keys/:keyId`. A key's scopes, expiry and vault limits never change: sending them to `PATCH` answers `400 immutable_field` — make a new key instead.
+
 Session JWTs come from the user's active Supabase session. Prefer API-key routes for normal agent work; ask the user to use the web app for setup/admin flows.
 
 **If an API key (`rhk_...`) is sent to a management route, the API returns `401 refhub_api_key_not_supported`.** This is expected. Do not retry with the same key.
@@ -129,13 +131,13 @@ Base URL: `https://refhub-api.netlify.app/api/v1`
 
 **Create vault** — `vaults:admin`
 1. Confirm key has `vaults:admin` scope
-2. `POST /vaults` with `{ name, description?, color?, visibility?, category?, abstract? }`
-3. `visibility` defaults to `private`
+2. `POST /vaults` with `{ name, description?, color?, visibility?, public_slug?, category?, abstract?, bibbi_allowed? }`
+3. `visibility` defaults to `private`; `public` needs a `public_slug`. `category`, `abstract` and `bibbi_allowed` are saved since API 3.13.0 (older APIs dropped them silently)
 4. Return the created vault id
 
 **Update vault metadata** — `vaults:admin` + owner
-1. `PATCH /vaults/:vaultId` with any subset of `{ name, description, color, category, abstract }`
-2. Do not send `visibility` or `public_slug` here — use the visibility endpoint
+1. `PATCH /vaults/:vaultId` with any subset of `{ name, description, color, category, abstract, visibility, public_slug, bibbi_allowed }`
+2. `visibility` and `public_slug` follow the visibility endpoint's rules (`public` needs a slug, `private` clears it); accepted here since API 3.13.0. Fields the vault returns that can't change (`id`, `created_at`, …) may be sent back and are ignored; `updated_at` is set by the server
 
 **Delete vault** — `vaults:admin` + owner
 1. **Warn the user — this is a hard delete with no undo**
@@ -162,7 +164,7 @@ Base URL: `https://refhub-api.netlify.app/api/v1`
 **Manage shares** — `vaults:admin` + owner
 1. List: `GET /vaults/:vaultId/shares` — requires only `vaults:read`
 2. Add: `POST /vaults/:vaultId/shares` with `{ email, role, name? }` — `email` is required; role must be `viewer` or `editor`
-3. Update: `PATCH /vaults/:vaultId/shares/:shareId` with `{ role }` — role must be `viewer` or `editor`
+3. Update: `PATCH /vaults/:vaultId/shares/:shareId` with `{ role?, name? }`, at least one — role must be `viewer` or `editor`; `name` is the name shown for them (API 3.13.0+)
 4. Remove: `DELETE /vaults/:vaultId/shares/:shareId` → `200 { data: { id } }`
 
 ---
@@ -172,7 +174,7 @@ Base URL: `https://refhub-api.netlify.app/api/v1`
 **Add items** — `vaults:write` + editor
 1. Confirm vault access and that `tag_ids` (if any) already exist in the vault
 2. `POST /vaults/:vaultId/items` with `{ items: [{ title, authors?, year?, doi?, url?, pdf_url?, notes?, reading_state?, important?, tag_ids?, ... }] }`. The full bibtex-oriented field set is accepted (`journal`, `volume`, `issue`, `pages`, `abstract`, `publication_type`, `booktitle`, `chapter`, `edition`, `editor`, `howpublished`, `institution`, `number`, `organization`, `publisher`, `school`, `series`, `type`, `eid`, `isbn`, `issn`, `keywords`), matching the frontend's publication dialog fields one-for-one. `reading_state` (`unread`/`skimmed`/`read`, defaults to `unread`) and `important` (boolean, defaults to `false`) are, like `notes`, vault-local per item and never propagate to sibling copies of the same paper in other vaults.
-3. Each item must include `title`; `tag_ids` must reference existing vault tags
+3. Each item must include `title`; `tag_ids` must reference existing vault tags. The curation fields `section_id`, `section_position`, `featured`, `featured_note` are accepted too (API 3.13.0+), with the same **vault owner** rule as on update (see below); a `section_id` must be one of this vault's sections
 4. `authors` is a **string array** (e.g. `["Smith J", "Doe A"]`), not a plain string. The CLI's `--authors` splits on `;` (`"Smith, John; Doe, Jane"`), or on commas when there's no `;`, with a warning; `--author` once per author is the unambiguous form.
 5. `url` is the publication's own link; `pdf_url` is the frontend's `publisher_pdf` field (a link to a publisher-hosted PDF) — distinct from the Google Drive-hosted copy, see PDF upload below.
 6. `notes` is a free-text field on the item (agent-facing annotations, not a separate resource) — pass it straight through as a string
@@ -198,8 +200,9 @@ Base URL: `https://refhub-api.netlify.app/api/v1`
 2. `POST /vaults/:vaultId/items/upsert` with `{ items: [...], idempotency_key? }`
 3. Match strategy: DOI first, then `bibtex_key` — items without either are always created
 4. Response: `{ data: { created: [...], updated: [...], errors: [...] } }`
-5. A repeated `idempotency_key` within **5 minutes** returns the cached result without re-executing
-6. CLI: `refhub items upsert --vault <id> --file <items.json> [--idempotency-key <key>]` — items.json must be a JSON array of item objects
+5. `tag_ids` is applied since API 3.13.0 (older APIs ignored it on upsert): a created item gets those tags, an updated one has its tags **replaced**, as on item update. The owner-only curation fields are accepted here too
+6. A repeated `idempotency_key` within **5 minutes** returns the cached result without re-executing
+7. CLI: `refhub items upsert --vault <id> --file <items.json> [--idempotency-key <key>]` — items.json must be a JSON array of item objects
 
 **Import preview (dry-run)** — `vaults:read`
 1. Use before committing a bulk upsert to show what would change
@@ -231,7 +234,7 @@ A staging area for captured papers before they're filed into a vault. Unlike eve
 **Accept** — `vaults:write` + editor on the **target** vault
 1. Always confirm the target `vault_id` with the user before accepting, even when `suggested_vault_id` is set on the item — treat that field only as a candidate to present, never as a decision already made. This is the one inbox action that creates permanent data rather than discarding or reordering it.
 2. `POST /inbox/:itemId/accept` with `{ vault_id, tag_ids?: [] }`
-3. Atomically creates the canonical publication, files a copy into the target vault, attaches any given tags, and marks the inbox item `accepted` — response: `{ data: { vault_publication_id, publication_id } }`
+3. Atomically creates the canonical publication, files a copy into the target vault, attaches any given tags, and marks the inbox item `accepted` — response: `{ data: { vault_publication_id, publication_id, item } }`, where `item` is the filed paper with every field, its `tag_ids` included (API 3.16.0+; older APIs send only the two ids). Reject, merge and postpone answer with the whole inbox item
 4. The RPC behind this only attaches tags belonging to the target vault (or the caller's own personal, non-vault-scoped tags) — a `tag_id` from a different vault is silently dropped, not an error. Resolve tag ids against the target vault before calling if completeness matters.
 5. `404 inbox_item_not_found` if the item doesn't exist or isn't yours; `409 item_not_pending` if it's already been accepted, rejected, or merged
 6. If the key is vault-restricted, the restriction is enforced here against `vault_id` exactly like any other vault write — even though list/capture/reject/merge/postpone/delete above ignore vault restriction entirely, since there's no vault to check until this call
@@ -370,7 +373,7 @@ All relation writes require `vaults:write` + editor. Reads require `vaults:read`
 1. List: `GET /vaults/:vaultId/relations?type=` — only `type` filter is supported
 2. Create: `POST /vaults/:vaultId/relations` with `{ publication_id, related_publication_id, relation_type? }` (`relation_type` defaults to `related`) — both items must belong to the vault. Two items have at most one relation in each direction, whatever its type: creating another answers `409 relation_exists` with the existing `relation_id` and `relation_type` in `error.details` (API 2.17.12+; older APIs answer `500 internal_error`). To change a relation's type, `PATCH` it. The reverse direction (B → A) is a separate pair
    - **`publication_id` and `related_publication_id` are the item's `id` field** as returned by the items endpoints (the `vault_publications` row id). They are NOT the canonical `original_publication_id`. Using the wrong id returns `400 invalid_body`.
-3. Update: `PATCH /vaults/:vaultId/relations/:relationId` with `{ relation_type }` — only the type is mutable
+3. Update: `PATCH /vaults/:vaultId/relations/:relationId` with any of `{ relation_type, publication_id, related_publication_id }` — changing either paper moves the relation (API 3.13.0+), with create's checks: both in the vault, not the same item, `409 relation_exists` if the new pair already has one
 4. Delete: `DELETE /vaults/:vaultId/relations/:relationId` → `200 { data: { id } }`
 
 Supported relation types: `cites`, `extends`, `builds_on`, `contradicts`, `reviews`, `related`.
@@ -391,14 +394,15 @@ All require `vaults:read` + viewer.
 
 **Search items:** `GET /vaults/:vaultId/search?q=&author=&year=&doi=&tag=&type=&page=&per_page=`
 - `per_page` default 25, max 100
-- `q` is a case-insensitive substring match on title and abstract (not authors or DOI)
-- `author` matches one author's full name exactly, as stored (`author=Jane Doe`, not `Doe`); `doi` matches the DOI ignoring case and any `https://doi.org/` or `doi:` prefix (API 2.18.0+; before, the stored value exactly)
+- `q` matches papers with every word (filler words ignored, parts of words match) in title, abstract, venue, authors or keywords; with no paper having all words, those with the most come first
+- `author` matches part of one author's name, any case and word order, accents ignored (`doe`, `jane doe` and `Doe Jane` find "Doe, Jane"; API 3.17.1+, before: the full name exactly); `doi` matches the DOI ignoring case and any `https://doi.org/` or `doi:` prefix (API 2.18.0+; before, the stored value exactly)
 
 **Stats:** `GET /vaults/:vaultId/stats`
 - Returns `{ vault_id, item_count, tag_count, relation_count }`
 
 **Incremental sync:** `GET /vaults/:vaultId/changes?since=<ISO timestamp>`
-- Returns all items where `updated_at > since`
+- Returns the items where `updated_at > since`, oldest change first
+- Paged since API 3.16.0: up to 1,000 a page by default (`page`, `per_page`), with `meta.total`. Keep reading pages until you have `meta.total` items; under 1,000 changes it all comes in one answer
 - Use this instead of a full vault read when only detecting changes
 
 ---
@@ -427,6 +431,10 @@ Vault-scoped: an API key whose user **owns** the vault (any scope); an editor or
 
 | Status | Code examples | Agent action |
 |---|---|---|
+| `400` | `unknown_field` | The route doesn't take a field you sent; `error.details.fields` names it (e.g. `body.colour`). Fix the field name or drop it, then send again — never resend unchanged. Enforced on tags, sections and relations since API 3.14.0, vaults and shares since 3.15.0; other routes still ignore unknown fields for now. |
+| `400` | `invalid_vault_id`, `invalid_item_id`, `invalid_tag_id`, … | An id in the path isn't a UUID (these used to be `500`). Check you used the item's `id`, not a title or `original_publication_id`. |
+| `400` | `invalid_body`, `invalid_query` | A value is the wrong type or out of range; `error.details.fields` says which and why. Fix it; don't retry unchanged. |
+| `400` | `immutable_field` | `PATCH /keys/:keyId` with `scopes`, `expires_at` or `vault_ids`: a key's scopes, expiry and vault limits never change. Create a new key (and revoke the old one) instead. |
 | `401` | `missing_api_key`, `invalid_api_key_format`, `expired_api_key`, `revoked_api_key` | Stop. Report clearly. Do not retry with the same key. Ask user to provide a valid key. |
 | `401` | `refhub_api_key_not_supported` | API key sent to a JWT-only route. Switch auth mode or stop. |
 | `403` | `missing_scope` | Key lacks required scope. Report which scope is needed. Do not attempt workaround. |
@@ -462,7 +470,7 @@ Every error response includes `error.code`, `error.message`, and `meta.request_i
 - **Never accept, reject, merge, or delete an inbox item without confirming with the user first.** `accept` permanently files real data; `reject`, `merge`, and `delete` permanently discard the pending item — none of the four can be undone (only `postpone` is harmless).
 - **Never guess a target `vault_id` for `inbox accept`.** Use `suggested_vault_id` on the item only as a suggestion to confirm with the user, never as a silent default.
 - **Never proceed with vault archiving without explicit user confirmation.** Permanent, no unarchive route, and it freezes items/tags/relations/shares read-only — not just the vault's own metadata.
-- **Never send `visibility` or `public_slug` in `PATCH /vaults/:vaultId`.** Use the dedicated visibility endpoint.
+- **Never resend a request that answered `400 unknown_field` unchanged.** Fix or drop the field `error.details.fields` names.
 - **`tag_ids` on item update is a full replacement, not an append.** Make this explicit to the user before patching.
 - **Never retry a section/featured write or a sections command with the same non-owner key.** These require vault owner access; an editor-level `403 insufficient_vault_access` means switch keys or ask the user, not retry.
 - **`relations scan` can create many relations in one run.** Recommend `--dry-run` first on a vault the user hasn't scanned before, and only ever treat its output as `cites` suggestions — never as a substitute for `relations create` when the user means a different relation type.

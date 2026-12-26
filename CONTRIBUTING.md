@@ -17,6 +17,12 @@ Core rules:
 
 Before adding or changing a route, read `README.md`, `docs/API_USAGE.md`, and nearby handlers in `src/routes/`. `src/router.js` is the route table; `src/handler.js` authenticates and dispatches; `functions/api-v1.js` is only the Netlify function, converting its web `Request` to the handler's event and the result back to a `Response`.
 
+Every route declares its input and output (refhub-io/.netlify#101):
+
+- its schemas live in `src/schemas/<group>.js` and are spread into its router entry, with `enforce: true`: the router refuses input that doesn't match before the handler runs (`unknown_field`, `invalid_<thing>_id`, the field's own code). Don't repeat those shape checks in the handler; keep business rules there;
+- a response carries every property its object has: papers go through `completePapers` (`tag_ids`, `drive_pdf_url`), and `tests/complete-responses.test.js` pins each response's columns to the generated database schema; an update route takes every field its object returns (read-only ones accepted and ignored);
+- after adding or changing a route or a schema, run `npm run routes:snapshot` (writes `api-routes.json` and `api-openapi.json`, served at `/api/v1/openapi.json`) and add the route to the README's route list (`tests/readme-routes.test.js`).
+
 Preserve existing boundaries:
 
 - session-JWT management routes for account/admin flows;
@@ -25,7 +31,7 @@ Preserve existing boundaries:
 - auth and scope helpers from `src/auth.js`;
 - route and response shapes that `refhub.io`, `refhub-cli`, and agent skills depend on.
 
-Check `docs/V2_ROADMAP.md` (what of the v2 plan shipped, and what wasn't built) before structural API changes.
+Before structural API changes, open an issue: a route or response-shape change can break the web app, the CLI, the extension and the skill (their daily drift checks will say so).
 
 ## Scope and branch discipline
 

@@ -4,7 +4,7 @@
 // become "say so, and propose nothing you weren't asked for". skill-guardrails.json pins the skill
 // version and a fingerprint of those sections; scripts/check-skill-guardrails.mjs compares it with
 // the live skill every day (.github/workflows/skill-drift.yml). Update this text and re-pin together.
-export const GUARDRAILS_SKILL_VERSION = "3.0.2";
+export const GUARDRAILS_SKILL_VERSION = "3.2.3";
 
 export const GUARDRAILS = `rules for working with refhub (from refhub-skill ${GUARDRAILS_SKILL_VERSION}):
 - never infer a vault id from a vault's name: take it from list_vaults.

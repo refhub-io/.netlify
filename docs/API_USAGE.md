@@ -24,7 +24,7 @@ https://refhub-api.netlify.app/api/v1
 
 ## Route list and compatibility
 
-`GET /api/v1/routes` lists every route the API serves. It needs no auth and holds nothing user-specific, and it's cached for 5 minutes. The CLI and the skill check the routes they use against it, in CI against a pinned copy and daily against the live list.
+`GET /api/v1/routes` lists every route the API serves. It needs no auth and holds nothing user-specific, and it's cached for 5 minutes. `GET /api/v1/openapi.json` (also public) describes every route as OpenAPI 3.1, with its input and output schemas. The CLI and the skill check what they send and document against the description (API 3.20.1+: routes, body fields, query params), in CI against a pinned copy and daily against the live one.
 
 ```json
 { "api_version": "3.7.0",
@@ -39,7 +39,7 @@ https://refhub-api.netlify.app/api/v1
 
 **Compatibility rule.** Each client declares the API versions it supports, for example `>=3.7.0 <4`. Within a major version, a route is never removed or changed without first being marked deprecated for at least one minor release. Removals happen only in a major version.
 
-**Changing routes in this repo.** `api-routes.json` is the committed copy of the list. After adding, changing or removing a route, run `npm run routes:snapshot`. `tests/route-list.test.js` fails until the copy matches. A removed or changed route then shows up in review as a changed line in `api-routes.json`, next to its CHANGELOG entry.
+**Changing routes in this repo.** `api-routes.json` and `api-openapi.json` are the committed copies of the list and the description. After adding, changing or removing a route or a schema, run `npm run routes:snapshot`; `tests/route-list.test.js` and `tests/openapi.test.js` fail until the copies match, and `tests/readme-routes.test.js` until the README's route list does. A removed or changed route then shows up in review as a changed line, next to its CHANGELOG entry.
 
 ## Authentication model
 
@@ -268,6 +268,21 @@ The plaintext API key is returned **once** as `secret` during creation.
 Only the hash is stored.
 If the client loses the secret, create a new key.
 
+### Rename an API key
+
+Requires: Supabase session JWT. Changes a key's `label` and/or `description` (API 3.13.0+):
+
+```bash
+curl -s \
+  -X PATCH \
+  -H "Authorization: Bearer $SUPABASE_JWT" \
+  -H "Content-Type: application/json" \
+  https://refhub-api.netlify.app/api/v1/keys/<KEY_ID> \
+  -d '{"label": "claude agent", "description": "for the paper drafter"}'
+```
+
+A key's scopes, expiry and vault limits never change: a different `scopes`, `expires_at` or `vault_ids` answers `400 immutable_field` (make a new key instead). A fetched key sent back whole, with only its label changed, is fine.
+
 ### Revoke API key
 
 Soft-revokes the key. The record remains visible in management lists with `revoked_at` set, but the key can no longer authenticate.
@@ -478,6 +493,8 @@ Requires scope: `vaults:read`
 - When no paper has every word, the ones with the most words come back instead.
 - Results are best first, unless `sort` is given. The other filters apply on top.
 
+`author` matches part of one author's name, in any case and word order, accents ignored (API 3.17.1+): `smith` and `john smith` find "Smith, John". Every word must be in the same author.
+
 ### Update an item
 
 Requires scope: `vaults:write`
@@ -647,7 +664,7 @@ curl -s \
   -d '{"vault_id": "<VAULT_ID>", "tag_ids": ["tag-uuid-1"]}'
 ```
 
-This is a single atomic operation (backed by the `accept_inbox_item` database function) — either the paper is fully filed into the vault and the inbox item is marked accepted, or nothing happens at all. `tag_ids` not belonging to `vault_id` are silently dropped.
+This is a single atomic operation (backed by the `accept_inbox_item` database function) — either the paper is fully filed into the vault and the inbox item is marked accepted, or nothing happens at all. `tag_ids` not belonging to `vault_id` are silently dropped. It answers `{ "data": { "vault_publication_id", "publication_id", "item" } }`, `item` being the filed paper with every field (API 3.16.0+).
 
 ### Reject, merge, or postpone an inbox item
 
@@ -785,6 +802,22 @@ Write operations require stronger permission checks than read operations.
 ---
 
 ## Typical error cases
+
+### Input that doesn't match the route
+
+Every route checks its input against its schema (API 3.14.0–3.20.0, group by group): a field it doesn't take, a malformed id, or a value of the wrong type answers `400` before anything runs, naming the field:
+
+```json
+{
+  "error": {
+    "code": "unknown_field",
+    "message": "body.items.0.titel is not a field this route takes",
+    "details": { "fields": [{ "field": "body.items.0.titel", "problem": "is not a field this route takes" }] }
+  }
+}
+```
+
+Codes: `unknown_field`; `invalid_vault_id`, `invalid_item_id` and the other `invalid_<thing>_id` for a malformed path id; the route's own code (`invalid_body`, `invalid_query`, `invalid_limit`, …) for a bad value. Fix the field the details name; don't resend unchanged. Reads ignore query params they don't know.
 
 ### Invalid scopes
 

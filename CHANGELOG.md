@@ -6,6 +6,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.20.2] - 2026-12-26
+
+### Fixed
+- **The README and the usage guide describe the API as it is now** (docs drift after 3.12–3.20).
+  - **README route list:** it lacked `PATCH /keys/:keyId`, the 8 `/semantic-scholar/*` data routes, `pdf/outline`, `pdf/text` and `items/:itemId/references`, and the public `/routes` and `/openapi.json` are now listed. New **`tests/readme-routes.test.js`** pins the list to the router, both ways.
+  - **README contracts:**
+    - a new "input, errors and responses" section (`unknown_field`, `invalid_<thing>_id`, `details.fields`, complete responses);
+    - pagination: a malformed `per_page` is a 400, and the changes feed is in the table;
+    - search: `q` is the word search, `author` the partial match;
+    - vault create/update fields; share `name`; relation moves; curation fields and `tag_ids` on add/upsert; the changes feed;
+    - `PATCH /keys/:keyId`, and the new key columns;
+    - the PDF reading routes.
+  - **`docs/API_USAGE.md`:** `openapi.json` and what the drift checks read; the snapshot files; author search; inbox accept's `item`; renaming a key; a "typical error" for input that doesn't match.
+  - **`AGENTS.md` / `CONTRIBUTING.md`:** how a route declares its input and output (schemas, `enforce`, complete responses, snapshot, README list).
+- **`docs/V2_ROADMAP.md` is gone**: the v2 plan shipped (the README and `docs/API_USAGE.md` document what exists), and the docs keep only what says how to use, run or extend the API. Its "not built" ideas are listed in the PR that removed it.
+- **bibbi's guardrails are pinned to refhub-skill 3.2.3** (closes #137, opened by the daily skill-drift check). The skill's guardrail changed from "never send visibility to `PATCH /vaults/:vaultId`" to "never resend an `unknown_field` request unchanged". bibbi's prompt had neither rule: it doesn't call that route, and "don't retry the same call blindly" covers the other. So only the version it names and the fingerprint change. The test fixture is the skill's current `SKILL.md`.
+
 ## [3.20.1] - 2026-12-26
 
 ### Changed

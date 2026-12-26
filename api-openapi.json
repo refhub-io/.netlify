@@ -1499,7 +1499,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/google-drive": {
@@ -2293,7 +2294,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       },
       "post": {
         "operationId": "post_inbox",
@@ -2630,7 +2632,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/inbox/{itemId}": {
@@ -2705,7 +2708,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/inbox/{itemId}/accept": {
@@ -2986,7 +2990,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/inbox/{itemId}/merge": {
@@ -3171,7 +3176,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/inbox/{itemId}/postpone": {
@@ -3356,7 +3362,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/inbox/{itemId}/reject": {
@@ -3541,7 +3548,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/keys": {
@@ -4965,7 +4973,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/semantic-scholar/cited-by": {
@@ -5055,7 +5064,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/semantic-scholar/doi-metadata": {
@@ -5138,7 +5148,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/semantic-scholar/lookup": {
@@ -5233,7 +5244,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/semantic-scholar/recommendations": {
@@ -5346,7 +5358,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/semantic-scholar/references": {
@@ -5436,7 +5449,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/semantic-scholar/related": {
@@ -5549,7 +5563,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/semantic-scholar/search": {
@@ -5638,7 +5653,8 @@
               }
             }
           }
-        }
+        },
+        "x-refhub-enforced": true
       }
     },
     "/vaults": {

@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.18.0] - 2026-12-26
+
+### Changed
+- **The inbox and Semantic Scholar routes now refuse input their schemas don't take** (part of #101). That's 24 routes: the 7 inbox routes, the 8 `/semantic-scholar/*` routes for API keys and the same 8 for a signed-in session (which the web app uses), and `GET /extension/google-drive-status`.
+  - A field a route doesn't take answers 400 `unknown_field`; a malformed inbox item id answers `invalid_inbox_item_id`.
+  - Bad values keep their codes (`invalid_body`, `invalid_query`, `invalid_limit`, `invalid_paper_id`, `invalid_lookup_request`, `invalid_doi`), now with `details.fields`.
+  - Callers checked first: the web app's five Semantic Scholar request shapes (lookup, references and citations, recommendations, search, DOI metadata; never more than 25 a page), the CLI's inbox and discover commands, the extension's DOI lookup and Drive status, and bibbi's inbox proposals. bibbi's references (up to 100) call the handler directly and aren't affected.
+
 ## [3.17.0] - 2026-12-26
 
 ### Changed

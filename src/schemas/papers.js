@@ -114,7 +114,7 @@ const searchQuery = {
   type: "object",
   properties: {
     q: { type: "string", description: "words in the title or abstract" },
-    author: { type: "string", description: "an author, exactly" },
+    author: { type: "string", description: "part of an author's name, any case and word order: smith or \"john smith\" finds \"Smith, John\"" },
     year: { type: "integer", "x-error-code": "invalid_query" },
     doi: { type: "string", description: "a DOI; case and a doi.org or doi: prefix are ignored" },
     tag: { type: "string", description: "a tag id" },

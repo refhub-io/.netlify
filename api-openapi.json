@@ -7886,7 +7886,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "an author, exactly"
+              "description": "part of an author's name, any case and word order: smith or \"john smith\" finds \"Smith, John\""
             }
           },
           {
@@ -11975,7 +11975,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "an author, exactly"
+              "description": "part of an author's name, any case and word order: smith or \"john smith\" finds \"Smith, John\""
             }
           },
           {

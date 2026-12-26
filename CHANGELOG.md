@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.19.0] - 2026-12-26
+
+### Changed
+- **The account routes now refuse input their schemas don't take** (part of #101). That's 18 session routes behind the web app's account pages: `/keys` (list, create, rename, revoke, delete), `/provider-keys`, `/google-drive` (status, connect, folder, unlink, and the three PDF routes under it), `/publications/:publicationId/pdf/session|complete` and `GET /audit`.
+  - A field a route doesn't take answers 400 `unknown_field`; a malformed key, vault, paper or publication id answers its own `invalid_*_id`.
+  - Bad values keep their codes (`invalid_label`, `invalid_scopes`, `invalid_expires_at`, `invalid_vault_ids`, `missing_file_id`, `invalid_query`, …). A malformed id inside `vault_ids` now answers `invalid_vault_ids`, not the generic `invalid_request`.
+  - Callers checked first: the web app is the only one. Its calls were made from its own modules in a real browser against these routes (create, list, revoke and delete a key; list and save provider keys; Drive status and connect), and its account page lists keys and shows the Drive status. The CLI, the extension and bibbi don't call these routes.
+
 ## [3.18.0] - 2026-12-26
 
 ### Changed

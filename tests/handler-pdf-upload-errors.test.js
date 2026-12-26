@@ -290,7 +290,7 @@ describe("PDF upload handler errors", () => {
     });
 
     const res = await handler(makePdfEvent({
-      path: "/api/v1/publications/not-mine/pdf/session",
+      path: "/api/v1/publications/000000e0-0000-4000-8000-0000000000e0/pdf/session",
       headers: { authorization: "Bearer supabase-session-jwt", "content-type": "application/json" },
       body: null,
     }));

@@ -248,3 +248,58 @@ describe("inbox and Semantic Scholar: checked by the router", () => {
     for (const route of [...keyGroup, ...sessionGroup]) expect(route.enforce, `${route.method} ${route.path}`).toBe(true);
   });
 });
+
+const ACCOUNT_CASES = [
+  ["POST", "/keys", {}, "invalid_label"],
+  ["POST", "/keys", { label: "x", labl: "y" }, "unknown_field"],
+  ["POST", "/keys", { label: "x", scopes: "all" }, "invalid_scopes"],
+  ["POST", "/keys", { label: "x", expires_at: 5 }, "invalid_expires_at"],
+  ["POST", "/keys", { label: "x", vault_ids: ["nope"] }, "invalid_vault_ids"],
+  ["DELETE", "/keys/nope", undefined, "invalid_key_id"],
+  ["POST", "/keys/nope/revoke", undefined, "invalid_key_id"],
+  ["POST", "/provider-keys/openai", { key: "x" }, "unknown_field"],
+  ["POST", "/google-drive/connect", { returnTo: "/x" }, "unknown_field"],
+  ["POST", `/google-drive/vaults/${V}/items/${I}/pdf/complete`, {}, "missing_file_id"],
+  ["POST", `/google-drive/vaults/nope/items/${I}/pdf/session`, undefined, "invalid_vault_id"],
+  ["POST", "/publications/not-a-uuid/pdf/session", undefined, "invalid_publication_id"],
+  ["POST", `/publications/${I}/pdf/complete`, { file_id: "f", extra: 1 }, "unknown_field"],
+];
+
+describe("account routes: checked by the router", () => {
+  for (const [method, path, body, code] of ACCOUNT_CASES) {
+    it(`${method} ${path.replace(V, ":vaultId").replace(I, ":id")} ${JSON.stringify(body) ?? ""} → 400 ${code}`, async () => {
+      expect(await answerOn(SESSION_ROUTES, method, path, body)).toEqual({ status: 400, code });
+    });
+  }
+
+  it("refuses a bad audit page", async () => {
+    expect(await answerOn(SESSION_ROUTES, "GET", "/audit", undefined, { per_page: "abc" })).toEqual({ status: 400, code: "invalid_query" });
+  });
+
+  it("takes what the web app sends", () => {
+    // src/lib/apiKeys.ts, providerKeys.ts, googleDrive.ts, pdfUpload.ts
+    for (const [method, path, body] of [
+      ["POST", "/keys", { label: "agent", description: null, scopes: ["vaults:read"], expires_at: null, vault_ids: [] }],
+      ["POST", "/keys", { label: "agent", description: "x", scopes: ["vaults:read", "vaults:write"], expires_at: "2027-01-01T00:00:00.000Z", vault_ids: [V] }],
+      ["POST", `/keys/${I}/revoke`, undefined], ["DELETE", `/keys/${I}`, undefined],
+      ["POST", "/provider-keys/openai", { api_key: "sk-test" }],
+      ["POST", "/provider-keys/custom", { base_url: "https://llm.example/v1", api_key: "k" }],
+      ["POST", "/provider-keys/custom", { base_url: "https://llm.example/v1" }],
+      ["DELETE", "/provider-keys/custom", undefined],
+      ["POST", "/google-drive/connect", { return_to: "/profile" }], ["POST", "/google-drive/folder", undefined], ["DELETE", "/google-drive", undefined],
+      ["POST", `/google-drive/vaults/${V}/items/${I}/pdf/session`, undefined],
+      ["POST", `/google-drive/vaults/${V}/items/${I}/pdf/complete`, { file_id: "f1", web_view_link: "https://drive" }],
+      ["POST", `/google-drive/vaults/${V}/items/${I}/pdf`, { source_url: "https://x.pdf" }],
+      ["POST", `/publications/${I}/pdf/session`, undefined],
+      ["POST", `/publications/${I}/pdf/complete`, { file_id: "f1", web_view_link: null }],
+    ]) expect(passesOn(SESSION_ROUTES, method, path, body), `${method} ${path}`).toBeNull();
+    const audit = SESSION_ROUTES.find((r) => r.method === "GET" && r.path === "/audit");
+    expect(refuseInvalidInput(audit, {}, { body: undefined, queryStringParameters: { key_id: I, per_page: "20" } }, "r")).toBeNull();
+  });
+
+  it("marks the group enforced", () => {
+    const group = SESSION_ROUTES.filter((r) => /^\/(keys|provider-keys|google-drive|publications|audit)/.test(r.path));
+    expect(group).toHaveLength(18);
+    for (const route of group) expect(route.enforce, `${route.method} ${route.path}`).toBe(true);
+  });
+});

@@ -38,7 +38,7 @@ export const createApiKey = {
       description: { type: ["string", "null"], "x-error-code": "invalid_description" },
       scopes: { type: "array", items: { type: "string", enum: Object.values(API_SCOPES) }, "x-error-code": "invalid_scopes", description: "vaults:read is always included" },
       expires_at: { type: ["string", "null"], "x-error-code": "invalid_expires_at", description: "an ISO-8601 time; never when left out" },
-      vault_ids: { type: ["array", "null"], items: uuid, "x-error-code": "invalid_vault_ids", description: "limit the key to these vaults; all yours when left out" },
+      vault_ids: { type: ["array", "null"], items: { ...uuid, "x-error-code": "invalid_vault_ids" }, "x-error-code": "invalid_vault_ids", description: "limit the key to these vaults; all yours when left out" },
     }, ["label"]),
   },
   output: {
@@ -63,7 +63,7 @@ export const updateApiKey = {
       description: { type: ["string", "null"], "x-error-code": "invalid_description" },
       scopes: immutable("its scopes", { type: "array", items: { type: "string" } }),
       expires_at: immutable("its expiry", stringOrNull),
-      vault_ids: immutable("its vault limits", { type: "array", items: uuid }),
+      vault_ids: immutable("its vault limits", { type: "array", items: { ...uuid, "x-error-code": "invalid_vault_ids" }, "x-error-code": "invalid_vault_ids" }),
       ...readOnly(["id", "owner_user_id", "created_by", "key_prefix", "created_at", "last_used_at", "revoked_at"]),
     }),
   },

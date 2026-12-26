@@ -62,6 +62,9 @@ export const createVault = {
         color: { type: ["string", "null"], description: "a colour such as #6366f1" },
         visibility: { ...visibility, description: "private when left out" },
         public_slug: slug,
+        category: { type: ["string", "null"], description: "its codex category" },
+        abstract: { type: ["string", "null"], description: "a longer description, shown in the codex" },
+        bibbi_allowed: { type: "boolean", "x-error-code": "invalid_body", description: "let people it's shared with use bibbi in it; off when left out" },
       }, ["name"]),
       ...slugWhenPublic,
     },
@@ -91,17 +94,20 @@ export const readVault = {
 
 /** PATCH /vaults/:vaultId */
 export const updateVault = {
-  summary: "Change a vault's name, description, colour, category or abstract",
+  summary: "Change a vault's name, description, colour, category, abstract, visibility or bibbi setting",
   input: {
     params: vaultIdParams,
-    body: body({
+    body: { ...body({
       name,
       description: stringOrNull,
       color: stringOrNull,
       category: { type: ["string", "null"], description: "its codex category" },
       abstract: { type: ["string", "null"], description: "a longer description, shown in the codex" },
-      ...readOnly(["id", "user_id", "public_slug", "visibility", "created_at", "updated_at", "archived_at", "bibbi_allowed", "permission", "item_count"]),
-    }),
+      visibility: { ...visibility, description: "as on the visibility route: public needs public_slug, private clears it" },
+      public_slug: slug,
+      bibbi_allowed: { type: "boolean", "x-error-code": "invalid_body", description: "let people it's shared with use bibbi in it" },
+      ...readOnly(["id", "user_id", "created_at", "updated_at", "archived_at", "permission", "item_count"]),
+    }), ...slugWhenPublic },
   },
   output: { 200: envelope(vault) },
 };
@@ -151,8 +157,8 @@ export const createShare = {
 
 /** PATCH /vaults/:vaultId/shares/:shareId */
 export const updateShare = {
-  summary: "Change a collaborator's role",
-  input: { params: shareParams, body: body({ role, ...readOnly(["id", "shared_with_email", "shared_with_user_id", "shared_with_name", "created_at"]) }, ["role"]) },
+  summary: "Change a collaborator's role or the name shown for them",
+  input: { params: shareParams, body: { ...body({ role, name: { type: ["string", "null"], description: "the name shown for them" }, ...readOnly(["id", "shared_with_email", "shared_with_user_id", "shared_with_name", "created_at"]) }), "x-error-code": "invalid_body", anyOf: [{ required: ["role"] }, { required: ["name"] }] } },
   output: { 200: envelope(share) },
 };
 

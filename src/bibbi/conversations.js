@@ -108,11 +108,11 @@ export async function listReadableVaultIds(supabase, userId) {
   return [...new Set([...(owned ?? []).map((v) => String(v.id)), ...allowed])];
 }
 
-/** @param {Supabase} supabase @param {string} userId @param {string | null} vaultId */
-export async function createConversation(supabase, userId, vaultId) {
+/** @param {Supabase} supabase @param {string} userId @param {string | null} vaultId @param {string} [title] empty: the first message names it */
+export async function createConversation(supabase, userId, vaultId, title = "") {
   const { data, error } = await supabase
     .from("bibbi_conversations")
-    .insert({ user_id: userId, vault_id: vaultId, title: "", last_message_at: new Date().toISOString() })
+    .insert({ user_id: userId, vault_id: vaultId, title, last_message_at: new Date().toISOString() })
     .select("id, user_id, title, vault_id, created_at, last_message_at")
     .single();
   if (error) throw error;

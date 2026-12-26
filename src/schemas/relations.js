@@ -43,8 +43,20 @@ export const createRelation = {
 
 /** PATCH /vaults/:vaultId/relations/:relationId */
 export const updateRelation = {
-  summary: "Change a relation's type",
-  input: { params: relationParams, body: body({ relation_type: relationType, ...readOnly(["id", "publication_id", "related_publication_id", "created_at", "created_by"]) }, ["relation_type"]) },
+  summary: "Change a relation's type, or either of its papers",
+  input: {
+    params: relationParams,
+    body: {
+      ...body({
+        relation_type: relationType,
+        publication_id: { ...uuid, "x-error-code": "invalid_body", description: "move the relation to start from this paper (in this vault)" },
+        related_publication_id: { ...uuid, "x-error-code": "invalid_body", description: "move it to point at this paper (in this vault)" },
+        ...readOnly(["id", "created_at", "created_by"]),
+      }),
+      "x-error-code": "invalid_body",
+      anyOf: [{ required: ["relation_type"] }, { required: ["publication_id"] }, { required: ["related_publication_id"] }],
+    },
+  },
   output: { 200: envelope(relation) },
 };
 

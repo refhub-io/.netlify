@@ -191,10 +191,12 @@ export async function handleUpdateRelation(supabase, principal, context, vaultId
   }
 
   const body = parsed.value || {};
-  if (!body.relation_type) {
-    return errorResponse(400, "invalid_body", "Body must include relation_type", context.requestId);
+  // The type, or either paper (refhub-io/.netlify#101): a moved relation gets create's checks.
+  const movesTo = body.publication_id !== undefined || body.related_publication_id !== undefined;
+  if (body.relation_type === undefined && !movesTo) {
+    return errorResponse(400, "invalid_body", "Give relation_type, publication_id or related_publication_id", context.requestId);
   }
-  if (!RELATION_TYPES.includes(body.relation_type)) {
+  if (body.relation_type !== undefined && !RELATION_TYPES.includes(body.relation_type)) {
     return invalidRelationType(context.requestId);
   }
 
@@ -218,13 +220,35 @@ export async function handleUpdateRelation(supabase, principal, context, vaultId
   if (pubError) throw pubError;
   if (!pub) return errorResponse(404, "relation_not_found", "Relation not found in this vault", context.requestId);
 
+  /** @type {{ relation_type?: string; publication_id?: string; related_publication_id?: string }} */
+  const updateRow = {};
+  if (body.relation_type !== undefined) updateRow.relation_type = body.relation_type;
+  if (movesTo) {
+    const from = body.publication_id ?? relation.publication_id;
+    const to = body.related_publication_id ?? relation.related_publication_id;
+    if (from === to) {
+      return errorResponse(400, "invalid_body", "publication_id and related_publication_id must be different", context.requestId);
+    }
+    const { data: pubs, error: pubsError } = await supabase.from("vault_publications").select("id").eq("vault_id", vaultId).in("id", [from, to]);
+    if (pubsError) throw pubsError;
+    const found = new Set((pubs || []).map((p) => p.id));
+    for (const paper of [from, to]) {
+      if (!found.has(paper)) return errorResponse(404, "item_not_found", `Item ${paper} not found in this vault`, context.requestId);
+    }
+    if (body.publication_id !== undefined) updateRow.publication_id = body.publication_id;
+    if (body.related_publication_id !== undefined) updateRow.related_publication_id = body.related_publication_id;
+  }
+
   const { data: updated, error } = await supabase
     .from("publication_relations")
-    .update({ relation_type: body.relation_type })
+    .update(updateRow)
     .eq("id", relationId)
     .select(RELATION_SELECT)
     .maybeSingle();
 
+  if (error?.code === "23505") {
+    return errorResponse(409, "relation_exists", "These two items already have a relation in this direction", context.requestId);
+  }
   if (error) throw error;
   // The relation exists in this vault (checked above): no row back means the database refused it.
   if (!updated) return errorResponse(403, "insufficient_vault_access", vaultAccessErrorMessage("insufficient_vault_access"), context.requestId);

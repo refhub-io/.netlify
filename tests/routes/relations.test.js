@@ -13,6 +13,7 @@ import {
   makeEvent,
   makeMockVault,
   parseBody,
+  makeCapturingSupabaseMulti,
 } from "../helpers.js";
 import { expectRouteOutput } from "../helpers/output.js";
 
@@ -284,5 +285,42 @@ describe("handleDeleteRelation", () => {
 
     expect(res.statusCode).toBe(403);
     expect(parseBody(res).error.code).toBe("insufficient_vault_access");
+  });
+});
+
+describe("handleUpdateRelation: either paper can change too (refhub-io/.netlify#101)", () => {
+  const relation = { id: "r1", publication_id: "p1", related_publication_id: "p2", relation_type: "cites", created_at: "2026-01-01", created_by: "u" };
+  const setup = (inVault, updated = { ...relation, related_publication_id: "p3" }) => makeCapturingSupabaseMulti({
+    vaults: [{ data: makeMockVault(), error: null }],
+    vault_shares: [{ data: null, error: null }],
+    publication_relations: [{ data: relation, error: null }, { data: updated, error: null }],
+    vault_publications: [{ data: { id: "p1" }, error: null }, { data: inVault.map((id) => ({ id })), error: null }],
+  }, ["publication_relations"]);
+
+  it("points the relation at another paper in the vault", async () => {
+    const { supabase, captured } = setup(["p1", "p3"]);
+    const res = await handleUpdateRelation(supabase, makeApiKeyPrincipal(), CTX, makeMockVault().id, "r1", makeEvent({ body: JSON.stringify({ related_publication_id: "p3" }) }));
+    expect(res.statusCode).toBe(200);
+    expect(captured.publication_relations.updates[0]).toEqual({ related_publication_id: "p3" });
+  });
+
+  it("refuses a paper outside the vault", async () => {
+    const { supabase } = setup(["p1"]);
+    const res = await handleUpdateRelation(supabase, makeApiKeyPrincipal(), CTX, makeMockVault().id, "r1", makeEvent({ body: JSON.stringify({ related_publication_id: "p9" }) }));
+    expect(res.statusCode).toBe(404);
+    expect(parseBody(res).error.code).toBe("item_not_found");
+  });
+
+  it("refuses relating a paper to itself", async () => {
+    const { supabase } = setup(["p1"]);
+    const res = await handleUpdateRelation(supabase, makeApiKeyPrincipal(), CTX, makeMockVault().id, "r1", makeEvent({ body: JSON.stringify({ related_publication_id: "p1" }) }));
+    expect(res.statusCode).toBe(400);
+    expect(parseBody(res).error.code).toBe("invalid_body");
+  });
+
+  it("changes type and paper together", async () => {
+    const { supabase, captured } = setup(["p1", "p3"]);
+    await handleUpdateRelation(supabase, makeApiKeyPrincipal(), CTX, makeMockVault().id, "r1", makeEvent({ body: JSON.stringify({ relation_type: "extends", related_publication_id: "p3" }) }));
+    expect(captured.publication_relations.updates[0]).toEqual({ relation_type: "extends", related_publication_id: "p3" });
   });
 });

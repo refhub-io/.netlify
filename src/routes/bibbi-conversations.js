@@ -46,7 +46,15 @@ export async function handleCreateConversation(supabase, principal, context, eve
   if (vaultId && !(await getReadableVault(supabase, principal.userId, vaultId))) {
     return errorResponse(404, "vault_not_found", "bibbi can only be about a vault you own or one shared with you that allows bibbi", context.requestId);
   }
-  const row = await createConversation(supabase, principal.userId, vaultId);
+  // A title can be given now too, by rename's rules (refhub-io/.netlify#101); without one, the first message names it.
+  let title = "";
+  if (parsed.value?.title !== undefined && parsed.value?.title !== null) {
+    title = typeof parsed.value.title === "string" ? parsed.value.title.replace(/\s+/g, " ").trim() : "";
+    if (!title || title.length > RENAME_TITLE_CHARS) {
+      return errorResponse(400, "invalid_title", `title must be text of 1 to ${RENAME_TITLE_CHARS} characters`, context.requestId);
+    }
+  }
+  const row = await createConversation(supabase, principal.userId, vaultId, title);
   return json(201, { data: publicConversation(row), meta: { request_id: context.requestId } });
 }
 

@@ -29,7 +29,7 @@ import { handleDisconnectGoogleDrive, handleEnsureGoogleDriveFolder, handleExten
 import { handleImportBibtex, handleImportDoi, handleImportUrl } from "./routes/import.js";
 import { handleAcceptInboxItem, handleCreateInboxItem, handleDeleteInboxItem, handleListInboxItems, handleMergeInboxItem, handlePostponeInboxItem, handleRejectInboxItem } from "./routes/inbox.js";
 import { handleAddItems, handleBulkUpsertItems, handleDeleteItem, handleGetItem, handleImportPreview, handleUpdateItem } from "./routes/items.js";
-import { handleCreateApiKey, handleDeleteApiKey, handleListApiKeys, handleRevokeApiKey } from "./routes/keys.js";
+import { handleCreateApiKey, handleDeleteApiKey, handleListApiKeys, handleRevokeApiKey, handleUpdateApiKey } from "./routes/keys.js";
 import { handleCompletePdfDriveUpload, handleCompletePublicationPdfDriveUpload, handleCreatePdfDriveSession, handleCreatePublicationPdfDriveSession, handleGetItemPdfContent, handlePdfMetadataRoute, handleUploadItemPdf } from "./routes/pdf.js";
 import { handleCreateRelation, handleDeleteRelation, handleListRelations, handleUpdateRelation } from "./routes/relations.js";
 import { handleGetVaultChanges, handleGetVaultStats, handleSearchItems } from "./routes/search.js";
@@ -94,6 +94,8 @@ export const SESSION_ROUTES = [
     run: ({ supabase, principal, context }) => handleListApiKeys(supabase, principal, context) },
   { method: "POST", path: "/keys", ...accountSchemas.createApiKey, scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context, event }) => handleCreateApiKey(supabase, principal, context, event) },
+  { method: "PATCH", path: "/keys/:keyId", ...accountSchemas.updateApiKey, scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: ({ supabase, principal, context, params, event }) => handleUpdateApiKey(supabase, principal, context, params.keyId, event) },
   { method: "DELETE", path: "/keys/:keyId", ...accountSchemas.deleteApiKey, scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context, params }) => handleDeleteApiKey(supabase, principal, context, params.keyId) },
   { method: "POST", path: "/keys/:keyId/revoke", ...accountSchemas.revokeApiKey, scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",

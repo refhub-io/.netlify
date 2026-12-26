@@ -48,8 +48,16 @@ const tagIds = { type: ["array", "null"], items: uuid, "x-error-code": "invalid_
 /** What a response adds to a paper, which an update may send back unchanged. */
 const PAPER_READ_ONLY = ["id", "vault_id", "original_publication_id", "created_by", "version", "created_at", "updated_at", "drive_pdf_url", "detached_at"];
 
-/** A paper to add: a title and any other fields. */
-const newPaper = body({ ...paperFields, tag_ids: tagIds, ...readOnly(PAPER_READ_ONLY) }, ["title"]);
+/** The vault-curation fields: only the vault's owner may set them. */
+const curationFields = {
+  section_id: { anyOf: [uuid, { type: "null" }], "x-error-code": "invalid_body", description: "owner only: its section, or null" },
+  section_position: { type: ["integer", "null"], "x-error-code": "invalid_body", description: "owner only" },
+  featured: { type: ["boolean", "null"], "x-error-code": "invalid_body", description: "owner only" },
+  featured_note: { type: ["string", "null"], description: "owner only" },
+};
+
+/** A paper to add: a title and any other fields, its tags and (owner only) its curation fields. */
+const newPaper = body({ ...paperFields, tag_ids: tagIds, ...curationFields, ...readOnly(PAPER_READ_ONLY) }, ["title"]);
 /** A paper to add or update by DOI or bibtex_key. */
 const upsertPaper = newPaper;
 
@@ -154,10 +162,7 @@ export const updateItem = {
     body: body({
       ...paperFields,
       tag_ids: { ...tagIds, description: "replaces the paper's tags" },
-      section_id: { anyOf: [uuid, { type: "null" }], "x-error-code": "invalid_body", description: "owner only: its section, or null" },
-      section_position: { type: ["integer", "null"], "x-error-code": "invalid_body", description: "owner only" },
-      featured: { type: ["boolean", "null"], "x-error-code": "invalid_body", description: "owner only" },
-      featured_note: { type: ["string", "null"], description: "owner only" },
+      ...curationFields,
       ...readOnly(PAPER_READ_ONLY),
     }),
   },

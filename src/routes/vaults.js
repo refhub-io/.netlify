@@ -27,6 +27,34 @@ const SHARE_SELECT = "id, shared_with_email, shared_with_user_id, shared_with_na
 // ---------------------------------------------------------------------------
 
 /**
+ * The visibility and public_slug a request sets, by the same rules wherever they're changed (the
+ * visibility route and a vault update): public needs a slug; private clears it; protected changes it
+ * only when one is given. A slug on its own sets it (empty clears it).
+ * @param {Record<string, unknown>} body
+ * @returns {{ ok: true; row: { visibility?: import('../types.js').Vault['visibility']; public_slug?: string | null } } | { ok: false; message: string }}
+ */
+function visibilityChanges(body) {
+  const has = (/** @type {string} */ key) => Object.prototype.hasOwnProperty.call(body, key);
+  /** @type {{ visibility?: import('../types.js').Vault['visibility']; public_slug?: string | null }} */
+  const row = {};
+  if (has("visibility")) {
+    if (!VALID_VISIBILITIES.includes(/** @type {string} */ (body.visibility))) return { ok: false, message: "visibility must be private, protected, or public" };
+    row.visibility = /** @type {import('../types.js').Vault['visibility']} */ (body.visibility);
+    if (body.visibility === "public") {
+      if (!body.public_slug) return { ok: false, message: "public_slug is required for public visibility" };
+      row.public_slug = /** @type {string} */ (body.public_slug);
+    } else if (body.visibility === "private") {
+      row.public_slug = null;
+    } else if (has("public_slug")) {
+      row.public_slug = /** @type {string} */ (body.public_slug) || null;
+    }
+  } else if (has("public_slug")) {
+    row.public_slug = /** @type {string} */ (body.public_slug) || null;
+  }
+  return { ok: true, row };
+}
+
+/**
  * @param {import('../types.js').Supabase} supabase
  * @param {import('../types.js').Principal} principal
  * @param {import('../types.js').RequestContext} context
@@ -56,6 +84,10 @@ export async function handleCreateVault(supabase, principal, context, event) {
     description: body.description != null ? String(body.description) : null,
     color: body.color || "#6366f1",
     visibility,
+    // Every property a vault can have is taken on create, as on update (refhub-io/.netlify#101).
+    ...(body.category !== undefined ? { category: body.category } : {}),
+    ...(body.abstract !== undefined ? { abstract: body.abstract } : {}),
+    ...(body.bibbi_allowed !== undefined ? { bibbi_allowed: body.bibbi_allowed === true } : {}),
   };
 
   if (visibility === "public") {
@@ -92,6 +124,7 @@ export async function handleUpdateVault(supabase, principal, context, vaultId, e
   }
 
   const body = parsed.value || {};
+  /** @type {import('../types.js').Update<'vaults'>} */
   const updateRow = {};
 
   if (body.name !== undefined) {
@@ -104,6 +137,14 @@ export async function handleUpdateVault(supabase, principal, context, vaultId, e
   if (body.color !== undefined) updateRow.color = body.color;
   if (body.category !== undefined) updateRow.category = body.category;
   if (body.abstract !== undefined) updateRow.abstract = body.abstract;
+  if (body.bibbi_allowed !== undefined) {
+    if (typeof body.bibbi_allowed !== "boolean") return errorResponse(400, "invalid_body", "bibbi_allowed must be true or false", context.requestId);
+    updateRow.bibbi_allowed = body.bibbi_allowed;
+  }
+  // visibility and public_slug too, by the visibility route's rules (refhub-io/.netlify#101).
+  const visibility = visibilityChanges(body);
+  if (!visibility.ok) return errorResponse(400, "invalid_body", visibility.message, context.requestId);
+  Object.assign(updateRow, visibility.row);
 
   if (Object.keys(updateRow).length === 0) {
     return errorResponse(400, "invalid_body", "No updatable fields provided", context.requestId);
@@ -197,30 +238,11 @@ export async function handleUpdateVaultVisibility(supabase, principal, context, 
 
   const body = parsed.value || {};
   if (!VALID_VISIBILITIES.includes(body.visibility)) {
-    return errorResponse(
-      400,
-      "invalid_body",
-      "visibility must be private, protected, or public",
-      context.requestId,
-    );
+    return errorResponse(400, "invalid_body", "visibility must be private, protected, or public", context.requestId);
   }
-
-  if (body.visibility === "public" && !body.public_slug) {
-    return errorResponse(400, "invalid_body", "public_slug is required for public visibility", context.requestId);
-  }
-
-  /** @type {{ visibility: import('../types.js').Vault['visibility']; public_slug?: string | null }} */
-  const updateRow = { visibility: body.visibility };
-  // public: always set (required and validated above)
-  // private: always clear
-  // protected: only touch the slug if the caller explicitly provides one
-  if (body.visibility === "public") {
-    updateRow.public_slug = body.public_slug;
-  } else if (body.visibility === "private") {
-    updateRow.public_slug = null;
-  } else if (Object.prototype.hasOwnProperty.call(body, "public_slug")) {
-    updateRow.public_slug = body.public_slug || null;
-  }
+  const changes = visibilityChanges(body);
+  if (!changes.ok) return errorResponse(400, "invalid_body", changes.message, context.requestId);
+  const updateRow = changes.row;
 
   const { data: vault, error } = await supabase
     .from("vaults")
@@ -344,13 +366,21 @@ export async function handleUpdateVaultShare(supabase, principal, context, vault
   }
 
   const body = parsed.value || {};
-  if (!body.role || !VALID_SHARE_ROLES.includes(body.role)) {
-    return errorResponse(400, "invalid_body", "role must be viewer or editor", context.requestId);
+  /** @type {import('../types.js').Update<'vault_shares'>} */
+  const updateRow = {};
+  if (body.role !== undefined) {
+    if (!VALID_SHARE_ROLES.includes(body.role)) return errorResponse(400, "invalid_body", "role must be viewer or editor", context.requestId);
+    updateRow.role = /** @type {"viewer" | "editor"} */ (body.role);
+  }
+  // The name shown for them can change too (refhub-io/.netlify#101).
+  if (body.name !== undefined) updateRow.shared_with_name = body.name == null ? null : String(body.name);
+  if (Object.keys(updateRow).length === 0) {
+    return errorResponse(400, "invalid_body", "Give role or name", context.requestId);
   }
 
   const { data: share, error } = await supabase
     .from("vault_shares")
-    .update({ role: body.role })
+    .update(updateRow)
     .eq("id", shareId)
     .eq("vault_id", vaultId)
     .select(SHARE_SELECT)

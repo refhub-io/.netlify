@@ -6,6 +6,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.13.0] - 2026-12-26
+
+### Added
+- **`PATCH /keys/:keyId`** renames a refhub API key or changes its description (session only). A key's scopes, expiry and vault limits never change: sending `scopes`, `expires_at` or `vault_ids` answers 400 `immutable_field`, naming them, because that needs a new key. The key's other fields sent back (`id`, `key_prefix`, `created_at`, …) are accepted and ignored.
+
+### Fixed
+- **Create and update routes take every property their object can have** (part of #101). Fields that were silently dropped:
+  - **Vaults:** create now saves `category`, `abstract` and `bibbi_allowed` (the CLI's `vaults create --category/--abstract` were dropped). Update also takes `visibility`, `public_slug` and `bibbi_allowed`, by the visibility route's rules (public needs a slug, private clears it); the rules live in one place now.
+  - **Papers:** adding and upserting take the curation fields (`section_id`, `section_position`, `featured`, `featured_note`), with the same vault-owner check as an update; a section must be the vault's. **Upsert now applies `tag_ids`**, which it dropped: a new paper gets them in the same transaction, an updated one has its tags replaced, as on a single update.
+  - **Shares:** update can change the name shown for someone (`name`), not only the role.
+  - **Relations:** update can move a relation to other papers, with create's checks (both in the vault, not the same paper, `relation_exists` for a pair that already has one).
+  - **bibbi chats:** create takes a `title` (rename's rules); without one, the first message names it, as before.
+- The route schemas list the new fields.
+
 ## [3.12.1] - 2026-12-26
 
 ### Added

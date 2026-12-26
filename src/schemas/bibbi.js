@@ -44,7 +44,7 @@ export const listConversations = {
 /** POST /bibbi/conversations */
 export const createConversation = {
   summary: "Start a bibbi chat, about a vault or none",
-  input: { body: body({ vault_id: { anyOf: [uuid, { type: "null" }], "x-error-code": "invalid_body", description: "the vault the chat is about" } }) },
+  input: { body: body({ vault_id: { anyOf: [uuid, { type: "null" }], "x-error-code": "invalid_body", description: "the vault the chat is about" }, title: { type: ["string", "null"], maxLength: 120, "x-error-code": "invalid_title", description: "1 to 120 characters; the first message names it when left out" } }) },
   output: { 201: envelope(conversation) },
 };
 

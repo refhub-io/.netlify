@@ -211,20 +211,21 @@ export async function touchVaultUpdatedAt(supabase, vaultId) {
  * user can edit the vault). Returns the copy with VAULT_PUBLICATION_SELECT's fields.
  * @param {import('../types.js').Supabase} supabase
  * @param {string} vaultId
- * @param {import('../types.js').PaperFields} data
+ * @param {import('../types.js').PaperFields} data the paper's fields (curation fields too: the function copies them)
  * @param {string} actorUserId
+ * @param {string[]} [tagIds] tags of the vault to give the paper, in the same transaction
  * @returns {Promise<import('../types.js').Item>}
  */
-export async function createVaultPublicationAs(supabase, vaultId, data, actorUserId) {
+export async function createVaultPublicationAs(supabase, vaultId, data, actorUserId, tagIds = []) {
   // A user-scoped client (#49) calls the web app's create_vault_publication(), which takes the user
   // from the session; the service role names the user with create_vault_publication_as(). Same
   // function underneath, same permission check.
   const { data: created, error } = supabase.actsAsUser
-    ? await supabase.rpc("create_vault_publication", { p_vault_id: vaultId, p_data: data, p_tag_ids: [] })
+    ? await supabase.rpc("create_vault_publication", { p_vault_id: vaultId, p_data: data, p_tag_ids: tagIds })
     : await supabase.rpc("create_vault_publication_as", {
       p_vault_id: vaultId,
       p_data: data,
-      p_tag_ids: [],
+      p_tag_ids: tagIds,
       p_actor_user_id: actorUserId,
     });
   if (error) throw error;

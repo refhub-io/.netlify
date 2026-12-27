@@ -18,6 +18,7 @@ export const apiKey = {
     last_used_at: stringOrNull,
     created_at: stringOrNull,
     vault_ids: { type: "array", items: id, description: "the vaults it's limited to; empty for every vault" },
+    oauth_client_id: { ...stringOrNull, description: "the chat app this key was made for when someone approved it (a connected app); null for an ordinary key" },
   },
   required: ["id"],
 };
@@ -64,7 +65,7 @@ export const updateApiKey = {
       scopes: immutable("its scopes", { type: "array", items: { type: "string" } }),
       expires_at: immutable("its expiry", stringOrNull),
       vault_ids: immutable("its vault limits", { type: "array", items: { ...uuid, "x-error-code": "invalid_vault_ids" }, "x-error-code": "invalid_vault_ids" }),
-      ...readOnly(["id", "owner_user_id", "created_by", "key_prefix", "created_at", "last_used_at", "revoked_at"]),
+      ...readOnly(["id", "owner_user_id", "created_by", "key_prefix", "created_at", "last_used_at", "revoked_at", "oauth_client_id"]),
     }),
   },
   output: { 200: envelope(apiKey) },

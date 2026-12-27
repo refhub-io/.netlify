@@ -223,7 +223,8 @@ export async function handler(event, options = {}) {
       route[0] === "provider-keys" ||
       route[0] === "publications" ||
       route[0] === "audit" ||
-      route[0] === "bibbi";
+      route[0] === "bibbi" ||
+      route[0] === "oauth"; // the consent page's: a signed-in user approves an app, never a key
 
     if (isManagementRoute) {
       if (presentsApiKey) {

@@ -1,5 +1,5 @@
 // An in-memory stand-in for the parts of the Supabase client bibbi's code uses: from(table) with
-// select / insert / update / upsert / delete, the filters eq / neq / lt / lte / gt / gte / in,
+// select / insert / update / upsert / delete, the filters eq / neq / lt / lte / gt / gte / in / is,
 // order, limit, range, single / maybeSingle. Rows live in `tables`; every write is recorded in
 // `writes`. Not a general PostgREST emulator: enough for bibbi's tests.
 import { randomUUID } from "node:crypto";
@@ -43,6 +43,7 @@ export function fakeDb(initial = {}) {
       gt: (/** @type {string} */ c, /** @type {any} */ v) => filter("gt", (x) => /** @type {any} */ (x) > v, c, v),
       gte: (/** @type {string} */ c, /** @type {any} */ v) => filter("gte", (x) => /** @type {any} */ (x) >= v, c, v),
       in: (/** @type {string} */ c, /** @type {unknown[]} */ v) => filter("in", (x) => v.includes(x), c, v),
+      is: (/** @type {string} */ c, /** @type {unknown} */ v) => filter("is", (x) => (x ?? null) === v, c, v),
       order: (/** @type {string} */ column, /** @type {{ ascending?: boolean } | undefined} */ opts) => { state.order.push({ column, ascending: opts?.ascending !== false }); return builder; },
       limit: (/** @type {number} */ n) => { state.limit = n; return builder; },
       range: (/** @type {number} */ a, /** @type {number} */ b) => { state.range = [a, b]; return builder; },

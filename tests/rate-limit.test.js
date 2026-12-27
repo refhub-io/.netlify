@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("../src/auth.js", async (importOriginal) => ({ ...(await importOriginal()), getSupabaseAdmin: () => ({ rpc: db.rpc }) }));
 
-const { checkRateLimit, costClass } = await import("../src/rateLimit.js");
+const { checkRateLimit, checkIpRateLimit, costClass } = await import("../src/rateLimit.js");
 const { getConfig } = await import("../src/config.js");
 
 const KEY = { authType: "api_key", userId: "u1", keyId: "k1", scopes: [], restrictedVaultIds: null };
@@ -103,5 +103,24 @@ describe("checkRateLimit", () => {
     expect(getConfig().apiRateLimitMode).toBe("log");
     setEnv({ REFHUB_API_RATE_LIMIT_MODE: "enforced" });
     expect(() => getConfig()).toThrow("REFHUB_API_RATE_LIMIT_MODE must be log, enforce or off");
+  });
+});
+
+describe("checkIpRateLimit (the OAuth server's unauthenticated endpoints)", () => {
+  it("refuses over the limit even in log mode: nothing else protects these", async () => {
+    db.rpc.mockResolvedValue({ data: [{ allowed: false, retry_after_seconds: 12, request_count: 11 }], error: null });
+    const res = await checkIpRateLimit("203.0.113.9", "oauth_register", 10);
+    expect(res?.statusCode).toBe(429);
+    expect(db.rpc).toHaveBeenCalledWith("take_api_rate_limit", expect.objectContaining({ p_bucket_key: "ip:203.0.113.9:oauth_register", p_max_requests: 10 }));
+  });
+
+  it("lets requests through when limits are off, or the check fails", async () => {
+    db.rpc.mockResolvedValue({ data: [{ allowed: false, retry_after_seconds: 12, request_count: 11 }], error: null });
+    setEnv({ REFHUB_API_RATE_LIMIT_MODE: "off" });
+    expect(await checkIpRateLimit("203.0.113.9", "oauth_register", 10)).toBeNull();
+    setEnv({ REFHUB_API_RATE_LIMIT_MODE: "log" });
+    db.rpc.mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await checkIpRateLimit("203.0.113.9", "oauth_register", 10)).toBeNull();
   });
 });

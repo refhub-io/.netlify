@@ -3696,6 +3696,13 @@
                               "description": "a uuid"
                             },
                             "description": "the vaults it's limited to; empty for every vault"
+                          },
+                          "oauth_client_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "the chat app this key was made for when someone approved it (a connected app); null for an ordinary key"
                           }
                         },
                         "required": [
@@ -3832,6 +3839,13 @@
                             "description": "a uuid"
                           },
                           "description": "the vaults it's limited to; empty for every vault"
+                        },
+                        "oauth_client_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "the chat app this key was made for when someone approved it (a connected app); null for an ordinary key"
                         }
                       },
                       "required": [
@@ -4049,6 +4063,13 @@
                             "description": "a uuid"
                           },
                           "description": "the vaults it's limited to; empty for every vault"
+                        },
+                        "oauth_client_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "the chat app this key was made for when someone approved it (a connected app); null for an ordinary key"
                         }
                       },
                       "required": [
@@ -4154,6 +4175,10 @@
                     "description": "read-only: accepted, never applied"
                   },
                   "revoked_at": {
+                    "readOnly": true,
+                    "description": "read-only: accepted, never applied"
+                  },
+                  "oauth_client_id": {
                     "readOnly": true,
                     "description": "read-only: accepted, never applied"
                   }
@@ -4348,10 +4373,312 @@
                             "description": "a uuid"
                           },
                           "description": "the vaults it's limited to; empty for every vault"
+                        },
+                        "oauth_client_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "the chat app this key was made for when someone approved it (a connected app); null for an ordinary key"
                         }
                       },
                       "required": [
                         "id"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-refhub-enforced": true
+      }
+    },
+    "/oauth/requests/{requestId}": {
+      "get": {
+        "operationId": "get_oauth_requests_requestId",
+        "summary": "A chat app's sign-in request, as the consent page shows it",
+        "x-refhub-scope": null,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "x-error-code": "invalid_request_id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "client_name": {
+                          "type": "string",
+                          "description": "the name the app registered with: not verified"
+                        },
+                        "redirect_host": {
+                          "type": "string",
+                          "description": "where the browser goes back to: the app's real identity"
+                        },
+                        "verified": {
+                          "type": "boolean",
+                          "description": "the return host is a known chat app's (claude.ai, chatgpt.com); never decided by the name"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "denied",
+                            "exchanged",
+                            "expired"
+                          ]
+                        },
+                        "expires_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "client_name",
+                        "redirect_host",
+                        "verified",
+                        "status"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-refhub-enforced": true
+      }
+    },
+    "/oauth/requests/{requestId}/approve": {
+      "post": {
+        "operationId": "post_oauth_requests_requestId_approve",
+        "summary": "Approve a chat app: it gets an API key with these scopes and vaults",
+        "x-refhub-scope": null,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "x-error-code": "invalid_request_id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "redirect_url": {
+                          "type": "string",
+                          "description": "send the browser here: back to the app"
+                        }
+                      },
+                      "required": [
+                        "redirect_url"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scopes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "vaults:read",
+                        "vaults:write",
+                        "vaults:export",
+                        "vaults:admin"
+                      ]
+                    },
+                    "description": "must include vaults:read"
+                  },
+                  "vault_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "the vaults it's limited to; empty or left out for every vault"
+                  }
+                },
+                "required": [
+                  "scopes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-refhub-enforced": true
+      }
+    },
+    "/oauth/requests/{requestId}/deny": {
+      "post": {
+        "operationId": "post_oauth_requests_requestId_deny",
+        "summary": "Turn a chat app's sign-in request down",
+        "x-refhub-scope": null,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "x-error-code": "invalid_request_id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "redirect_url": {
+                          "type": "string",
+                          "description": "send the browser here: back to the app"
+                        }
+                      },
+                      "required": [
+                        "redirect_url"
                       ]
                     },
                     "meta": {

@@ -1,6 +1,7 @@
 // refhub's MCP server (refhub-io/.netlify#102): POST /mcp, the Streamable HTTP transport, stateless (no
 // sessions: each request stands alone, so GET and DELETE aren't served). Auth is a refhub API key as
 // Bearer; the key's scopes decide the tools, and ?tools=read serves only read tools.
+import { getConfig } from "../src/config.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { authenticateApiKey } from "../src/auth.js";
 import { createMcpServer } from "../src/mcp/server.js";
@@ -20,8 +21,10 @@ export default async function mcp(req, context) {
   const authorization = req.headers.get("authorization") ?? "";
   const auth = await authenticateApiKey(/** @type {any} */ ({ headers: { authorization } }));
   if (auth.error || !auth.principal) {
-    return json(401, { jsonrpc: "2.0", error: { code: -32001, message: "A refhub API key is required: Authorization: Bearer rhk_…" }, id: null },
-      { "www-authenticate": 'Bearer realm="refhub", error="invalid_token"' });
+    // Where to sign in (RFC 9728): a chat app follows this to refhub's OAuth server.
+    const origin = getConfig().apiBaseUrl ?? new URL(req.url).origin;
+    return json(401, { jsonrpc: "2.0", error: { code: -32001, message: "Sign in to refhub (OAuth), or send a refhub API key: Authorization: Bearer rhk_…" }, id: null },
+      { "www-authenticate": `Bearer realm="refhub", resource_metadata="${origin}/.well-known/oauth-protected-resource"` });
   }
   const url = new URL(req.url);
   const server = createMcpServer({

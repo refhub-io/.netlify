@@ -10,7 +10,7 @@ import { handleApproveProposal, handleApproveProposals, handleRejectProposal } f
 import { handleUpdateItemStates } from "./routes/items-state.js";
 import { API_SCOPES, requireScope } from "./auth.js";
 import { getUserSupabase } from "./userJwt.js";
-import { errorResponse } from "./http.js";
+import { errorResponse, json } from "./http.js";
 import { validateRequest } from "./schemas/validate.js";
 import * as tagSchemas from "./schemas/tags.js";
 import * as sectionSchemas from "./schemas/sections.js";
@@ -21,6 +21,8 @@ import * as inboxSchemas from "./schemas/inbox.js";
 import * as pdfSchemas from "./schemas/pdf.js";
 import * as accountSchemas from "./schemas/account.js";
 import * as bibbiSchemas from "./schemas/bibbi.js";
+import * as oauthSchemas from "./schemas/oauth.js";
+import { approveRequest, consentRequest, denyRequest } from "./oauth/server.js";
 import { DISCOVERY_SCHEMAS } from "./schemas/discovery.js";
 import { handleListGlobalAudit, handleListVaultAudit } from "./routes/audit.js";
 import { handleExportVault } from "./routes/export.js";
@@ -83,6 +85,17 @@ import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDe
 /** The discovery routes under /semantic-scholar/ (related and cited-by are aliases). */
 const DISCOVERY_ROUTES = ["recommendations", "related", "references", "citations", "cited-by", "lookup", "doi-metadata", "search"];
 
+/**
+ * The OAuth server's { status, body } as an API response: data gets the usual meta, an error the
+ * usual error envelope.
+ * @param {{ status: number; body: any }} out
+ * @param {import('./types.js').RequestContext} context
+ */
+function oauthReply(out, context) {
+  if (out.body?.error) return errorResponse(out.status, out.body.error.code, out.body.error.message, context.requestId, out.body.error.details);
+  return json(out.status, { ...out.body, meta: { request_id: context.requestId } });
+}
+
 /** @type {Route[]} */
 export const SESSION_ROUTES = [
   // Discovery, for a signed-in session (refhub.io#268): the same routes and handlers as for API keys
@@ -91,6 +104,13 @@ export const SESSION_ROUTES = [
     method: "POST", path: `/semantic-scholar/${name}`, enforce: true, ...DISCOVERY_SCHEMAS[/** @type {keyof typeof DISCOVERY_SCHEMAS} */ (name)], scope: API_SCOPES.READ,
     run: ({ supabase, principal, context, event }) => handleSemanticScholarRoute(context, event, principal, supabase, name),
   })),
+  // The consent page for chat apps (refhub's OAuth server): a signed-in user approves or denies.
+  { method: "GET", path: "/oauth/requests/:requestId", enforce: true, ...oauthSchemas.getOAuthRequest, scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: async ({ supabase, context, params }) => oauthReply(await consentRequest(supabase, params.requestId), context) },
+  { method: "POST", path: "/oauth/requests/:requestId/approve", enforce: true, ...oauthSchemas.approveOAuthRequest, scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: async ({ supabase, principal, context, params, event }) => oauthReply(await approveRequest(supabase, principal, params.requestId, JSON.parse(event.body || "{}")), context) },
+  { method: "POST", path: "/oauth/requests/:requestId/deny", enforce: true, ...oauthSchemas.denyOAuthRequest, scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
+    run: async ({ supabase, principal, context, params }) => oauthReply(await denyRequest(supabase, principal, params.requestId), context) },
   { method: "GET", path: "/keys", enforce: true, ...accountSchemas.listApiKeys, scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",
     run: ({ supabase, principal, context }) => handleListApiKeys(supabase, principal, context) },
   { method: "POST", path: "/keys", enforce: true, ...accountSchemas.createApiKey, scope: null, scopeExempt: "session only: a signed-in user isn't limited by scopes",

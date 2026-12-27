@@ -3,11 +3,11 @@ import { errorResponse, json, parseJsonBody } from "../http.js";
 
 // API keys and the vaults they are restricted to, without the hash.
 export const API_KEY_SELECT =
-  "id, owner_user_id, created_by, label, description, key_prefix, scopes, expires_at, revoked_at, last_used_at, created_at, api_key_vaults(vault_id)";
+  "id, owner_user_id, created_by, label, description, key_prefix, scopes, expires_at, revoked_at, last_used_at, created_at, oauth_client_id, api_key_vaults(vault_id)";
 
 /**
  * @param {Pick<import('../types.js').Row<'api_keys'>, 'id' | 'owner_user_id' | 'created_by' | 'label' | 'description' | 'key_prefix' | 'scopes' | 'expires_at' | 'revoked_at' | 'last_used_at' | 'created_at'>
- *   & { api_key_vaults?: { vault_id: string }[] | null }} record
+ *   & { oauth_client_id?: string | null; api_key_vaults?: { vault_id: string }[] | null }} record
  */
 export function serializeApiKeyRecord(record) {
   return {
@@ -23,6 +23,7 @@ export function serializeApiKeyRecord(record) {
     last_used_at: record.last_used_at,
     created_at: record.created_at,
     vault_ids: (record.api_key_vaults || []).map((entry) => entry.vault_id),
+    oauth_client_id: record.oauth_client_id ?? null,
   };
 }
 
@@ -30,7 +31,7 @@ export function serializeApiKeyRecord(record) {
  * @param {unknown} scopes
  * @returns {{ value: string[]; error?: undefined; message?: undefined } | { error: 'invalid_scopes'; message: string; value?: undefined }}
  */
-function normalizeRequestedScopes(scopes) {
+export function normalizeRequestedScopes(scopes) {
   if (!Array.isArray(scopes) || scopes.length === 0) {
     return { error: "invalid_scopes", message: "Body must include a non-empty scopes array" };
   }
@@ -80,7 +81,7 @@ function normalizeExpiresAt(expiresAt) {
  * @returns {Promise<{ value: string[]; error?: undefined; message?: undefined; details?: undefined }
  *   | { error: 'invalid_vault_ids'; message: string; details: string[]; value?: undefined }>}
  */
-async function resolveManagedVaultIds(supabase, userId, requestedVaultIds) {
+export async function resolveManagedVaultIds(supabase, userId, requestedVaultIds) {
   const uniqueVaultIds = [...new Set(requestedVaultIds)];
   if (uniqueVaultIds.length === 0) {
     return { value: [] };
@@ -202,69 +203,17 @@ export async function handleCreateApiKey(supabase, principal, context, event) {
     });
   }
 
-  let createdKey = null;
-  let rawKey = null;
-
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const generated = createApiKeySecret();
-    rawKey = generated.rawKey;
-
-    const insertResult = await supabase
-      .from("api_keys")
-      .insert({
-        owner_user_id: principal.userId,
-        created_by: principal.userId,
-        label,
-        description: body.description?.trim() || null,
-        key_prefix: generated.keyPrefix,
-        key_hash: hashManagedApiKey(generated.rawKey),
-        scopes: scopesResult.value,
-        expires_at: expiresAtResult.value,
-      })
-      .select("id")
-      .single();
-
-    if (!insertResult.error) {
-      createdKey = insertResult.data;
-      break;
-    }
-
-    if (insertResult.error.code !== "23505") {
-      throw insertResult.error;
-    }
-  }
-
-  if (!createdKey || !rawKey) {
-    return errorResponse(500, "api_key_generation_failed", "Failed to generate a unique API key", context.requestId);
-  }
-
-  if (managedVaultIds.value.length > 0) {
-    const vaultInsertResult = await supabase.from("api_key_vaults").insert(
-      managedVaultIds.value.map((vaultId) => ({
-        api_key_id: createdKey.id,
-        vault_id: vaultId,
-      })),
-    );
-
-    if (vaultInsertResult.error) {
-      const rollbackResult = await supabase.from("api_keys").delete().eq("id", createdKey.id);
-      if (rollbackResult.error) {
-        console.error("API key vault restriction rollback failed", {
-          requestId: context.requestId,
-          keyId: createdKey.id,
-          code: vaultInsertResult.error.code,
-        });
-        return errorResponse(
-          500,
-          "api_key_partial_failure",
-          "API key creation failed after partial writes; manual reconciliation may be required",
-          context.requestId,
-        );
-      }
-
-      throw vaultInsertResult.error;
-    }
-  }
+  const made = await createManagedKey(supabase, {
+    userId: principal.userId,
+    label,
+    description: body.description?.trim() || null,
+    scopes: scopesResult.value,
+    expiresAt: expiresAtResult.value,
+    vaultIds: managedVaultIds.value,
+  });
+  if (!made.ok) return errorResponse(500, made.code, made.message, context.requestId);
+  const createdKey = { id: made.id };
+  const rawKey = made.rawKey;
 
   const storedKey = await fetchManagedApiKey(supabase, createdKey.id, principal.userId);
   if (!storedKey) {
@@ -278,6 +227,64 @@ export async function handleCreateApiKey(supabase, principal, context, event) {
       request_id: context.requestId,
     },
   });
+}
+
+/**
+ * Makes a key: the api_keys row (with a fresh secret) and its vault limits, the vault rows taken back
+ * out if they can't be written. For a connected app (oauthClientId), the user's previous key for that
+ * app is revoked first: one active key per user per app. The scopes and vaults must be checked already.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {{ userId: string; label: string; description?: string | null; scopes: string[]; expiresAt?: string | null; vaultIds?: string[]; oauthClientId?: string | null }} options
+ * @returns {Promise<{ ok: true; id: string; rawKey: string } | { ok: false; code: string; message: string }>}
+ */
+export async function createManagedKey(supabase, { userId, label, description = null, scopes, expiresAt = null, vaultIds = [], oauthClientId = null }) {
+  if (oauthClientId) {
+    const revoked = await supabase.from("api_keys").update({ revoked_at: new Date().toISOString() })
+      .eq("owner_user_id", userId).eq("oauth_client_id", oauthClientId).is("revoked_at", null);
+    if (revoked.error) throw revoked.error;
+  }
+  /** @type {{ id: string } | null} */
+  let created = null;
+  let rawKey = "";
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const generated = createApiKeySecret();
+    rawKey = generated.rawKey;
+    const insertResult = await supabase
+      .from("api_keys")
+      .insert({
+        owner_user_id: userId,
+        created_by: userId,
+        label,
+        description,
+        key_prefix: generated.keyPrefix,
+        key_hash: hashManagedApiKey(generated.rawKey),
+        scopes,
+        expires_at: expiresAt,
+        ...(oauthClientId ? { oauth_client_id: oauthClientId } : {}),
+      })
+      .select("id")
+      .single();
+    if (!insertResult.error) { created = /** @type {{ id: string }} */ (insertResult.data); break; }
+    // 23505 on the key's prefix or hash: try a new secret. On the one-per-app index: a concurrent approval won.
+    if (insertResult.error.code !== "23505") throw insertResult.error;
+    if (oauthClientId && /one_active_per_app/.test(String(insertResult.error.message ?? ""))) {
+      return { ok: false, code: "app_key_conflict", message: "This app was just approved again; try once more" };
+    }
+  }
+  if (!created) return { ok: false, code: "api_key_generation_failed", message: "Failed to generate a unique API key" };
+
+  if (vaultIds.length > 0) {
+    const vaultInsertResult = await supabase.from("api_key_vaults").insert(vaultIds.map((vaultId) => ({ api_key_id: /** @type {{ id: string }} */ (created).id, vault_id: vaultId })));
+    if (vaultInsertResult.error) {
+      const rollbackResult = await supabase.from("api_keys").delete().eq("id", created.id);
+      if (rollbackResult.error) {
+        console.error("API key vault restriction rollback failed", { keyId: created.id, code: vaultInsertResult.error.code });
+        return { ok: false, code: "api_key_partial_failure", message: "API key creation failed after partial writes; manual reconciliation may be required" };
+      }
+      throw vaultInsertResult.error;
+    }
+  }
+  return { ok: true, id: created.id, rawKey };
 }
 
 /** What a key can never change: a different scope, expiry or vault limit needs a new key. */

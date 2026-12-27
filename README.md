@@ -47,10 +47,6 @@ POST   /api/v1/bibbi/proposals/:id/reject
 POST   /api/v1/bibbi/conversations/:id/proposals/approve
 POST   /bibbi/turn                      ← streaming relay (functions/bibbi-turn.mjs), NDJSON
 
-removed in 3.0.0 (refhub-io/refhub.io#268), answering 410 route_removed: the root discovery routes
-/api/v1/recommendations, /references, /citations, /lookup, /doi-metadata and /search (POST; GET /api/v1/search
-is the search across all papers)
-
 GET    /api/v1/google-drive
 POST   /api/v1/google-drive/connect
 POST   /api/v1/google-drive/folder
@@ -367,7 +363,7 @@ auth: supabase session jwt. permanently deletes a key owned by the authenticated
 
 ### `POST /api/v1/semantic-scholar/recommendations` · `…/references` · `…/citations`
 
-auth: an api key (`vaults:read`) or a signed-in supabase session. until 3.0.0 these lived at the api root (`/api/v1/<name>`) for sessions only; those paths now answer `410 route_removed`.
+auth: an api key (`vaults:read`) or a signed-in supabase session.
 
 proxies semantic scholar server-side. applies lightweight per-user rate limiting; may return `429 rate_limit_exceeded`. upstream failures returned as sanitized errors.
 
@@ -405,7 +401,7 @@ response shape (recommendations · references · citations):
 
 ### `POST /api/v1/semantic-scholar/lookup`
 
-auth: an api key (`vaults:read`) or a signed-in supabase session. until 3.0.0 these lived at the api root (`/api/v1/<name>`) for sessions only; those paths now answer `410 route_removed`.
+auth: an api key (`vaults:read`) or a signed-in supabase session.
 
 resolves a DOI or title to a Semantic Scholar paper id. DOI lookups are normalized to `DOI:<doi>` locally; title lookups proxy Semantic Scholar paper search.
 
@@ -428,7 +424,7 @@ response:
 
 ### `POST /api/v1/semantic-scholar/search`
 
-auth: an api key (`vaults:read`) or a signed-in supabase session. until 3.0.0 these lived at the api root (`/api/v1/<name>`) for sessions only; those paths now answer `410 route_removed`.
+auth: an api key (`vaults:read`) or a signed-in supabase session.
 
 server-side Semantic Scholar topic/paper search for empty-vault discovery. Uses Semantic Scholar `/graph/v1/paper/search/bulk` with compact paper fields and `citationCount:desc` sorting. Applies the same per-user Semantic Scholar rate limit, timeout, cache, stale-cache fallback on upstream 429, and sanitized error shape as the other Semantic Scholar routes.
 
@@ -443,7 +439,7 @@ server-side Semantic Scholar topic/paper search for empty-vault discovery. Uses 
 
 ### `POST /api/v1/semantic-scholar/doi-metadata`
 
-auth: an api key (`vaults:read`) or a signed-in supabase session. until 3.0.0 these lived at the api root (`/api/v1/<name>`) for sessions only; those paths now answer `410 route_removed`.
+auth: an api key (`vaults:read`) or a signed-in supabase session.
 
 resolves a DOI against CrossRef, then OpenAlex, then Semantic Scholar, and returns structured metadata, with `volume`, `issue` and `pages` when the provider has them; `meta.provider` says which answered. applies per-user rate limiting; may return `429 rate_limit_exceeded`. results cached briefly in-process.
 
@@ -647,13 +643,13 @@ Imports don't create a paper the vault already has. The rule is the web app's: t
 
 ### `GET /api/v1/vaults/:vaultId/search`
 
-Lists the vault's papers matching every filter given, `vaults:read`. `q`: words — papers with every word (filler words ignored, parts of words match) in the title, abstract, venue, authors or keywords, best first; when none has them all, those with the most. `author`: part of one author's name, in any case and word order, accents ignored (`smith` and `john smith` find "Smith, John"). `year`. `doi`: the DOI, ignoring case and any `https://doi.org/` or `doi:` prefix (a DOI containing `*` is matched exactly). `tag` (or `tag_id`): papers with that tag. `type`: the publication type. Paged with `page` and `per_page` (or `limit`): 25 by default, at most 100. `sort` (`created_at`, `updated_at`, `year`, `title`) and `order` (`asc`, else descending).
+Lists the vault's papers matching every filter given, `vaults:read`. `q`: words — papers with every word (filler words ignored, parts of words match) in the title, abstract, venue, authors or keywords: the same matching as the web app's vault view (refhub.io's `vault_paper_matches`), so both list the same papers. `author`: part of one author's name, in any case and word order, accents ignored (`smith` and `john smith` find "Smith, John"). `year`. `doi`: the DOI, ignoring case and any `https://doi.org/` or `doi:` prefix (a DOI containing `*` is matched exactly). `tag` (or `tag_id`): papers with that tag. `type`: the publication type. Paged with `page` and `per_page` (or `limit`): 25 by default, at most 100. `sort` (`created_at`, `updated_at`, `year`, `title`) and `order` (`asc`, else descending).
 
 ### `GET /api/v1/search`
 
 Searches every paper you can read, `vaults:read`: your library, your vaults and vaults shared with you, one entry per paper (the web app's All papers, through refhub.io's `list_library_papers`). Each entry carries the paper's fields, `is_library_record` (your own library paper, or a vault copy standing in for one you can't read), `vaults` (`{ id, name }` of each vault holding a copy), `copies` (`{ id, vault_id }`: the item ids to use with the vault routes), `tag_ids` and `relation_count`.
 
-- filters as the vault search: `q` (papers with **every** word in the title, abstract, venue, authors or keywords; unlike the vault search there is no "most words" fallback), `author` (each word must appear among the authors, any order), `year`, `doi` (case and a `https://doi.org/` or `doi:` prefix ignored), `tag`, `type`;
+- filters as the vault search: `q` (papers with every word in the title, abstract, venue, authors or keywords, as in the web app), `author` (each word must appear among the authors, any order), `year`, `doi` (case and a `https://doi.org/` or `doi:` prefix ignored), `tag`, `type`;
 - `sort` (`created_at`, `year`, `title`) and `order` (`asc`, else descending);
 - paged by cursor: `per_page` (25 by default, at most 100), then `cursor=<meta.next_cursor>` for the next page until `meta.next_cursor` is `null`. `meta.total` counts every match;
 - `meta.scope` says what was searched: `{ "vaults": "all" }`, or for a key limited to some vaults `{ "vault_ids": [...], "note": "..." }`. Such a key sees only the copies in its vaults: never a library record, a paper in no vault, or another vault's id.

@@ -171,22 +171,8 @@ describe("semantic-scholar API-key routes", () => {
   });
 });
 
-// API 3.0.0 (refhub.io#268): the legacy root discovery routes are gone.
-describe("the removed legacy root discovery routes", () => {
-  it.each(["recommendations", "references", "citations", "lookup", "doi-metadata", "search"])("POST /api/v1/%s answers 410 with the new path, before any auth", async (name) => {
-    vi.mocked(authenticateApiKey).mockReset();
-    vi.mocked(authenticateManagementUser).mockReset();
-    for (const headers of [{ authorization: "Bearer eyJ.session.jwt" }, { authorization: "Bearer rhk_test_secret" }, {}]) {
-      const res = await handler(makeEvent(`/api/v1/${name}`, {}, headers));
-      expect(res.statusCode).toBe(410);
-      const body = JSON.parse(res.body);
-      expect(body.error.code).toBe("route_removed");
-      expect(body.error.details).toEqual({ use: `/api/v1/semantic-scholar/${name}` });
-    }
-    expect(authenticateApiKey).not.toHaveBeenCalled();
-    expect(authenticateManagementUser).not.toHaveBeenCalled();
-  });
-
+// API 3.21.0: the root discovery paths' 410 signposts (removed routes since 3.0.0) are gone too.
+describe("the root paths", () => {
   it("leaves GET /api/v1/search to the search across all papers (refhub-io/.netlify#102)", async () => {
     vi.mocked(authenticateApiKey).mockResolvedValue({ supabase: makeMockSupabase(), principal: makeApiKeyPrincipal({ scopes: ["vaults:read"] }) });
     const res = await handler({ ...makeEvent("/api/v1/search", undefined), httpMethod: "GET", body: null });

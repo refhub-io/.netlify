@@ -386,21 +386,6 @@ async function handleSemanticScholarPaperRoute(context, event, principal, supaba
 }
 
 /**
- * The legacy root discovery paths (/lookup, /search, …), removed in 3.0.0: the handler answers 410.
- * @param {string[]} route
- */
-export function isLegacySemanticScholarRoute(route) {
-  return route.length === 1 && [
-    "recommendations",
-    "references",
-    "citations",
-    "lookup",
-    "doi-metadata",
-    "search",
-  ].includes(route[0]);
-}
-
-/**
  * @param {string[]} route
  */
 export function isApiKeySemanticScholarRoute(route) {

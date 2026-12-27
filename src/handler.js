@@ -24,7 +24,6 @@ import {
   isVaultItemPdfUploadRoute,
   rejectRawPdfBodyIfPresent,
 } from "./routes/pdf.js";
-import { isLegacySemanticScholarRoute } from "./routes/semantic-scholar.js";
 import { API_KEY_ROUTES, SESSION_ROUTES, matchRoute, runRoute } from "./router.js";
 import { buildRouteList } from "./routeList.js";
 import { buildOpenApi } from "./openapi.js";
@@ -201,17 +200,6 @@ export async function handler(event) {
 
     if (route.length === 2 && route[0] === "google-drive" && route[1] === "callback" && event.httpMethod === "GET") {
       return withCors(await handleGoogleDriveCallback(context, event), corsHeaders);
-    }
-
-    // The legacy root discovery routes went in 3.0.0 (refhub.io#268). Before any auth, so a page
-    // still running an older web app, or any other old client, is told where they moved. They were
-    // all POST: GET /search is the search across all papers (src/routes/library-search.js).
-    if (isLegacySemanticScholarRoute(route) && event.httpMethod !== "GET") {
-      const replacement = `/api/v1/semantic-scholar/${route[0]}`;
-      return withCors(
-        errorResponse(410, "route_removed", `POST /api/v1/${route[0]} was removed in API 3.0.0; use POST ${replacement}`, context.requestId, { use: replacement }),
-        corsHeaders,
-      );
     }
 
     const authorization = event.headers?.authorization || event.headers?.Authorization || null;

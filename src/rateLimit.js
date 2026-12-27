@@ -76,7 +76,8 @@ export async function checkRateLimit(principal, method, route, requestId) {
 
 /**
  * The 429 for an address over a fixed limit on an unauthenticated endpoint (the OAuth server's
- * registration and token exchange), or null to go ahead. Follows the same mode as the API's limits.
+ * registration, authorize and token exchange), or null to go ahead. Refuses in "log" mode too:
+ * nothing else protects these. Only "off" (tests, local runs) turns it off.
  * @param {string} ip
  * @param {string} name which endpoint
  * @param {number} max requests per window
@@ -98,10 +99,6 @@ export async function checkIpRateLimit(ip, name, max, windowMs = 60_000) {
     return null;
   }
   if (!row || row.allowed) return null;
-  if (mode === "log") {
-    console.warn("IP rate limit would refuse this request", { name, count: row.request_count, limit: max });
-    return null;
-  }
   return {
     statusCode: 429,
     headers: { "content-type": "application/json", "retry-after": String(row.retry_after_seconds), "access-control-allow-origin": "*" },

@@ -16,11 +16,12 @@ export const getOAuthRequest = {
       properties: {
         id: uuid,
         client_name: { type: "string", description: "the name the app registered with: not verified" },
-        redirect_host: { type: "string", description: "where the browser goes back to" },
+        redirect_host: { type: "string", description: "where the browser goes back to: the app's real identity" },
+        verified: { type: "boolean", description: "the return host is a known chat app's (claude.ai, chatgpt.com); never decided by the name" },
         status: { type: "string", enum: ["pending", "approved", "denied", "exchanged", "expired"] },
         expires_at: { type: "string" },
       },
-      required: ["id", "client_name", "redirect_host", "status"],
+      required: ["id", "client_name", "redirect_host", "verified", "status"],
     }),
   },
 };

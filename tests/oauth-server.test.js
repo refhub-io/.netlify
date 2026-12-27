@@ -58,7 +58,7 @@ describe("discovery", () => {
 describe("redirect addresses", () => {
   it("take https, or http only for this machine, and never a fragment", () => {
     for (const ok of [REDIRECT, "https://chatgpt.com/connector_platform_oauth_redirect", "http://localhost:6274/cb", "http://127.0.0.1/cb"]) expect(oauth.validRedirectUri(ok), ok).toBe(true);
-    for (const bad of ["http://evil.example/cb", "https://x.example/cb#frag", "javascript:alert(1)", "ftp://x/y", "not a url", ""]) expect(oauth.validRedirectUri(bad), bad).toBe(false);
+    for (const bad of ["http://evil.example/cb", "https://x.example/cb#frag", "javascript:alert(1)", "ftp://x/y", "not a url", "", `https://a.example/${"x".repeat(2050)}`]) expect(oauth.validRedirectUri(bad).toString(), bad.slice(0, 40)).toBe("false");
   });
 });
 
@@ -98,14 +98,14 @@ describe("authorize", () => {
     expect(db.tables.oauth_requests).toHaveLength(0);
   });
 
-  it("other mistakes go back to the app with error and state", async () => {
+  it("other mistakes get the error page too, never a redirect (registration is open: no open redirect)", async () => {
     const db = world();
-    for (const [over, error] of [[{ response_type: "token" }, "unsupported_response_type"], [{ code_challenge: undefined }, "invalid_request"], [{ code_challenge_method: "plain" }, "invalid_request"]]) {
+    for (const over of [{ response_type: "token" }, { code_challenge: undefined }, { code_challenge_method: "plain" }, { code_challenge: "short" }]) {
       const out = await oauth.startAuthorization(db, startQuery(over), { appBaseUrl: APP });
-      const url = new URL(out.location);
-      expect(`${url.origin}${url.pathname}`).toBe(REDIRECT);
-      expect([url.searchParams.get("error"), url.searchParams.get("state")]).toEqual([error, "st-1"]);
+      expect(out.type, JSON.stringify(over)).toBe("error");
+      expect(out.location).toBeUndefined();
     }
+    expect(db.tables.oauth_requests).toHaveLength(0);
   });
 
   it("starting one clears sign-ins that expired over a day ago", async () => {
@@ -132,7 +132,17 @@ describe("the consent page's routes", () => {
     const db = world();
     const id = await start(db);
     const out = await oauth.consentRequest(db, id);
-    expect(out.body.data).toMatchObject({ id, client_name: "Claude", redirect_host: "claude.ai", status: "pending" });
+    expect(out.body.data).toMatchObject({ id, client_name: "Claude", redirect_host: "claude.ai", verified: true, status: "pending" });
+  });
+
+  it("an app is verified only by a known return host, never by its name", async () => {
+    const db = world();
+    db.tables.oauth_clients.push({ client_id: "rhc_fake", client_name: "Claude", redirect_uris: ["https://claude-ai.attacker.net/cb"] });
+    const out = await oauth.startAuthorization(db, startQuery({ client_id: "rhc_fake", redirect_uri: "https://claude-ai.attacker.net/cb" }), { appBaseUrl: APP });
+    const id = new URL(out.location).searchParams.get("request");
+    expect((await oauth.consentRequest(db, id)).body.data).toMatchObject({ client_name: "Claude", redirect_host: "claude-ai.attacker.net", verified: false });
+    for (const host of ["claude.ai", "chatgpt.com", "chat.openai.com"]) expect(oauth.isVerifiedHost(host), host).toBe(true);
+    for (const host of ["claude.ai.evil.net", "evilclaude.ai", "localhost:6274"]) expect(oauth.isVerifiedHost(host), host).toBe(false);
   });
 
   it("approving stores the choice and a hashed code, and sends the browser back with code and state", async () => {
@@ -178,7 +188,7 @@ describe("the token exchange", () => {
     expect(out.body).toMatchObject({ token_type: "Bearer", scope: "vaults:read vaults:write" });
     expect(out.body.access_token).toMatch(/^rhk_/);
     const key = db.tables.api_keys[0];
-    expect(key).toMatchObject({ owner_user_id: USER, oauth_client_id: "rhc_claude", scopes: ["vaults:read", "vaults:write"], label: "Claude (connected app)" });
+    expect(key).toMatchObject({ owner_user_id: USER, oauth_client_id: "rhc_claude", scopes: ["vaults:read", "vaults:write"], label: "Claude via claude.ai (connected app)" });
     expect(db.tables.api_key_vaults).toEqual([expect.objectContaining({ api_key_id: key.id, vault_id: V1 })]);
     expect(db.tables.oauth_requests.find((r) => r.id === id)).toMatchObject({ status: "exchanged", api_key_id: key.id });
   });

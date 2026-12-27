@@ -11,6 +11,13 @@ import { createManagedKey, normalizeRequestedScopes, resolveManagedVaultIds } fr
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const MAX_REDIRECTS = 10;
+const MAX_REDIRECT_LENGTH = 2048;
+// Chat apps known by where they send the browser back: only these show as verified on the consent
+// page. A name is whatever an app registered with, so it never verifies anything.
+const VERIFIED_HOSTS = ["claude.ai", "chatgpt.com", "chat.openai.com"];
+
+/** Whether a return host belongs to a known chat app (exact host, no subdomains). @param {string} host */
+export const isVerifiedHost = (host) => VERIFIED_HOSTS.includes(host);
 
 /** RFC 9728: what /mcp is, and who signs people in to it. @param {string} origin */
 export const protectedResourceMetadata = (origin) => ({
@@ -35,7 +42,7 @@ export const authServerMetadata = (origin) => ({
 
 /** A redirect address an app may register: https, or http on this machine only; no fragment. @param {unknown} uri */
 export function validRedirectUri(uri) {
-  if (typeof uri !== "string" || !uri) return false;
+  if (typeof uri !== "string" || !uri || uri.length > MAX_REDIRECT_LENGTH) return false;
   let url;
   try { url = new URL(uri); } catch { return false; }
   if (url.hash) return false;
@@ -90,8 +97,7 @@ export async function registerClient(db, body) {
 
 /**
  * GET /oauth/authorize: check the request, store it, and send the browser to refhub.io's consent page.
- * An unknown app or a redirect it didn't register gets an error page, never a redirect (no open
- * redirect); other mistakes go back to the app's redirect with error and state.
+ * Any mistake gets an error page, never a redirect.
  * @param {import('../types.js').Supabase} db
  * @param {Record<string, string | undefined>} q
  * @param {{ appBaseUrl: string }} options
@@ -104,15 +110,16 @@ export async function startAuthorization(db, q, { appBaseUrl }) {
   if (error) throw error;
   if (!client) return { type: "error", status: 400, message: "This app isn't registered with refhub." };
   if (!(client.redirect_uris ?? []).includes(redirectUri)) return { type: "error", status: 400, message: "This app's return address doesn't match the one it registered." };
-  const back = (/** @type {string} */ code, /** @type {string} */ description) => ({ type: /** @type {const} */ ("redirect"), location: withParams(redirectUri, { error: code, error_description: description, state: q.state }) });
-  if (q.response_type !== "code") return back("unsupported_response_type", "only response_type=code");
-  if (!q.code_challenge || q.code_challenge_method !== "S256") return back("invalid_request", "PKCE is required: code_challenge with code_challenge_method=S256");
-  if (!/^[A-Za-z0-9_-]{43,128}$/.test(String(q.code_challenge))) return back("invalid_request", "code_challenge is not an S256 challenge");
+  // Registration is open, so the app's redirect is unverified: errors show refhub's page rather than
+  // redirecting there (RFC 9700 §4.11.2), or the authorize link would be an open redirect.
+  const fail = (/** @type {string} */ message) => ({ type: /** @type {const} */ ("error"), status: 400, message });
+  if (q.response_type !== "code") return fail("This app asked for a kind of sign-in refhub doesn't offer (response_type must be code).");
+  if (q.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43,128}$/.test(String(q.code_challenge ?? ""))) return fail("This app didn't send a valid PKCE challenge (S256), which refhub requires.");
   // Sign-ins that ended over a day ago are no use to anyone: clear them as new ones start.
   const { error: cleanupError } = await db.from("oauth_requests").delete().lt("expires_at", new Date(Date.now() - 86400_000).toISOString());
   if (cleanupError) console.error("oauth: clearing old sign-ins failed", { code: cleanupError.code });
   const { data: row, error: insertError } = await db.from("oauth_requests")
-    .insert({ client_id: clientId, redirect_uri: redirectUri, state: q.state ?? null, code_challenge: q.code_challenge, status: "pending", expires_at: new Date(Date.now() + CODE_TTL_MS).toISOString() })
+    .insert({ client_id: clientId, redirect_uri: redirectUri, state: q.state ?? null, code_challenge: String(q.code_challenge), status: "pending", expires_at: new Date(Date.now() + CODE_TTL_MS).toISOString() })
     .select("id").single();
   if (insertError) throw insertError;
   return { type: "redirect", location: withParams(`${appBaseUrl.replace(/\/$/, "")}/oauth/consent`, { request: /** @type {any} */ (row).id }) };
@@ -149,7 +156,7 @@ export async function consentRequest(db, id) {
   const expired = new Date(data.expires_at).getTime() <= Date.now();
   return {
     status: 200,
-    body: { data: { id: data.id, client_name: client?.client_name ?? "an unnamed app", redirect_host: new URL(data.redirect_uri).host, status: expired && data.status === "pending" ? "expired" : data.status, expires_at: data.expires_at } },
+    body: { data: { id: data.id, client_name: client?.client_name ?? "an unnamed app", redirect_host: new URL(data.redirect_uri).host, verified: isVerifiedHost(new URL(data.redirect_uri).host), status: expired && data.status === "pending" ? "expired" : data.status, expires_at: data.expires_at } },
   };
 }
 
@@ -218,7 +225,8 @@ export async function exchangeCode(db, body) {
   const { data: client } = await db.from("oauth_clients").select("client_name").eq("client_id", clientId).maybeSingle();
   const made = await createManagedKey(db, {
     userId: /** @type {string} */ (request.user_id),
-    label: `${client?.client_name ?? "an unnamed app"} (connected app)`,
+    // The return host too: an app can call itself anything, the host tells two "Claude"s apart.
+    label: `${(client?.client_name ?? "an unnamed app").slice(0, 80)} via ${new URL(redirectUri).host} (connected app)`,
     scopes: /** @type {string[]} */ (request.scopes ?? []),
     vaultIds: /** @type {string[]} */ (request.vault_ids ?? []),
     oauthClientId: clientId,

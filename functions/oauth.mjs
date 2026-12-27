@@ -14,9 +14,13 @@ const page = (/** @type {number} */ status, /** @type {string} */ message) => ne
   `<!doctype html><meta charset="utf-8"><title>refhub sign-in</title><body style="font-family:system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.2rem">refhub can't continue this sign-in</h1><p>${escape(message)}</p><p>Go back to the app and try connecting again.</p></body>`,
   { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
 );
-/** A form or JSON body, as an object. @param {Request} req */
+const MAX_BODY_BYTES = 16 * 1024;
+class TooLarge extends Error {}
+/** A form or JSON body, as an object; over 16 KB throws TooLarge. @param {Request} req */
 async function bodyOf(req) {
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) throw new TooLarge();
   const text = await req.text();
+  if (Buffer.byteLength(text) > MAX_BODY_BYTES) throw new TooLarge();
   if ((req.headers.get("content-type") ?? "").includes("application/x-www-form-urlencoded")) return Object.fromEntries(new URLSearchParams(text));
   try { return text ? JSON.parse(text) : null; } catch { return null; }
 }
@@ -65,6 +69,7 @@ export default async function oauth(req, context) {
     }
     return json(404, { error: "not_found" });
   } catch (caught) {
+    if (caught instanceof TooLarge) return json(413, { error: "invalid_request", error_description: "the body is over 16 KB" });
     const error = /** @type {{ code?: string; message?: string }} */ (caught);
     console.error("oauth endpoint failed", { path, code: error?.code, message: error?.message });
     return path === "/oauth/authorize" ? page(500, "Something went wrong on refhub's side.") : json(500, { error: "server_error" });

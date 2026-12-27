@@ -179,9 +179,10 @@ claude mcp add --transport http refhub https://refhub-api.netlify.app/mcp --head
 
 - **Discovery:** `GET /.well-known/oauth-protected-resource` (also `…/mcp`) and `GET /.well-known/oauth-authorization-server` (RFC 9728, RFC 8414). They name the deploy's own address (`REFHUB_API_BASE_URL`, else Netlify's `URL`), never the request's Host.
 - **`POST /oauth/register`:** dynamic client registration (RFC 7591), public clients only: 1 to 10 redirect addresses, https or http on localhost, matched exactly later.
-- **`GET /oauth/authorize`:** the code flow with **PKCE S256 required**. An unknown app or a redirect it didn't register gets an error page, never a redirect. Otherwise the sign-in is stored for 10 minutes and the browser goes to `refhub.io/oauth/consent`.
+- **`GET /oauth/authorize`:** the code flow with **PKCE S256 required**. Any mistake gets an error page, never a redirect (registration is open, so an app's redirect is unverified). Otherwise the sign-in is stored for 10 minutes and the browser goes to `refhub.io/oauth/consent`.
 - **`POST /oauth/token`:** the code with the PKCE verifier, form or JSON. A code works once, is stored only as a hash and lasts 10 minutes. The access token is the new key's secret; no refresh token, it lasts until revoked. Approving the same app again replaces its key.
-- **Rate limits per IP:** registration 10, authorize 30, token 30 a minute (`REFHUB_API_RATE_LIMIT_MODE` applies).
+- **Limits per IP:** registration 10, authorize 30, token 30 a minute. They refuse even in `log` mode; only `off` disables them. Bodies are capped at 16 KB.
+- **Names aren't trusted:** the consent page marks an app verified only by its return host (claude.ai, chatgpt.com); keys are labelled with the host.
 - **The consent page's routes** (`/api/v1/oauth/requests/…`) take a signed-in session, never a key.
 
 ## // structure

@@ -53,6 +53,14 @@ describe("the address it names", () => {
   });
 });
 
+describe("unauthenticated limits", () => {
+  it("refuse a body over 16 KB before reading it", async () => {
+    const res = await req("/oauth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "x".repeat(17000), redirect_uris: [REDIRECT] }) });
+    expect(res.status).toBe(413);
+    expect(db.tables.oauth_clients).toHaveLength(1);
+  });
+});
+
 describe("registration and token exchange", () => {
   it("registration takes JSON and answers 201", async () => {
     const res = await req("/oauth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "ChatGPT", redirect_uris: ["https://chatgpt.com/cb"] }) });

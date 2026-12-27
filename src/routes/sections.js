@@ -17,7 +17,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
-import { touchVaultUpdatedAt } from "./utils.js";
+import { touchVaultUpdatedAt, writeFunctionErrorResponse, writesUnavailable } from "./utils.js";
 
 export const SECTION_SELECT = "id, vault_id, name, description, position, created_at, updated_at";
 
@@ -160,4 +160,35 @@ export async function handleDeleteSection(supabase, principal, context, vaultId,
     data: { id: sectionId },
     meta: { request_id: context.requestId, vault_id: vaultId },
   });
+}
+
+/**
+ * POST /vaults/:vaultId/sections/arrange: the owner's sections in one go, through refhub.io's
+ * arrange_sections (one transaction, as the caller). The body is the route's schema: sections in
+ * their new order ({ section_id?, name, description?, item_ids? }) and remove_section_ids.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
+export async function handleArrangeSections(supabase, principal, context, vaultId, event) {
+  const access = await resolveVaultAccess(supabase, principal, vaultId, "owner");
+  if (!access.ok) {
+    return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
+  }
+  if (!(/** @type {any} */ (supabase).actsAsUser)) return writesUnavailable(context.requestId);
+  const parsed = parseJsonBody(event);
+  if (!parsed.ok) {
+    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
+  }
+  const body = parsed.value || {};
+  const { data, error } = await supabase.rpc("arrange_sections", {
+    p_vault_id: vaultId,
+    p_sections: body.sections ?? [],
+    p_remove_section_ids: body.remove_section_ids ?? [],
+  });
+  if (error) return writeFunctionErrorResponse(error, context.requestId);
+  await touchVaultUpdatedAt(supabase, vaultId);
+  return json(200, { data, meta: { request_id: context.requestId, vault_id: vaultId } });
 }

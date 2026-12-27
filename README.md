@@ -96,8 +96,10 @@ PATCH  /api/v1/vaults/:vaultId/tags/:tagId
 DELETE /api/v1/vaults/:vaultId/tags/:tagId
 POST   /api/v1/vaults/:vaultId/tags/attach
 POST   /api/v1/vaults/:vaultId/tags/detach
+POST   /api/v1/vaults/:vaultId/tags/apply
 GET    /api/v1/vaults/:vaultId/sections
 POST   /api/v1/vaults/:vaultId/sections
+POST   /api/v1/vaults/:vaultId/sections/arrange
 PATCH  /api/v1/vaults/:vaultId/sections/:sectionId
 DELETE /api/v1/vaults/:vaultId/sections/:sectionId
 GET    /api/v1/vaults/:vaultId/relations
@@ -655,6 +657,42 @@ Searches every paper you can read, `vaults:read`: your library, your vaults and 
 - `meta.scope` says what was searched: `{ "vaults": "all" }`, or for a key limited to some vaults `{ "vault_ids": [...], "note": "..." }`. Such a key sees only the copies in its vaults: never a library record, a paper in no vault, or another vault's id.
 
 The function reads as you, so the route needs the server's user-scoped client; without it (`SUPABASE_JWT_SIGNING_KEY` unset) it answers `503 search_unavailable` rather than an empty list.
+
+### `POST /api/v1/vaults/:vaultId/tags/apply`
+
+Adds and removes tags on 1–50 of a vault's papers in one go (`vaults:write`, editor), through refhub.io's `tag_papers`: all of it happens, or none.
+
+```json
+{ "item_ids": ["<item id>", "<item id>"], "add": ["<tag id>"], "add_names": ["user study"], "remove": ["<tag id>"] }
+```
+
+- Give at least one of `add` (the vault's tag ids), `add_names` or `remove`; at most 10 tags to add (ids and names together) and 10 to remove.
+- A name matches the vault's tag in any case and spacing. One the vault lacks is created there, in the same transaction.
+- Adding a tag a paper already has is fine. Removing a tag a paper doesn't have does nothing.
+- Answers `{ item_ids, added_tag_ids, removed_tag_ids, created: [{ id, name }], links_added, links_removed }`.
+- Errors: `404 item_not_found` (a paper isn't in this vault), `400 invalid_tag_ids` (a tag to add isn't the vault's), `400 invalid_body`, `403 insufficient_vault_access`, `409 vault_archived`, and `503 writes_unavailable` when the server can't act as you (these writes read who is acting).
+
+`POST .../tags/attach` and `.../tags/detach` (one paper) go through the same function, 10 tags a call: a longer list goes in batches of 10, each all or nothing. Attaching tags a paper partly has now adds the rest (API 3.22.0; before, it added none and still answered 200). Their requests and answers are as before; error messages changed wording (e.g. `404`: "A paper isn't in this vault"; `400 invalid_tag_ids` no longer lists the ids).
+
+### `POST /api/v1/vaults/:vaultId/sections/arrange`
+
+The owner's sections in one go (`vaults:admin`, owner), through refhub.io's `arrange_sections`: all of it happens, or none.
+
+```json
+{
+  "sections": [
+    { "name": "methods", "description": "how it was done", "item_ids": ["<item id>"] },
+    { "section_id": "<section id>", "name": "results" }
+  ],
+  "remove_section_ids": ["<section id>"]
+}
+```
+
+- `sections` are in their new order (at most 12, at most 300 papers across them). One without `section_id` is created. One with it is renamed, and described when `description` is given.
+- With `item_ids`, those papers are filed there in that order, and the section's other papers leave it. Without, its papers stay.
+- Sections in `remove_section_ids` are deleted and their papers leave them. Sections not mentioned keep their order after the listed ones. With sections to remove, `sections` may be empty or left out.
+- Answers `{ section_ids, placed, emptied, removed }`.
+- Errors: `404 section_not_found`, `404 item_not_found`, `400 invalid_body` (e.g. a paper listed twice, or a section both kept and removed), `403` for anyone but the owner, `503 writes_unavailable` when the server can't act as you.
 
 ### `GET /api/v1/vaults/:vaultId/sections` · `POST /api/v1/vaults/:vaultId/sections` · `PATCH .../sections/:sectionId` · `DELETE .../sections/:sectionId`
 

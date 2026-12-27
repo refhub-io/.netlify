@@ -34,13 +34,13 @@ import { handleCompletePdfDriveUpload, handleCompletePublicationPdfDriveUpload, 
 import { handleCreateRelation, handleDeleteRelation, handleListRelations, handleUpdateRelation } from "./routes/relations.js";
 import { handleGetVaultChanges, handleGetVaultStats, handleSearchItems } from "./routes/search.js";
 import { handleSearchLibrary } from "./routes/library-search.js";
-import { handleCreateSection, handleDeleteSection, handleListSections, handleUpdateSection } from "./routes/sections.js";
+import { handleArrangeSections, handleCreateSection, handleDeleteSection, handleListSections, handleUpdateSection } from "./routes/sections.js";
 import { handleSemanticScholarRoute } from "./routes/semantic-scholar.js";
 import { handleGetBibbiSettings, handleListBibbiModels, handlePutBibbiSettings } from "./routes/bibbi-settings.js";
 import { handleRunToolCall } from "./routes/bibbi-tool-calls.js";
 import { handlePaperReferences, handlePdfOutline, handlePdfText } from "./routes/pdf-reading.js";
 import { handleCreateConversation, handleDeleteConversation, handleExportConversation, handleGetConversation, handleListConversations, handleRenameConversation } from "./routes/bibbi-conversations.js";
-import { handleAttachTags, handleCreateTag, handleDeleteTag, handleDetachTags, handleListTags, handleUpdateTag } from "./routes/tags.js";
+import { handleApplyTags, handleAttachTags, handleCreateTag, handleDeleteTag, handleDetachTags, handleListTags, handleUpdateTag } from "./routes/tags.js";
 import { handleArchiveVault, handleCreateVault, handleCreateVaultShare, handleDeleteVault, handleDeleteVaultShare, handleListVaultShares, handleListVaults, handleReadVault, handleUpdateVault, handleUpdateVaultShare, handleUpdateVaultVisibility } from "./routes/vaults.js";
 
 /**
@@ -205,6 +205,8 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event, params }) => handleAttachTags(supabase, principal, context, params.vaultId, event) },
   { method: "POST", path: "/vaults/:vaultId/tags/detach", enforce: true, ...tagSchemas.detachTags, scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleDetachTags(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/tags/apply", enforce: true, ...tagSchemas.applyTags, scope: API_SCOPES.WRITE, rls: true,
+    run: ({ supabase, principal, context, event, params }) => handleApplyTags(supabase, principal, context, params.vaultId, event) },
   { method: "PATCH", path: "/vaults/:vaultId/tags/:tagId", enforce: true, ...tagSchemas.updateTag, scope: API_SCOPES.WRITE, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleUpdateTag(supabase, principal, context, params.vaultId, params.tagId, event) },
   { method: "DELETE", path: "/vaults/:vaultId/tags/:tagId", enforce: true, ...tagSchemas.deleteTag, scope: API_SCOPES.WRITE, rls: true,
@@ -213,6 +215,8 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, params }) => handleListSections(supabase, principal, context, params.vaultId) },
   { method: "POST", path: "/vaults/:vaultId/sections", enforce: true, ...sectionSchemas.createSection, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleCreateSection(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/sections/arrange", enforce: true, ...sectionSchemas.arrangeSections, scope: API_SCOPES.ADMIN, rls: true,
+    run: ({ supabase, principal, context, event, params }) => handleArrangeSections(supabase, principal, context, params.vaultId, event) },
   { method: "PATCH", path: "/vaults/:vaultId/sections/:sectionId", enforce: true, ...sectionSchemas.updateSection, scope: API_SCOPES.ADMIN, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleUpdateSection(supabase, principal, context, params.vaultId, params.sectionId, event) },
   { method: "DELETE", path: "/vaults/:vaultId/sections/:sectionId", enforce: true, ...sectionSchemas.deleteSection, scope: API_SCOPES.ADMIN, rls: true,

@@ -4,6 +4,7 @@
  * The single copy of each: src/handler.js only routes, and every route
  * module imports what it needs from here (#45).
  */
+import { errorResponse } from "../http.js";
 
 export const VAULT_SELECT =
   "id, user_id, name, description, color, public_slug, category, abstract, created_at, updated_at, visibility, archived_at, bibbi_allowed";
@@ -485,4 +486,48 @@ export async function loadVaultPaperKeys(supabase, vaultId) {
     },
     add,
   };
+}
+
+/** The codes refhub.io's write functions put at the start of their messages. */
+const WRITE_FUNCTION_CODES = new Set([
+  "insufficient_access", "item_not_found", "section_not_found", "invalid_items", "invalid_tags",
+  "invalid_sections", "invalid_paper",
+]);
+/** The fallback message per database error code, when the message isn't one of the functions' own. */
+const WRITE_FALLBACK = /** @type {Record<string, string>} */ ({
+  "42501": "You can't make this change in this vault",
+  P0002: "Not found in this vault",
+  "22023": "The request has a value this change can't use",
+  "22P02": "An id isn't a valid UUID",
+});
+
+/**
+ * The answer for an error from one of refhub.io's write functions (tag_papers, set_paper_tags,
+ * arrange_sections). Their messages start with a snake_case code ("item_not_found: ..."), which
+ * picks the API code; the rest, as a sentence, is the message. Any other database text (an RLS
+ * message, a table name) is never passed on (#12): those get a fixed message. Codes the functions
+ * don't raise are thrown, as unexpected errors.
+ * @param {{ code?: string; message?: string }} error
+ * @param {string} requestId
+ * @param {{ badInput?: string }} [options] the code for a bad tag (default invalid_body)
+ */
+export function writeFunctionErrorResponse(error, requestId, options = {}) {
+  const code = String(error.code ?? "");
+  if (!(code in WRITE_FALLBACK)) throw error;
+  const match = /^([a-z_]+): (.+)$/s.exec(String(error.message ?? ""));
+  const own = match && WRITE_FUNCTION_CODES.has(match[1]) ? match : null;
+  const prefix = own?.[1] ?? "";
+  const text = own ? own[2].charAt(0).toUpperCase() + own[2].slice(1) : WRITE_FALLBACK[code];
+  if (code === "42501") return errorResponse(403, "insufficient_vault_access", text, requestId);
+  if (code === "P0002") return errorResponse(404, prefix === "section_not_found" ? "section_not_found" : "item_not_found", text, requestId);
+  return errorResponse(400, prefix === "invalid_tags" && options.badInput ? options.badInput : "invalid_body", text, requestId);
+}
+
+/**
+ * The 503 for a write that needs the server to act as the caller (refhub.io's write functions read
+ * auth.uid()), when it can't: without the signing key routes fall back to the service role.
+ * @param {string} requestId
+ */
+export function writesUnavailable(requestId) {
+  return errorResponse(503, "writes_unavailable", "This change needs the server to act as you, and it can't right now", requestId);
 }

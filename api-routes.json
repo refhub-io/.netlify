@@ -801,6 +801,15 @@
       "deprecated": null
     },
     {
+      "method": "POST",
+      "path": "/vaults/:vaultId/sections/arrange",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:admin",
+      "deprecated": null
+    },
+    {
       "method": "GET",
       "path": "/vaults/:vaultId/shares",
       "auth": [
@@ -875,6 +884,15 @@
     {
       "method": "PATCH",
       "path": "/vaults/:vaultId/tags/:tagId",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:write",
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/vaults/:vaultId/tags/apply",
       "auth": [
         "api_key"
       ],

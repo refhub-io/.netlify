@@ -125,8 +125,9 @@ describe("PATCH /vaults/:vaultId/items/:itemId — bibliographic rollup", () => 
     );
   });
 
-  it("does not call the RPC when the PATCH only touches tag_ids", async () => {
+  it("a PATCH of only tag_ids sets the tags with set_paper_tags (one transaction), not the rollup", async () => {
     const { supabase, rpc } = makeSupabaseWithRpc();
+    supabase.actsAsUser = true;
     vi.mocked(authenticateApiKey).mockResolvedValue({
       supabase,
       principal: makeApiKeyPrincipal({ scopes: ["vaults:write"], userId: "user-test" }),
@@ -135,6 +136,19 @@ describe("PATCH /vaults/:vaultId/items/:itemId — bibliographic rollup", () => 
     const res = await handler(makePatchEvent({ tag_ids: [] }));
 
     expect(res.statusCode).toBe(200);
+    expect(rpc.mock.calls).toEqual([["set_paper_tags", { p_vault_publication_id: "000000c1-0000-4000-8000-0000000000c1", p_tag_ids: [] }]]);
+  });
+
+  it("without the server acting as the user, a PATCH with tag_ids answers 503 before writing anything", async () => {
+    const { supabase, rpc } = makeSupabaseWithRpc();
+    vi.mocked(authenticateApiKey).mockResolvedValue({
+      supabase,
+      principal: makeApiKeyPrincipal({ scopes: ["vaults:write"], userId: "user-test" }),
+    });
+
+    const res = await handler(makePatchEvent({ title: "New Title", tag_ids: [] }));
+
+    expect([res.statusCode, parseBody(res).error.code]).toEqual([503, "writes_unavailable"]);
     expect(rpc).not.toHaveBeenCalled();
   });
 

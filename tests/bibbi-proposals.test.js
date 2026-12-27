@@ -137,18 +137,17 @@ describe("approving and rejecting", () => {
     const db = world();
     const { routes, seen } = fakeRoutes({
       "GET /vaults/:vaultId/tags": () => res(200, [{ id: "000000a0-0000-4000-8000-0000000000a0", name: "Maps" }, { id: "000000a2-0000-4000-8000-0000000000a2", name: "old" }]),
-      "POST /vaults/:vaultId/tags": (a) => res(201, { id: "000000a1-0000-4000-8000-0000000000a1", name: JSON.parse(a.event.body).name }),
-      "POST /vaults/:vaultId/tags/attach": () => res(200, {}),
-      "POST /vaults/:vaultId/tags/detach": () => res(200, {}),
+      "POST /vaults/:vaultId/tags/apply": () => res(200, { item_ids: [], added_tag_ids: [], removed_tag_ids: [], created: [{ id: "000000a1-0000-4000-8000-0000000000a1", name: "perception" }], links_added: 2, links_removed: 1 }),
     });
     const { proposal } = await propose(db, "propose_tags", { vault_id: "00000001-0000-4000-8000-000000000001", item_id: "00000006-0000-4000-8000-000000000006", add: ["maps", "perception"], remove: ["OLD", "never-was"] });
     const out = await approve(db, proposal.id, routes);
     expect(out.statusCode).toBe(200);
     expect(parseBody(out).data).toMatchObject({ status: "approved", decided_at: expect.any(String) });
-    expect(seen.map((s) => s.key)).toEqual(["GET /vaults/:vaultId/tags", "POST /vaults/:vaultId/tags", "POST /vaults/:vaultId/tags/attach", "POST /vaults/:vaultId/tags/detach"]);
-    expect(seen[1].body).toEqual({ name: "perception" });
-    expect(seen[2].body).toEqual({ item_id: "00000006-0000-4000-8000-000000000006", tag_ids: ["000000a0-0000-4000-8000-0000000000a0", "000000a1-0000-4000-8000-0000000000a1"] });
-    expect(seen[3].body).toEqual({ item_id: "00000006-0000-4000-8000-000000000006", tag_ids: ["000000a2-0000-4000-8000-0000000000a2"] });
+    // One write: tags/apply adds by name (making missing ones) and removes, all or nothing.
+    expect(seen.map((s) => s.key)).toEqual(["GET /vaults/:vaultId/tags", "POST /vaults/:vaultId/tags/apply"]);
+    const declared = TOOLS.find((t) => t.name === "propose_tags").routes.map((r) => `${r.method} ${r.path}`);
+    expect(declared, "propose_tags declares the routes its approval uses").toEqual(expect.arrayContaining(seen.map((s) => s.key)));
+    expect(seen[1].body).toEqual({ item_ids: ["00000006-0000-4000-8000-000000000006"], add_names: ["maps", "perception"], remove: ["000000a2-0000-4000-8000-0000000000a2"] });
     expect(seen.every((s) => s.supabase === userDb)).toBe(true);
   });
 
@@ -284,8 +283,7 @@ describe("tags for several papers in one proposal", () => {
   const tagRoutes = () => fakeRoutes({
     "GET /vaults/:vaultId/tags": () => res(200, [{ id: "000000a0-0000-4000-8000-0000000000a0", name: "maps" }]),
     "POST /vaults/:vaultId/tags": (a) => res(201, { id: "000000a1-0000-4000-8000-0000000000a1", name: JSON.parse(a.event.body).name }),
-    "POST /vaults/:vaultId/tags/attach": () => res(200, {}),
-    "POST /vaults/:vaultId/tags/detach": () => res(200, {}),
+    "POST /vaults/:vaultId/tags/apply": (a) => res(200, { item_ids: JSON.parse(a.event.body).item_ids, added_tag_ids: [], removed_tag_ids: [], created: JSON.parse(a.event.body).add_names.filter((n) => n !== "maps").map((name) => ({ id: "000000a1-0000-4000-8000-0000000000a1", name })), links_added: 0, links_removed: 0 }),
   });
 
   it("proposes the same tags for several papers as one card, naming them", async () => {
@@ -312,12 +310,29 @@ describe("tags for several papers in one proposal", () => {
     const { proposal } = await propose(db, "propose_tags", { vault_id: "00000001-0000-4000-8000-000000000001", item_ids: ["00000006-0000-4000-8000-000000000006", "00000007-0000-4000-8000-000000000007"], add: ["maps", "fresh"] });
     const out = await approve(db, proposal.id, routes);
     expect(parseBody(out).data.status).toBe("approved");
-    expect(seen.filter((s) => s.key === "POST /vaults/:vaultId/tags").map((s) => s.body)).toEqual([{ name: "fresh" }]);
-    expect(seen.filter((s) => s.key === "POST /vaults/:vaultId/tags/attach").map((s) => s.body)).toEqual([
-      { item_id: "00000006-0000-4000-8000-000000000006", tag_ids: ["000000a0-0000-4000-8000-0000000000a0", "000000a1-0000-4000-8000-0000000000a1"] },
-      { item_id: "00000007-0000-4000-8000-000000000007", tag_ids: ["000000a0-0000-4000-8000-0000000000a0", "000000a1-0000-4000-8000-0000000000a1"] },
-    ]);
+    expect(seen.map((s) => s.key)).toEqual(["POST /vaults/:vaultId/tags/apply"]);
+    expect(seen[0].body).toEqual({ item_ids: ["00000006-0000-4000-8000-000000000006", "00000007-0000-4000-8000-000000000007"], add_names: ["maps", "fresh"], remove: [] });
     expect(db.tables.bibbi_proposals[0].result).toMatchObject({ papers: 2, created: ["fresh"] });
+  });
+
+  it("a card that only removes tags the vault no longer has approves as a no-op, without a call", async () => {
+    const db = world();
+    const { routes, seen } = tagRoutes();
+    const { proposal } = await propose(db, "propose_tags", { vault_id: "00000001-0000-4000-8000-000000000001", item_id: "00000006-0000-4000-8000-000000000006", remove: ["gone"] });
+    const out = parseBody(await approve(db, proposal.id, routes)).data;
+    expect(out.status).toBe("approved");
+    expect(seen.map((s) => s.key)).toEqual(["GET /vaults/:vaultId/tags"]);
+    expect(db.tables.bibbi_proposals[0].result).toMatchObject({ papers: 1, attached: 0, detached: 0, created: [] });
+  });
+
+  it("counts the tags actually added, not the names given", async () => {
+    const db = world();
+    const { routes } = fakeRoutes({
+      "POST /vaults/:vaultId/tags/apply": () => res(200, { item_ids: [], added_tag_ids: ["000000a0-0000-4000-8000-0000000000a0"], removed_tag_ids: [], created: [], links_added: 1, links_removed: 0 }),
+    });
+    const { proposal } = await propose(db, "propose_tags", { vault_id: "00000001-0000-4000-8000-000000000001", item_id: "00000006-0000-4000-8000-000000000006", add: ["ML", "ml"] });
+    await approve(db, proposal.id, routes);
+    expect(db.tables.bibbi_proposals[0].result).toMatchObject({ attached: 1 });
   });
 
   it("still applies a waiting proposal stored for one paper (item_id)", async () => {
@@ -326,6 +341,6 @@ describe("tags for several papers in one proposal", () => {
     const { proposal } = await propose(db, "propose_tags", { vault_id: "00000001-0000-4000-8000-000000000001", item_id: "00000006-0000-4000-8000-000000000006", add: ["maps"] });
     db.tables.bibbi_proposals[0].payload = { item_id: "00000006-0000-4000-8000-000000000006", add: ["maps"], remove: [] };
     expect(parseBody(await approve(db, proposal.id, routes)).data.status).toBe("approved");
-    expect(seen.filter((s) => s.key === "POST /vaults/:vaultId/tags/attach").map((s) => s.body)).toEqual([{ item_id: "00000006-0000-4000-8000-000000000006", tag_ids: ["000000a0-0000-4000-8000-0000000000a0"] }]);
+    expect(seen.map((s) => s.body)).toEqual([{ item_ids: ["00000006-0000-4000-8000-000000000006"], add_names: ["maps"], remove: [] }]);
   });
 });

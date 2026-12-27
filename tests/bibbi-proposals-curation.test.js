@@ -123,40 +123,37 @@ describe("propose_sections", () => {
     expect(await bad({ sections: Array.from({ length: 13 }, (_, i) => ({ name: `s${i}`, item_ids: [] })) })).toBe("invalid_arguments");
   });
 
-  it("approve: creates and updates sections in order, places papers, empties what's left out, and removes only what the card listed", async () => {
+  it("approve: arranges in one call, removing only the sections the card listed", async () => {
     const db = world();
     const { routes, seen } = fakeRoutes({
-      "POST /vaults/:vaultId/sections": () => res(201, { id: "0000000d-0000-4000-8000-00000000000d" }),
-      "PATCH /vaults/:vaultId/sections/:sectionId": () => res(200, {}),
-      "DELETE /vaults/:vaultId/sections/:sectionId": () => res(200, {}),
-      "PATCH /vaults/:vaultId/items/:itemId": () => res(200, {}),
+      "POST /vaults/:vaultId/sections/arrange": () => res(200, { section_ids: ["0000000d-0000-4000-8000-00000000000d", "0000000b-0000-4000-8000-00000000000b"], placed: 3, emptied: 0, removed: 1 }),
     });
     const { proposal } = await propose(db, "propose_sections", layout);
     // a section made after the card was shown is never removed by it
     db.tables.vault_sections.push({ id: "0000000e-0000-4000-8000-00000000000e", vault_id: "00000001-0000-4000-8000-000000000001", name: "made after", position: 5 });
     const out = await approve(db, proposal.id, routes);
     expect(parseBody(out).data).toMatchObject({ status: "approved", result: { sections: 2, placed: 3, emptied: 0, removed: 1 } });
-    const keyed = seen.map((s) => `${s.key} ${JSON.stringify(s.params.sectionId ?? s.params.itemId ?? "")} ${JSON.stringify(s.body)}`);
-    expect(keyed).toEqual([
-      'POST /vaults/:vaultId/sections "" {"name":"agentic systems","description":"agents that plan and act","position":0}',
-      'PATCH /vaults/:vaultId/sections/:sectionId "0000000b-0000-4000-8000-00000000000b" {"name":"mixed initiative","description":null,"position":1}',
-      'PATCH /vaults/:vaultId/items/:itemId "00000006-0000-4000-8000-000000000006" {"section_id":"0000000d-0000-4000-8000-00000000000d","section_position":0}',
-      'PATCH /vaults/:vaultId/items/:itemId "00000008-0000-4000-8000-000000000008" {"section_id":"0000000d-0000-4000-8000-00000000000d","section_position":1}',
-      'PATCH /vaults/:vaultId/items/:itemId "00000007-0000-4000-8000-000000000007" {"section_id":"0000000b-0000-4000-8000-00000000000b","section_position":0}',
-      'DELETE /vaults/:vaultId/sections/:sectionId "0000000c-0000-4000-8000-00000000000c" null',
-    ]);
+    expect(seen.map((s) => s.key)).toEqual(["POST /vaults/:vaultId/sections/arrange"]);
+    expect(TOOLS.find((t) => t.name === "propose_sections").routes.map((r) => `${r.method} ${r.path}`)).toEqual(["POST /vaults/:vaultId/sections/arrange"]);
+    expect(seen[0].body).toEqual({
+      sections: [
+        { name: "agentic systems", description: "agents that plan and act", item_ids: ["00000006-0000-4000-8000-000000000006", "00000008-0000-4000-8000-000000000008"] },
+        { section_id: "0000000b-0000-4000-8000-00000000000b", name: "mixed initiative", description: null, item_ids: ["00000007-0000-4000-8000-000000000007"] },
+      ],
+      remove_section_ids: ["0000000c-0000-4000-8000-00000000000c"],
+    });
     expect(seen.every((s) => s.supabase === userDb)).toBe(true);
   });
 
-  it("approve: a paper left out of a section it keeps is taken out of that section", async () => {
+  it("approve: a section the card would remove that is already gone is left out, not an error", async () => {
     const db = world();
     const { routes, seen } = fakeRoutes({
-      "PATCH /vaults/:vaultId/sections/:sectionId": () => res(200, {}),
-      "PATCH /vaults/:vaultId/items/:itemId": () => res(200, {}),
+      "POST /vaults/:vaultId/sections/arrange": () => res(200, { section_ids: ["0000000d-0000-4000-8000-00000000000d", "0000000b-0000-4000-8000-00000000000b"], placed: 3, emptied: 0, removed: 0 }),
     });
-    const { proposal } = await propose(db, "propose_sections", { vault_id: "00000001-0000-4000-8000-000000000001", sections: [{ section_id: "0000000b-0000-4000-8000-00000000000b", name: "agents", item_ids: ["00000006-0000-4000-8000-000000000006"] }] });
-    expect(parseBody(await approve(db, proposal.id, routes)).data.result).toMatchObject({ placed: 1, emptied: 1, removed: 0 });
-    expect(seen.find((s) => s.params.itemId === "00000007-0000-4000-8000-000000000007").body).toEqual({ section_id: null, section_position: 0 }); // section_position is NOT NULL
+    const { proposal } = await propose(db, "propose_sections", layout);
+    db.tables.vault_sections = db.tables.vault_sections.filter((x) => x.id !== "0000000c-0000-4000-8000-00000000000c");
+    expect(parseBody(await approve(db, proposal.id, routes)).data.status).toBe("approved");
+    expect(seen[0].body.remove_section_ids).toEqual([]);
   });
 
   it("fails cleanly when the user no longer owns the vault", async () => {

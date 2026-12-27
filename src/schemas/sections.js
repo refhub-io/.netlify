@@ -1,5 +1,5 @@
 // Schemas for a vault's curated sections (refhub-io/.netlify#101).
-import { body, deleted, envelope, id, params, readOnly, vaultIdParams } from "./common.js";
+import { body, deleted, envelope, id, params, readOnly, uuid, vaultIdParams } from "./common.js";
 
 export const section = {
   type: "object",
@@ -46,4 +46,39 @@ export const deleteSection = {
   summary: "Delete a section (its papers stay in the vault)",
   input: { params: sectionParams },
   output: { 200: deleted },
+};
+
+/** POST /vaults/:vaultId/sections/arrange */
+export const arrangeSections = {
+  summary: "Arrange a vault's sections in one go (owner only): make, rename, order and fill them, and remove some; all or nothing",
+  input: {
+    params: vaultIdParams,
+    body: body({
+      sections: {
+        type: "array",
+        maxItems: 12,
+        "x-error-code": "invalid_body",
+        description: "sections in their new order; sections left out keep their order after these. May be left out when only removing",
+        items: {
+          type: "object",
+          properties: {
+            section_id: { ...uuid, description: "a section of this vault; leave out to make one" },
+            name,
+            description,
+            item_ids: { type: "array", items: uuid, description: "papers filed here in this order (the section's others leave it); leave out to keep its papers" },
+          },
+          required: ["name"],
+          additionalProperties: false,
+        },
+      },
+      remove_section_ids: { type: "array", items: uuid, "x-error-code": "invalid_body", description: "sections to delete (their papers leave them)" },
+    }),
+  },
+  output: {
+    200: envelope({
+      type: "object",
+      properties: { section_ids: { type: "array", items: id }, placed: { type: "integer" }, emptied: { type: "integer" }, removed: { type: "integer" } },
+      required: ["section_ids", "placed", "emptied", "removed"],
+    }),
+  },
 };

@@ -526,6 +526,30 @@ curl -s \
 
 If `tag_ids` is provided, it replaces the current tag set on the item.
 
+### Tag several papers at once
+
+Adds and removes tags across up to 50 papers in one go; nothing changes if any part fails (API 3.22.0+, `vaults:write`). Tags to add can be named: a name the vault lacks is created.
+
+```bash
+curl -sS -X POST -H "Authorization: Bearer $RHK" -H "Content-Type: application/json" \
+  -d '{"item_ids":["'"$ITEM_A"'","'"$ITEM_B"'"],"add_names":["user study"],"remove":["'"$OLD_TAG"'"]}' \
+  "https://refhub-api.netlify.app/api/v1/vaults/$VAULT_ID/tags/apply"
+```
+
+The answer says what changed: `{ item_ids, added_tag_ids, removed_tag_ids, created, links_added, links_removed }`.
+
+### Arrange a vault's sections
+
+The owner can make, rename, order and fill sections, and remove some, in one call; nothing changes if any part fails (API 3.22.0+, `vaults:admin`).
+
+```bash
+curl -sS -X POST -H "Authorization: Bearer $RHK" -H "Content-Type: application/json" \
+  -d '{"sections":[{"name":"methods","item_ids":["'"$ITEM_A"'"]},{"section_id":"'"$SECTION"'","name":"results"}],"remove_section_ids":[]}' \
+  "https://refhub-api.netlify.app/api/v1/vaults/$VAULT_ID/sections/arrange"
+```
+
+A section listed without `item_ids` keeps its papers; sections not listed keep their order after these. See the README for every rule.
+
 ### Item-scoped PDF upload
 
 Requires scope: `vaults:write` and an already-linked Google Drive account. Google Drive connect/disconnect remains a Supabase session JWT/browser setup flow.

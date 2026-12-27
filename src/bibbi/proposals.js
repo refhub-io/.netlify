@@ -27,7 +27,6 @@ const SECTION_DESCRIPTION_CHARS = 300;
 /** Titles kept per section for the card; the count comes from item_ids. */
 const SECTION_TITLES = 5;
 /** Paper moves run this many at a time. */
-const PLACE_BATCH = 8;
 const VISIBILITIES = ["private", "protected", "public"];
 /** Kinds only the vault's owner may propose or approve. */
 const OWNER_ONLY = new Set(["sections", "visibility"]);
@@ -337,39 +336,26 @@ async function runProposal(row, { admin, principal, deps }) {
   const p = row.payload;
 
   if (row.kind === "tags") {
-    const list = await run("GET", "/vaults/:vaultId/tags", { vaultId }, undefined);
-    if (!succeeded(list)) return failure(list);
-    const byName = new Map((Array.isArray(list.data) ? list.data : []).map((/** @type {any} */ t) => [String(t.name).toLowerCase(), String(t.id)]));
+    // One write (tags/apply → tag_papers): names to add are matched in any case, and missing ones
+    // made, in the same transaction as the tagging; nothing changes if any of it fails. Names to
+    // remove become ids from the vault's tags (one it doesn't have is left out).
     /** @type {string[]} */
-    const attach = [];
-    /** @type {string[]} */
-    const created = [];
-    for (const name of p.add ?? []) {
-      let id = byName.get(name.toLowerCase());
-      if (!id) {
-        const made = await run("POST", "/vaults/:vaultId/tags", { vaultId }, { name });
-        if (!succeeded(made)) return failure(made);
-        id = String(made.data?.id);
-        byName.set(name.toLowerCase(), id);
-        created.push(name);
-      }
-      if (!attach.includes(id)) attach.push(id);
+    let remove = [];
+    if ((p.remove ?? []).length) {
+      const list = await run("GET", "/vaults/:vaultId/tags", { vaultId }, undefined);
+      if (!succeeded(list)) return failure(list);
+      const byName = new Map((Array.isArray(list.data) ? list.data : []).map((/** @type {any} */ t) => [String(t.name).toLowerCase(), String(t.id)]));
+      remove = /** @type {string[]} */ ((p.remove ?? []).map((/** @type {string} */ n) => byName.get(n.toLowerCase())).filter(Boolean));
     }
-    const detach = (p.remove ?? []).map((/** @type {string} */ n) => byName.get(n.toLowerCase())).filter(Boolean);
-    // Each paper in turn (an older proposal names one, as item_id). A failure part-way leaves the
-    // papers before it tagged, as the card's failure says.
+    // An older proposal names one paper, as item_id.
     const items = Array.isArray(p.item_ids) ? p.item_ids : [p.item_id];
-    for (const itemId of items) {
-      if (attach.length) {
-        const attached = await run("POST", "/vaults/:vaultId/tags/attach", { vaultId }, { item_id: itemId, tag_ids: attach });
-        if (!succeeded(attached)) return failure(attached);
-      }
-      if (detach.length) {
-        const detached = await run("POST", "/vaults/:vaultId/tags/detach", { vaultId }, { item_id: itemId, tag_ids: detach });
-        if (!succeeded(detached)) return failure(detached);
-      }
-    }
-    return { ok: true, result: { papers: items.length, attached: attach.length, detached: detach.length, created } };
+    // Nothing left to do (only removals, of tags the vault no longer has): approved as it stands.
+    if (!(p.add ?? []).length && !remove.length) return { ok: true, result: { papers: items.length, attached: 0, detached: 0, created: [] } };
+    const applied = await run("POST", "/vaults/:vaultId/tags/apply", { vaultId }, { item_ids: items, add_names: p.add ?? [], remove });
+    if (!succeeded(applied)) return failure(applied);
+    const created = (Array.isArray(applied.data?.created) ? applied.data.created : []).map((/** @type {any} */ t) => String(t.name));
+    const attached = Array.isArray(applied.data?.added_tag_ids) ? applied.data.added_tag_ids.length : (p.add ?? []).length;
+    return { ok: true, result: { papers: items.length, attached, detached: remove.length, created } };
   }
   if (row.kind === "relation") {
     const made = await run("POST", "/vaults/:vaultId/relations", { vaultId }, { publication_id: p.publication_id, related_publication_id: p.related_publication_id, relation_type: p.relation_type });
@@ -395,41 +381,28 @@ async function runProposal(row, { admin, principal, deps }) {
     return succeeded(done) ? { ok: true, result: done.data } : failure(done);
   }
   if (row.kind === "sections") {
+    // One write (sections/arrange → arrange_sections): all or nothing. Only the sections the card
+    // listed as removed, and only those still there (one gone since is no reason to fail).
+    const listedRemoved = (p.removed ?? []).map((/** @type {any} */ r) => String(r.id));
     /** @type {string[]} */
-    const ids = [];
-    for (const [i, x] of /** @type {any[]} */ (p.sections).entries()) {
-      const body = { name: x.name, description: x.description, position: i };
-      const answer = x.section_id
-        ? await run("PATCH", "/vaults/:vaultId/sections/:sectionId", { vaultId, sectionId: x.section_id }, body)
-        : await run("POST", "/vaults/:vaultId/sections", { vaultId }, body);
-      if (!succeeded(answer)) return failure(answer);
-      ids.push(x.section_id ?? String(answer.data?.id));
-    }
-    // A kept section's papers become exactly the listed ones: the rest leave it.
-    const listed = new Set(/** @type {any[]} */ (p.sections).flatMap((x) => x.item_ids));
-    const keptIds = /** @type {any[]} */ (p.sections).map((x) => x.section_id).filter(Boolean);
-    /** @type {string[]} */
-    let leftOut = [];
-    if (keptIds.length) {
-      const { data, error } = await admin.from("vault_publications").select("id").eq("vault_id", vaultId).in("section_id", keptIds);
+    let stillThere = [];
+    if (listedRemoved.length) {
+      const { data, error } = await admin.from("vault_sections").select("id").eq("vault_id", vaultId).in("id", listedRemoved);
       if (error) throw error;
-      leftOut = (data ?? []).map((r) => String(r.id)).filter((id) => !listed.has(id));
+      const found = new Set((data ?? []).map((r) => String(r.id)));
+      stillThere = listedRemoved.filter((/** @type {string} */ id) => found.has(id));
     }
-    const moves = [
-      .../** @type {any[]} */ (p.sections).flatMap((x, i) => x.item_ids.map((/** @type {string} */ itemId, /** @type {number} */ j) => ({ itemId, body: { section_id: ids[i], section_position: j } }))),
-      ...leftOut.map((itemId) => ({ itemId, body: { section_id: null, section_position: 0 } })), // section_position is NOT NULL
-    ];
-    for (let k = 0; k < moves.length; k += PLACE_BATCH) {
-      const answers = await Promise.all(moves.slice(k, k + PLACE_BATCH).map((m) => run("PATCH", "/vaults/:vaultId/items/:itemId", { vaultId, itemId: m.itemId }, m.body)));
-      const bad = answers.find((a) => !succeeded(a));
-      if (bad) return failure(bad);
-    }
-    // Only the sections the card listed as removed: never one made since.
-    for (const r of p.removed ?? []) {
-      const gone = await run("DELETE", "/vaults/:vaultId/sections/:sectionId", { vaultId, sectionId: r.id }, undefined);
-      if (!succeeded(gone) && gone.status !== 404) return failure(gone);
-    }
-    return { ok: true, result: { sections: ids.length, section_ids: ids, placed: listed.size, emptied: leftOut.length, removed: (p.removed ?? []).length } };
+    const sections = /** @type {any[]} */ (p.sections).map((x) => ({
+      ...(x.section_id ? { section_id: x.section_id } : {}),
+      name: x.name,
+      description: x.description ?? null,
+      item_ids: x.item_ids,
+    }));
+    const arranged = await run("POST", "/vaults/:vaultId/sections/arrange", { vaultId }, { sections, remove_section_ids: stillThere });
+    if (!succeeded(arranged)) return failure(arranged);
+    const d = arranged.data ?? {};
+    const ids = Array.isArray(d.section_ids) ? d.section_ids.map(String) : [];
+    return { ok: true, result: { sections: ids.length, section_ids: ids, placed: Number(d.placed ?? 0), emptied: Number(d.emptied ?? 0), removed: Number(d.removed ?? 0) } };
   }
   if (row.kind === "visibility") {
     /** @type {Record<string, unknown>} */

@@ -6,6 +6,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.22.0] - 2026-12-27
+
+### Added
+- **`POST /api/v1/vaults/:vaultId/tags/apply`:** adds and removes tags across up to 50 papers in one go, all or nothing (part of #102), through refhub.io's `tag_papers`. Tags to add come as ids or names; a name the vault lacks is created in the same transaction. Answers with what changed.
+- **`POST /api/v1/vaults/:vaultId/sections/arrange`:** the owner makes, renames, orders and fills sections, and removes some, in one call, all or nothing, through refhub.io's `arrange_sections`.
+
+### Changed
+- `tags/attach`, `tags/detach` and `PATCH /items/:itemId` with `tag_ids` (and bulk upsert's `tag_ids`) go through the database functions too (`tag_papers`, `set_paper_tags`), so a failure part-way changes nothing.
+  - Requests and answers are as before. Attach and detach take any number of tags, in batches of 10, each all or nothing.
+  - Error messages changed wording. For example, the 404 reads "A paper isn't in this vault", and `400 invalid_tag_ids` no longer lists the ids.
+  - These writes read who is acting. So without the signing key (when routes fall back to the service role) they answer `503 writes_unavailable` before writing anything; in bulk upsert, an existing paper's `tag_ids` becomes that item's error, and new papers still go in. Before, they ran as the service role.
+- In bulk upsert, a paper whose tags couldn't be saved says so ("You can't change this paper's tags", "A tag isn't one of this vault's"), instead of the generic "You can't add papers to this vault". Its fields are saved.
+- A database error inside these writes never passes raw database text (a table name, an RLS message) on to the client (#12). Only the functions' own messages are shown.
+- bibbi's tag card applies with one `tags/apply` call, and its section card with one `sections/arrange` call. Before, they made many calls, and a failure part-way left them half done. A section the card would remove that is gone already is left out, not an error.
+- `src/generated/database.ts` synced.
+
+### Fixed
+- **Attaching tags a paper partly has now adds the rest.** Before, the insert failed on the tag already there and added none, while answering 200. bibbi's tag cards went through this.
+- Replacing a paper's tags no longer leaves it with none when the write fails part-way.
+
 ## [3.21.1] - 2026-12-27
 
 ### Fixed

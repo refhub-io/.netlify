@@ -22,6 +22,7 @@ import {
   validateVaultTagIds,
   entryErrorMessage,
   updateVaultPublicationAs,
+  writesUnavailable,
 } from "./utils.js";
 
 // In-memory idempotency cache for bulk upsert (TTL: 5 min)
@@ -148,18 +149,15 @@ async function checkCurationFields(supabase, principal, vaultId, patches, reques
 }
 
 /**
- * Replaces a paper's tags with these (already checked to be the vault's).
+ * Replaces a paper's tags with these (already checked to be the vault's), in one transaction
+ * (refhub.io's set_paper_tags, as the caller): a failure leaves the paper's tags as they were.
  * @param {import('../types.js').Supabase} supabase
  * @param {string} itemId
  * @param {string[]} tagIds
  */
 async function replacePaperTags(supabase, itemId, tagIds) {
-  const deleteResult = await supabase.from("publication_tags").delete().eq("vault_publication_id", itemId);
-  if (deleteResult.error) throw deleteResult.error;
-  if (tagIds.length > 0) {
-    const insertResult = await supabase.from("publication_tags").insert(tagIds.map((tagId) => ({ publication_id: null, vault_publication_id: itemId, tag_id: tagId })));
-    if (insertResult.error) throw insertResult.error;
-  }
+  const { error } = await supabase.rpc("set_paper_tags", { p_vault_publication_id: itemId, p_tag_ids: tagIds });
+  if (error) throw error;
 }
 
 // ─── Bulk upsert ──────────────────────────────────────────────────────────────
@@ -250,6 +248,12 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
       (item.bibtex_key && existingByBibtexKey.get(item.bibtex_key));
 
     try {
+      if (existing && item.tag_ids !== undefined && !(/** @type {any} */ (supabase).actsAsUser)) {
+        // Its tags would go through refhub.io's set_paper_tags, which reads who is acting: refused
+        // before its fields are written. (New papers' tags go in with them, in one call that doesn't.)
+        errors.push({ title: item.title, error: "This change needs the server to act as you, and it can't right now" });
+        continue;
+      }
       if (existing) {
         // Through the sync rule, as single-item updates are: the edit reaches the canonical record
         // and the paper's other copies, forks excepted. The rollup bumps version and updated_at.
@@ -266,7 +270,18 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
           if (curationError) throw curationError;
         }
         // tag_ids replaces the paper's tags, as on a single update; it used to be dropped (#101).
-        if (item.tag_ids !== undefined) await replacePaperTags(supabase, existing.id, await validateVaultTagIds(supabase, vaultId, item.tag_ids || []));
+        if (item.tag_ids !== undefined) {
+          try {
+            await replacePaperTags(supabase, existing.id, await validateVaultTagIds(supabase, vaultId, item.tag_ids || []));
+          } catch (tagCaught) {
+            // Say it was the tags (the paper's fields are saved): not the generic "can't add papers".
+            const tagErr = /** @type {import('../types.js').CodedError} */ (tagCaught);
+            console.error("Bulk item tags failed to save", { requestId: context.requestId, code: tagErr?.code, message: tagErr?.message });
+            errors.push({ title: item.title, error: tagErr?.code === "42501" ? "You can't change this paper's tags"
+              : tagErr?.code === "invalid_tag_ids" ? "A tag isn't one of this vault's" : "Could not save this paper's tags" });
+            continue;
+          }
+        }
 
         const { data: updatedItem, error: readError } = await supabase
           .from("vault_publications")
@@ -585,6 +600,8 @@ export async function handleUpdateItem(supabase, principal, context, vaultId, it
   }
 
   const body = parsedBody.value || {};
+  // Tags are set by refhub.io's set_paper_tags, which reads who is acting: refuse before writing anything.
+  if (body.tag_ids !== undefined && !(/** @type {any} */ (supabase).actsAsUser)) return writesUnavailable(context.requestId);
   const updateRow = pickPublicationFieldsForUpdate(body);
 
   const existingResult = await supabase

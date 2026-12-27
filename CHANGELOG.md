@@ -6,6 +6,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.24.1] - 2026-12-27
+
+### Fixed
+- **MCP tools that reach outside refhub are labelled "open world"** (part of #102). Connector directories check these labels, and OpenAI's review goes by the server's values. The label is now set on seven more tools:
+  - `create_vault` and `add_papers`: importing by DOI or web address;
+  - `capture_to_inbox`: looks a DOI up in Crossref or OpenAlex;
+  - `paper_references`: asks Semantic Scholar;
+  - `pdf_outline` and `read_pdf`: the Drive copy or the PDF's web link;
+  - `pdf_link`: asks Google Drive.
+
+  `tests/mcp-annotations.test.js` fixes the exact list, and checks that every hint is an explicit true or false and that read-only tools are never destructive.
+
 ## [3.24.0] - 2026-12-27
 
 ### Added

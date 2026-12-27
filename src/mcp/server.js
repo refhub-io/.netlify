@@ -20,7 +20,17 @@ Here a write tool changes things when you call it; there are no proposals to app
 
 ${GUARDRAILS}`;
 
-const OPEN_WORLD = (/** @type {import("../tools/registry.js").Tool} */ t) => t.routes.some((r) => r.path.startsWith("/semantic-scholar/") || r.path.endsWith("/pdf"));
+// Routes that reach outside refhub: Semantic Scholar, DOI lookups (Crossref / OpenAlex), web pages and
+// PDFs, Google Drive. A tool using any of them is open world (tests/mcp-annotations.test.js).
+const OUTSIDE_ROUTES = [
+  /^\/semantic-scholar\//,
+  /\/import\/(doi|url)$/,
+  /^\/inbox$/, // POST: a DOI is looked up
+  /\/items\/:itemId\/references$/,
+  /\/items\/:itemId\/pdf(\/(outline|text|content))?$/,
+];
+const OPEN_WORLD = (/** @type {import("../tools/registry.js").Tool} */ t) =>
+  t.routes.some((r) => OUTSIDE_ROUTES.some((re) => re.test(r.path)) && !(r.path === "/inbox" && r.method === "GET"));
 
 /** @param {import("../tools/registry.js").Tool} t */
 export const describeTool = (t) => ({

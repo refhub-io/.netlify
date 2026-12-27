@@ -317,9 +317,15 @@ export async function handleCreateVaultShare(supabase, principal, context, vault
 
   if (shareError) throw shareError;
 
-  // Promote a private vault to protected when the first share is created
+  // Promote a private vault to protected when the first share is created: a private vault stays
+  // closed to the person it's shared with, so if this fails the share is taken back out and the
+  // error surfaces (it used to be ignored, answering 201 for a share that couldn't be used).
   if (access.vault.visibility === "private") {
-    await supabase.from("vaults").update({ visibility: "protected" }).eq("id", vaultId);
+    const { error: promoteError } = await supabase.from("vaults").update({ visibility: "protected" }).eq("id", vaultId);
+    if (promoteError) {
+      await supabase.from("vault_shares").delete().eq("id", share.id).eq("vault_id", vaultId);
+      throw promoteError;
+    }
   }
 
   return json(201, {

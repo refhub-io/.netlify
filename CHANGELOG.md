@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.21.1] - 2026-12-27
+
+### Fixed
+- **Sharing a private vault no longer ignores a failed switch to protected.** The first share of a private vault makes it protected, or the person shared with can't open it. That update's error was ignored, so the API answered 201 for a share that didn't work. Now the share is taken back out and the error surfaces (500). Doing both in one database function is part of the multi-row-writes work (#102).
+- `tests/fixtures/refhub-skill-SKILL.md` refreshed to refhub-skill 3.3.0 (no more `410 route_removed`). bibbi's guardrail pin stays at 3.2.3: its sections are unchanged.
+
 ## [3.21.0] - 2026-12-27
 
 ### Added

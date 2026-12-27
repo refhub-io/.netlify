@@ -15,7 +15,7 @@ describe("bibbi's guardrails stay in step with refhub-skill", () => {
     expect(sections).not.toContain("## References");
   });
 
-  it("the pinned fingerprint is the skill's sections at the pinned version (fixture: refhub-skill 3.2.3)", () => {
+  it("the pinned fingerprint is the skill's sections at the pinned version (fixture: refhub-skill 3.3.0; the sections are unchanged since 3.2.3)", () => {
     expect(pin.version).toBe("3.2.3");
     expect(pin.sha256).toBe(fingerprint(guardrailSections(skill)));
   });

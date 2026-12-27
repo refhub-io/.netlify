@@ -253,44 +253,47 @@ describe("handleSearchItems doi filter", () => {
   });
 });
 
-describe("handleSearchItems by words (search_vault_paper_ids)", () => {
+describe("handleSearchItems by words (vault_paper_matches, as the web app's vault view)", () => {
   const vault = makeMockVault();
   const rows = [
-    { id: "a", title: "Alpha trust", year: 2010 },
-    { id: "b", title: "Beta trust uncertainty", year: 2020 },
-    { id: "c", title: "Gamma uncertainty", year: 2015 },
+    { id: "a", title: "Alpha trust uncertainty", year: 2010, created_at: "2026-01-01T00:00:00Z" },
+    { id: "b", title: "Beta trust uncertainty", year: 2020, created_at: "2026-03-01T00:00:00Z" },
+    { id: "c", title: "Gamma trust uncertainty", year: 2015, created_at: "2026-02-01T00:00:00Z" },
   ];
-  const ranked = [{ id: "b", matched: 2 }, { id: "a", matched: 1 }, { id: "c", matched: 1 }];
-  const supabaseFor = (extra = {}) => makeMockSupabaseMulti(
-    { vaults: [{ data: vault, error: null }], vault_shares: [{ data: null, error: null }], readable_vault_publications: [{ data: rows, error: null }], ...extra },
-    { search_vault_paper_ids: { data: ranked, error: null } },
-  );
+  const calls = [];
+  const supabaseFor = (extra = {}, matches = ["a", "b", "c"]) => {
+    const base = makeMockSupabaseMulti(
+      { vaults: [{ data: vault, error: null }], vault_shares: [{ data: null, error: null }], readable_vault_publications: [{ data: rows, error: null }], ...extra },
+    );
+    return { ...base, rpc: (fn, args) => { calls.push({ fn, args }); return Promise.resolve(fn === "vault_paper_matches" ? { data: matches, error: null } : { data: null, error: { message: `unexpected rpc ${fn}` } }); } };
+  };
 
-  it("returns the papers in the order the search ranks them, with the total", async () => {
+  it("finds the papers through the same function as the web app, so both list the same papers", async () => {
+    calls.length = 0;
     const res = await handleSearchItems(supabaseFor(), makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { q: "trust and uncertainty" } }));
-    const body = parseBody(res);
-    expect(body.data.map((p) => p.id)).toEqual(["b", "a", "c"]);
-    expect(body.meta.total).toBe(3);
+    expect(calls).toEqual([{ fn: "vault_paper_matches", args: { p_vault_id: vault.id, p_query: "trust and uncertainty", p_filters: [] } }]);
+    expect(parseBody(res).meta.total).toBe(3);
   });
 
-  it("pages after ranking", async () => {
+  it("lists matches newest first, as the web app does, unless a sort is asked for", async () => {
+    const newest = await handleSearchItems(supabaseFor(), makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { q: "trust" } }));
+    expect(parseBody(newest).data.map((p) => p.id)).toEqual(["b", "c", "a"]);
+    const byYear = await handleSearchItems(supabaseFor(), makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { q: "trust", sort: "year", order: "asc" } }));
+    expect(parseBody(byYear).data.map((p) => p.id)).toEqual(["a", "c", "b"]);
+  });
+
+  it("pages after sorting", async () => {
     const res = await handleSearchItems(supabaseFor(), makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { q: "trust", per_page: "2", page: "2" } }));
-    expect(parseBody(res).data.map((p) => p.id)).toEqual(["c"]);
+    expect(parseBody(res).data.map((p) => p.id)).toEqual(["a"]);
   });
 
-  it("follows an explicit sort instead of the ranking", async () => {
-    const res = await handleSearchItems(supabaseFor(), makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { q: "trust", sort: "year", order: "asc" } }));
-    expect(parseBody(res).data.map((p) => p.id)).toEqual(["a", "c", "b"]);
-  });
-
-  it("keeps only the ranked papers that carry the tag", async () => {
+  it("keeps only the matches that carry the tag", async () => {
     const res = await handleSearchItems(supabaseFor({ publication_tags: [{ data: [{ vault_publication_id: "c" }], error: null }] }), makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { q: "trust", tag: "t1" } }));
     expect(parseBody(res).data.map((p) => p.id)).toEqual(["c"]);
   });
 
-  it("answers an empty list when no paper has any of the words", async () => {
-    const supabase = makeMockSupabaseMulti({ vaults: [{ data: vault, error: null }], vault_shares: [{ data: null, error: null }] }, { search_vault_paper_ids: { data: [], error: null } });
-    const res = await handleSearchItems(supabase, makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { q: "quantum" } }));
+  it("answers an empty list when no paper has every word: there is no \"most words\" fallback", async () => {
+    const res = await handleSearchItems(supabaseFor({}, []), makeApiKeyPrincipal(), CTX, vault.id, makeEvent({ query: { q: "trust quantum" } }));
     expect(parseBody(res)).toMatchObject({ data: [], meta: { total: 0 } });
   });
 });

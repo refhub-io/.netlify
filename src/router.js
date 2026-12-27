@@ -33,6 +33,7 @@ import { handleCreateApiKey, handleDeleteApiKey, handleListApiKeys, handleRevoke
 import { handleCompletePdfDriveUpload, handleCompletePublicationPdfDriveUpload, handleCreatePdfDriveSession, handleCreatePublicationPdfDriveSession, handleGetItemPdfContent, handlePdfMetadataRoute, handleUploadItemPdf } from "./routes/pdf.js";
 import { handleCreateRelation, handleDeleteRelation, handleListRelations, handleUpdateRelation } from "./routes/relations.js";
 import { handleGetVaultChanges, handleGetVaultStats, handleSearchItems } from "./routes/search.js";
+import { handleSearchLibrary } from "./routes/library-search.js";
 import { handleCreateSection, handleDeleteSection, handleListSections, handleUpdateSection } from "./routes/sections.js";
 import { handleSemanticScholarRoute } from "./routes/semantic-scholar.js";
 import { handleGetBibbiSettings, handleListBibbiModels, handlePutBibbiSettings } from "./routes/bibbi-settings.js";
@@ -226,6 +227,8 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, params }) => handleDeleteRelation(supabase, principal, context, params.vaultId, params.relationId) },
   { method: "GET", path: "/vaults/:vaultId/items", enforce: true, ...paperSchemas.listItems, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleSearchItems(supabase, principal, context, params.vaultId, event) },
+  { method: "GET", path: "/search", enforce: true, ...paperSchemas.searchLibrary, scope: API_SCOPES.READ, rls: true,
+    run: ({ supabase, principal, context, event }) => handleSearchLibrary(supabase, principal, context, event) },
   { method: "GET", path: "/vaults/:vaultId/search", enforce: true, ...paperSchemas.searchItems, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleSearchItems(supabase, principal, context, params.vaultId, event) },
   { method: "GET", path: "/vaults/:vaultId/stats", enforce: true, ...paperSchemas.vaultStats, scope: API_SCOPES.READ, rls: true,

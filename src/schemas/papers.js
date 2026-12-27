@@ -141,6 +141,69 @@ export const searchItems = {
   output: { 200: paged(paper) },
 };
 
+/** GET /search */
+const libraryEntry = {
+  type: "object",
+  properties: {
+    id: { ...id, description: "the library paper's id, or a vault copy's when you can't read the library paper (or the key is limited to some vaults)" },
+    is_library_record: { type: "boolean", description: "true when this is your own library paper, false when it is a vault copy" },
+    ...Object.fromEntries(Object.keys(paperFields).map((name) => [name, {}])),
+    created_at: stringOrNull,
+    updated_at: stringOrNull,
+    vaults: { type: "array", items: { type: "object", properties: { id, name: stringOrNull }, required: ["id"] }, description: "the vaults holding a copy" },
+    copies: { type: "array", items: { type: "object", properties: { id, vault_id: { anyOf: [id, { type: "null" }] } }, required: ["id"] }, description: "each copy's item id and vault: use these with the vault routes" },
+    tag_ids: { type: "array", items: id },
+    relation_count: { type: "integer" },
+  },
+  required: ["id", "is_library_record", "vaults", "copies", "tag_ids", "relation_count"],
+};
+export const searchLibrary = {
+  summary: "Search all papers you can read, across your library and vaults (a vault-limited key: only its vaults); a page at a time by cursor",
+  input: {
+    query: {
+      type: "object",
+      properties: {
+        q: { type: "string", description: "words in the title, abstract, venue, authors or keywords: papers with every word" },
+        author: searchQuery.properties.author,
+        year: searchQuery.properties.year,
+        doi: searchQuery.properties.doi,
+        tag: searchQuery.properties.tag,
+        type: searchQuery.properties.type,
+        sort: { type: "string", enum: ["created_at", "year", "title"], "x-error-code": "invalid_query" },
+        order: searchQuery.properties.order,
+        per_page: { type: "integer", minimum: 1, "x-error-code": "invalid_query", description: "papers per page; capped at 100" },
+        cursor: { type: "string", minLength: 1, "x-error-code": "invalid_query", description: "meta.next_cursor of the page before" },
+      },
+    },
+  },
+  output: {
+    200: {
+      type: "object",
+      properties: {
+        data: { type: "array", items: libraryEntry },
+        meta: {
+          type: "object",
+          properties: {
+            request_id: { type: "string" },
+            total: { type: "integer" },
+            per_page: { type: "integer" },
+            next_cursor: { type: ["string", "null"], description: "pass as cursor for the next page; null on the last" },
+            scope: {
+              anyOf: [
+                { type: "object", properties: { vaults: { const: "all" } }, required: ["vaults"] },
+                { type: "object", properties: { vault_ids: { type: "array", items: id }, note: { type: "string" } }, required: ["vault_ids", "note"] },
+              ],
+              description: "what was searched: every vault, or only the key's vaults",
+            },
+          },
+          required: ["request_id", "total", "per_page", "next_cursor", "scope"],
+        },
+      },
+      required: ["data", "meta"],
+    },
+  },
+};
+
 /** GET /vaults/:vaultId/stats */
 export const vaultStats = {
   summary: "Count a vault's papers, tags and relations",

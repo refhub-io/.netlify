@@ -388,6 +388,15 @@
       "deprecated": null
     },
     {
+      "method": "GET",
+      "path": "/search",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
       "method": "POST",
       "path": "/semantic-scholar/citations",
       "auth": [

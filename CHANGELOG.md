@@ -6,6 +6,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.21.0] - 2026-12-27
+
+### Added
+- **`GET /api/v1/search`: search all papers you can read** (part of #102): your library, your vaults and vaults shared with you, one entry per paper. It goes through refhub.io's `list_library_papers`, the function behind the web app's All papers, so it gives the same list.
+  - Each entry has the paper's fields, `is_library_record`, `vaults` (`{ id, name }`), `copies` (`{ id, vault_id }`, the item ids for the vault routes), `tag_ids` and `relation_count`.
+  - Filters as the vault search: `q` (every word, matched as in the web app), `author`, `year`, `doi`, `tag`, `type`. `sort` is `created_at`, `year` or `title`.
+  - Paged by cursor (`per_page` up to 100, then `cursor=<meta.next_cursor>`); `meta.total` counts every match.
+  - A key limited to some vaults searches only those (refhub.io 3.17.1's `p_vault_ids`). `meta.scope` says what was searched. Such a key never sees a library record, a paper in no vault, or another vault's id.
+  - The route reads as the caller, so without the user-scoped client it answers `503 search_unavailable` instead of an empty list.
+  - Measured locally on a 5,564-paper library: about 0.8 s a page (1.0 s with an author filter and title sort), 0.16 s for a key limited to a 2,500-paper vault.
+- README contract, route list and `docs/API_USAGE.md` section; `api-routes.json` and `api-openapi.json` regenerated.
+
+### Changed
+- **The vault search's words match as the web app's vault view does**, so the API (and the CLI) and the web app list the same papers. `GET /vaults/:vaultId/search` and `/items` with `q` now go through refhub.io's `vault_paper_matches`, the function behind the web app's vault list, instead of `search_vault_paper_ids`. Only papers with every word come back: no "most words" fallback when none has them all. They sort like any list (newest first unless `sort` is given) rather than by number of words matched.
+
+### Removed
+- **The 410 `route_removed` signposts for the root discovery paths** (`/recommendations`, `/references`, `/citations`, `/lookup`, `/doi-metadata`, `/search`), removed as routes in 3.0.0. No refhub client calls them: the web app, CLI and extensions use `/semantic-scholar/<name>`, and none of their histories ever called the root paths. `GET /api/v1/search` is the new search.
+
 ## [3.20.2] - 2026-12-26
 
 ### Fixed

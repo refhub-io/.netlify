@@ -64,28 +64,25 @@ export async function handleSearchItems(supabase, principal, context, vaultId, e
   const empty = () => json(200, { data: [], meta: { request_id: context.requestId, vault_id: vaultId, total: 0, page, per_page: perPage } });
   if (tagFilterIds && tagFilterIds.length === 0) return empty();
 
-  // Words (refhub-io/refhub.io#447): search_vault_paper_ids finds the papers with every word of q, or
-  // the most of them, best first, in what the caller may read. The other filters apply on top, and
-  // the results keep that order unless a sort is asked for.
+  // Words: vault_paper_matches, the function behind the web app's vault view, finds the papers with
+  // every word of q in what the caller may read, so the API and the web app list the same papers
+  // (no "most words" fallback). The other filters apply on top; the list sorts as any list does.
   // An id list (words, a tag, an author) is read in batches of ids, then sorted and paged here: a
   // single id=in.(…) past ~250 ids is "414 URI too long" (a tag on a large vault used to hit it).
   const words = Boolean(params.q && params.q.trim());
   if (words || tagFilterIds) {
     let ids = tagFilterIds ?? [];
     if (words) {
-      const { data: hits, error: searchError } = await supabase.rpc("search_vault_paper_ids", { p_vault_id: vaultId, p_query: String(params.q) });
+      const { data: hits, error: searchError } = await supabase.rpc("vault_paper_matches", { p_vault_id: vaultId, p_query: String(params.q), p_filters: [] });
       if (searchError) throw searchError;
-      const hitIds = (hits ?? []).map((hit) => String(hit.id));
+      const hitIds = (hits ?? []).map((hit) => String(hit));
       ids = tagFilterIds ? hitIds.filter((id) => new Set(tagFilterIds).has(id)) : hitIds;
     }
     if (ids.length === 0) return empty();
-    const rank = new Map(ids.map((id, i) => [id, i]));
+    const wanted = new Set(ids);
     const fetched = await fetchRowsForIds(ids, (batch) => withFilters(supabase.from(READABLE_PAPERS).select(VAULT_PUBLICATION_SELECT).eq("vault_id", vaultId).in("id", batch), params).order("id", { ascending: true }));
-    const rows = fetched.filter((row) => rank.has(String(row.id)));
-    // Words keep their relevance order unless a sort is asked for; other id lists sort as a list does.
-    const explicitSort = !words || VALID_SORT_FIELDS.includes(requestedSort);
+    const rows = fetched.filter((row) => wanted.has(String(row.id)));
     rows.sort((a, b) => {
-      if (!explicitSort) return (rank.get(String(a.id)) ?? 0) - (rank.get(String(b.id)) ?? 0);
       const x = /** @type {any} */ (a)[sortField];
       const y = /** @type {any} */ (b)[sortField];
       const order = x === y ? 0 : x === null || x === undefined ? 1 : y === null || y === undefined ? -1 : x < y ? -1 : 1;

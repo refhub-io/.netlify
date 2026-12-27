@@ -52,7 +52,7 @@ Use a normal authenticated Supabase user session JWT for:
 - creating keys
 - revoking keys
 - frontend/browser account setup flows
-- discovery under `/semantic-scholar/*` (it also takes an API key); the legacy root routes were removed in 3.0.0
+- discovery under `/semantic-scholar/*` (it also takes an API key)
 
 Send it as:
 
@@ -163,10 +163,6 @@ Finds or recreates the managed `refhub` folder in the linked Drive account.
 `DELETE /api/v1/google-drive`
 
 Removes the stored Drive link and best-effort revokes the linked Google refresh token.
-
-### Removed: the root discovery routes
-
-API 3.0.0 removed `POST /api/v1/recommendations`, `/references`, `/citations`, `/lookup`, `/doi-metadata` and `/search` (refhub-io/refhub.io#268). They were the session-only versions of discovery; `/api/v1/semantic-scholar/<name>` now takes a session as well as an API key (see "Semantic Scholar discovery and enrichment" under Data routes), with the same request and response. The old paths answer `410 route_removed`, with the new path in `error.details.use`.
 
 ### List API keys
 
@@ -447,7 +443,7 @@ This lightweight route lets the browser extension detect whether the RefHub acco
 
 Requires scope: `vaults:read`
 
-The namespaced routes below take either credential: an API key, or a signed-in Supabase session (Bearer JWT), which is what the web app uses. A bearer token starting `rhk_`, or an `X-API-Key` header, is treated as an API key; anything else as a session. The legacy root routes (`/lookup`, `/doi-metadata`, `/search`, `/recommendations`, `/references`, `/citations`) were removed in 3.0.0 (refhub-io/refhub.io#268) and answer `410 route_removed`: use `/semantic-scholar/<name>`.
+The namespaced routes below take either credential: an API key, or a signed-in Supabase session (Bearer JWT), which is what the web app uses. A bearer token starting `rhk_`, or an `X-API-Key` header, is treated as an API key; anything else as a session.
 
 ```bash
 curl -s \
@@ -481,17 +477,32 @@ curl -s \
   https://refhub-api.netlify.app/api/v1/vaults/<VAULT_ID>/items/<ITEM_ID>
 ```
 
+### Search all papers
+
+Requires scope: `vaults:read`
+
+`GET /api/v1/search` searches every paper you can read (your library, your vaults, vaults shared with you), one entry per paper, with the vaults holding it:
+
+```bash
+curl -s -H "Authorization: Bearer $REFHUB_API_KEY" \
+  "https://refhub-api.netlify.app/api/v1/search?q=graph+layout&per_page=50"
+```
+
+- Filters: `q` (every word must appear), `author`, `year`, `doi`, `tag`, `type`; `sort` (`created_at`, `year`, `title`) and `order`.
+- Each entry has `vaults` (`{ id, name }`) and `copies` (`{ id, vault_id }`): use a copy's `id` as the item id in the vault routes.
+- Pages by cursor: send `cursor=<meta.next_cursor>` for the next page; `null` means the last.
+- A key limited to some vaults searches only those, and `meta.scope.vault_ids` lists them. Papers in no vault, and other vaults, stay hidden.
+
 ### Search/list items
 
 Requires scope: `vaults:read`
 
 `GET /api/v1/vaults/<VAULT_ID>/items` and `GET /api/v1/vaults/<VAULT_ID>/search` support `page`, `per_page` (or `limit` alias), `q`, `author`, `year`, `doi`, `tag` (or `tag_id` alias), `type`, `sort`, and `order`.
 
-`q` searches by words (API 3.9.0+), through refhub.io's `search_vault_paper_ids`:
+`q` searches by words, through refhub.io's `vault_paper_matches`, the same matching as the web app's vault view (API 3.21.0+; before, a separate function also returned "most words" matches):
 - It finds papers with every word of the query, in any order, in their title, abstract, authors, venue or keywords.
 - Filler words ("and", "in", "the"…) are ignored, and part of a word matches ("flash" finds FlashAttention).
-- When no paper has every word, the ones with the most words come back instead.
-- Results are best first, unless `sort` is given. The other filters apply on top.
+- Only papers with every word come back. They sort like any list (newest first unless `sort` is given), and the other filters apply on top.
 
 `author` matches part of one author's name, in any case and word order, accents ignored (API 3.17.1+): `smith` and `john smith` find "Smith, John". Every word must be in the same author.
 

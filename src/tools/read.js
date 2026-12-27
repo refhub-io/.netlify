@@ -203,7 +203,7 @@ const toEntry = (t) => ({
   input: t.parameters,
   toRequest: t.toRequest,
   shape: t.shape,
-  bibbi: { name: t.name, description: t.description, parameters: t.parameters, mode: "read", summary: t.summary },
+  bibbi: { name: t.name, description: t.description, parameters: t.parameters, mode: "read", summary: t.summary, routes: [t.route] },
 });
 
 export const READ_ENTRIES = BIBBI_READ.map(toEntry);

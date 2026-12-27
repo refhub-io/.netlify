@@ -41,10 +41,9 @@ describe("the registry", () => {
   });
 
   it("bibbi's proposals are composite entries: each has a plan, the proposal kind bibbi stores", () => {
-    const composites = REGISTRY.filter((t) => t.bibbi?.mode === "propose");
-    expect(composites.map((t) => t.name)).toEqual(["tag_papers", "relate_papers", "capture_to_inbox", "update_paper", "set_paper_state", "arrange_sections", "update_vault"]);
-    expect(composites.map((t) => t.plan)).toEqual(["tags", "relation", "inbox", "note", "paper_state", "sections", "visibility"]);
-    for (const t of composites) expect(t.kind).toBe("write");
+    const composites = Object.fromEntries(REGISTRY.filter((t) => t.bibbi?.mode === "propose").map((t) => [t.name, t.plan]));
+    expect(composites).toEqual({ tag_papers: "tags", relate_papers: "relation", capture_to_inbox: "inbox", update_paper: "note", set_paper_state: "paper_state", arrange_sections: "sections", update_vault: "visibility" });
+    for (const t of REGISTRY.filter((x) => x.bibbi?.mode === "propose")) expect(t.kind).toBe("write");
   });
 
   it("applyPlan, the apply half of a composite, is exported for MCP to run after planning", async () => {

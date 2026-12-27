@@ -172,7 +172,7 @@ const toEntry = (t) => ({
   routes: t.routes,
   input: t.parameters,
   plan: t.proposalKind,
-  bibbi: { name: t.name, description: t.description, parameters: t.parameters, mode: "propose" },
+  bibbi: { name: t.name, description: t.description, parameters: t.parameters, mode: "propose", routes: t.routes },
 });
 
 export const COMPOSITE_ENTRIES = BIBBI_PROPOSE.map(toEntry);

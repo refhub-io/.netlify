@@ -13,6 +13,7 @@
     "types:sync": "curl -fsSL https://raw.githubusercontent.com/refhub-io/refhub.io/main/src/integrations/supabase/types.ts -o src/generated/database.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@supabase/supabase-js": "^2.89.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",

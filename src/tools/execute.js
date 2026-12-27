@@ -5,16 +5,18 @@
 import { REGISTRY } from "./registry.js";
 import { ToolError } from "./agent.js";
 import { API_KEY_ROUTES } from "../router.js";
+import { bodyAjv } from "../schemas/ajv.js";
 
 /** At most this many characters of JSON per result. */
 export const MAX_RESULT_CHARS = 50_000;
 
 /**
  * A Call that sends each request to the API's handler as the caller.
- * @param {{ handler: (event: any, options?: any) => Promise<any>; authorization: string; auditMetadata?: Record<string, unknown> }} options
+ * @param {{ handler: (event: any, options?: any) => Promise<any>; authorization: string; auditMetadata?: Record<string, unknown>; ip?: string | null; userAgent?: string | null }} options
+ *   ip and userAgent: the original client's, so the audit log names who called, not the server
  * @returns {import("./agent.js").Call}
  */
-export function makeCall({ handler, authorization, auditMetadata = {} }) {
+export function makeCall({ handler, authorization, auditMetadata = {}, ip = null, userAgent = null }) {
   return async (method, path, req = {}) => {
     const params = req.params ?? {};
     const fullPath = `/api/v1${path.replace(/:(\w+)/g, (_m, name) => encodeURIComponent(params[name] ?? ""))}`;
@@ -22,7 +24,12 @@ export function makeCall({ handler, authorization, auditMetadata = {} }) {
     const event = {
       httpMethod: method,
       path: fullPath,
-      headers: { authorization, "content-type": "application/json" },
+      headers: {
+        authorization,
+        "content-type": "application/json",
+        ...(ip ? { "x-nf-client-connection-ip": ip } : {}),
+        ...(userAgent ? { "user-agent": userAgent } : {}),
+      },
       queryStringParameters: queryEntries.length ? Object.fromEntries(queryEntries.map(([k, v]) => [k, String(v)])) : null,
       body: req.body === undefined ? null : JSON.stringify(req.body),
       isBase64Encoded: false,
@@ -66,6 +73,14 @@ export function capResult(result, max = MAX_RESULT_CHARS) {
   return { truncated: true, note: "too large to return whole: ask for less", preview: text.slice(0, max - 200) };
 }
 
+/** Each tool's input, compiled once: checked as sent (no type coercion), unknown fields refused. */
+const validators = new Map();
+/** @param {import("./registry.js").Tool} tool */
+const validatorFor = (tool) => {
+  if (!validators.has(tool.name)) validators.set(tool.name, bodyAjv.compile(tool.input));
+  return validators.get(tool.name);
+};
+
 /**
  * Runs one agent tool.
  * @param {{ name: string; args: Record<string, any>; call: import("./agent.js").Call; tools?: import("./registry.js").Tool[] }} options
@@ -74,7 +89,14 @@ export function capResult(result, max = MAX_RESULT_CHARS) {
 export async function executeTool({ name, args, call, tools = REGISTRY }) {
   const tool = tools.find((t) => t.name === name);
   if (!tool || !tool.run) return { ok: false, result: { error: "unknown_tool", message: `no tool named ${name}` } };
-  const input = args && typeof args === "object" ? args : {};
+  const input = args && typeof args === "object" && !Array.isArray(args) ? args : {};
+  // Arguments must match the tool's input before anything else (the confirm gate reads them): an
+  // unknown field or a wrong type never reaches a gate or a route.
+  const validate = validatorFor(tool);
+  if (!validate(input)) {
+    const problems = (validate.errors ?? []).slice(0, 5).map((/** @type {any} */ e) => `${e.instancePath || "arguments"} ${e.message}${e.params?.additionalProperty ? `: ${e.params.additionalProperty}` : ""}`);
+    return { ok: false, result: { error: "invalid_arguments", message: problems.join("; ") || "the arguments don't match this tool's input" } };
+  }
   const permanent = tool.confirmFor?.(input);
   if (permanent && input.confirm !== true) {
     return { ok: false, result: { error: "confirm_required", message: `${permanent} is permanent: ask the user, then call again with confirm: true` } };

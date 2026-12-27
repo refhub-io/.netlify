@@ -358,3 +358,37 @@ describe("PATCH /vaults/:vaultId/items/:itemId — section/featured fields (#196
     expect(capture.captured.vault_publications.updates[0]).toEqual({ featured: true });
   });
 });
+
+describe("audit entries for calls made inside the API (the MCP server)", () => {
+  it("carry the caller's note (via, client, tool), never overwrite the route, and keep the original client's IP and user agent", async () => {
+    const before = process.env.REFHUB_API_AUDIT_DISABLED;
+    process.env.REFHUB_API_AUDIT_DISABLED = "false";
+    try {
+    const capture = makeCapturingSupabaseMulti(
+      {
+        vaults: [{ data: VAULT, error: null }],
+        vault_shares: [{ data: null, error: null }],
+        vault_publications: [{ data: EXISTING_ITEM, error: null }],
+      },
+      ["api_request_audit_logs"],
+    );
+    vi.mocked(authenticateApiKey).mockResolvedValue({
+      supabase: capture.supabase,
+      principal: makeApiKeyPrincipal({ scopes: ["vaults:read"], userId: "user-test" }),
+    });
+    const event = {
+      httpMethod: "GET",
+      path: "/api/v1/vaults/000000c0-0000-4000-8000-0000000000c0/items/000000c1-0000-4000-8000-0000000000c1",
+      headers: { authorization: "Bearer rhk_test_secret", "x-nf-client-connection-ip": "203.0.113.7", "user-agent": "claude-desktop/1.2" },
+      queryStringParameters: null, body: null, isBase64Encoded: false,
+    };
+    await handler(event, { auditMetadata: { via: "mcp", client: "claude-desktop/1.2", tool: "get_paper", route: "/spoofed" } });
+    const [entry] = capture.captured.api_request_audit_logs.inserts;
+    expect(entry.metadata).toEqual({ via: "mcp", client: "claude-desktop/1.2", tool: "get_paper", route: event.path });
+    expect(entry.ip_address).toBe("203.0.113.7");
+    expect(entry.user_agent).toBe("claude-desktop/1.2");
+    } finally {
+      process.env.REFHUB_API_AUDIT_DISABLED = before;
+    }
+  });
+});

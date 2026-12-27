@@ -58,6 +58,20 @@ describe("executeTool", () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it("arguments are checked against the tool's input first: unknown fields or wrong values are refused, before confirm and before any request", async () => {
+    const { call } = fakeCall();
+    for (const [name, args] of [
+      ["create_vault", { name: "v", bibbi_allowed: true }],
+      ["manage_sharing", { vault_id: V, action: "change", share_id: X, role: "Editor" }],
+      ["remove_papers", { vault_id: V, item_ids: "all", confirm: true }],
+      ["update_vault", { vault_id: V, visibility: "public", confirm: "yes" }],
+    ]) {
+      const out = await executeTool({ name, args, call });
+      expect(out.result.error, `${name} ${JSON.stringify(args)}`).toBe("invalid_arguments");
+    }
+    expect(call).not.toHaveBeenCalled();
+  });
+
   it("making a vault more visible, or giving someone access, also needs confirm", async () => {
     const { call } = fakeCall(() => ({ data: { id: V } }));
     for (const [name, args] of [

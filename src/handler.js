@@ -150,9 +150,11 @@ async function writeAuditLog(supabase, context, principal, response, metadata = 
 
 /**
  * @param {import('./types.js').NetlifyEvent} event
+ * @param {{ auditMetadata?: { [key: string]: import('./types.js').Json | undefined } }} [options] for calls made inside the API
+ *   (the MCP server): extra fields for the audit entry, e.g. { via: "mcp", client, tool }
  * @returns {Promise<import('./types.js').NetlifyResponse>}
  */
-export async function handler(event) {
+export async function handler(event, options = {}) {
   const context = createRequestContext(event);
   const corsHeaders = getSafeCorsHeaders(event);
   /** @type {import('./types.js').Supabase | null} */
@@ -296,7 +298,8 @@ export async function handler(event) {
 
   try {
     await writeAuditLog(supabase, context, principal, response, {
-      route: event.path || "/",
+      ...(options.auditMetadata ?? {}),
+      route: event.path || "/", // last: a caller's note never replaces the route
     });
   } catch (caught) {
     const error = /** @type {import('./types.js').CodedError | null | undefined} */ (caught);

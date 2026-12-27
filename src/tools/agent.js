@@ -280,7 +280,7 @@ export function agentParts() {
     remove_papers: {
       description: "Remove papers from a vault for good (their tags, notes and links in it go too). Ask the user first, then send confirm: true. At most 50 at a time.",
       kind: "destructive",
-      input: obj({ vault_id: VAULT, item_ids: ids("The papers' ids", 50), confirm: CONFIRM }, ["vault_id", "item_ids", "confirm"]),
+      input: obj({ vault_id: VAULT, item_ids: ids("The papers' ids", 50), confirm: CONFIRM }, ["vault_id", "item_ids"]),
       routes: [r("DELETE", "/vaults/:vaultId/items/:itemId")],
       confirmFor: () => "removing papers",
       run: async (a, call) => {

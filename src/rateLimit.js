@@ -73,3 +73,38 @@ export async function checkRateLimit(principal, method, route, requestId) {
   response.headers = { ...response.headers, "retry-after": String(row.retry_after_seconds) };
   return response;
 }
+
+/**
+ * The 429 for an address over a fixed limit on an unauthenticated endpoint (the OAuth server's
+ * registration and token exchange), or null to go ahead. Follows the same mode as the API's limits.
+ * @param {string} ip
+ * @param {string} name which endpoint
+ * @param {number} max requests per window
+ * @param {number} [windowMs]
+ * @returns {Promise<import('./types.js').NetlifyResponse | null>}
+ */
+export async function checkIpRateLimit(ip, name, max, windowMs = 60_000) {
+  const { apiRateLimitMode: mode } = getConfig();
+  if (mode === "off" || !ip) return null;
+  /** @type {{ allowed: boolean; retry_after_seconds: number; request_count: number } | undefined} */
+  let row;
+  try {
+    const { data, error } = await getSupabaseAdmin().rpc("take_api_rate_limit", { p_bucket_key: `ip:${ip}:${name}`, p_max_requests: max, p_window_ms: windowMs });
+    if (error) throw error;
+    row = Array.isArray(data) ? data[0] : data;
+  } catch (caught) {
+    const error = /** @type {import('./types.js').CodedError} */ (caught);
+    console.error("IP rate limit check failed; letting the request through", { name, code: error?.code, message: error?.message });
+    return null;
+  }
+  if (!row || row.allowed) return null;
+  if (mode === "log") {
+    console.warn("IP rate limit would refuse this request", { name, count: row.request_count, limit: max });
+    return null;
+  }
+  return {
+    statusCode: 429,
+    headers: { "content-type": "application/json", "retry-after": String(row.retry_after_seconds), "access-control-allow-origin": "*" },
+    body: JSON.stringify({ error: "slow_down", error_description: `Too many requests; retry in ${row.retry_after_seconds} s` }),
+  };
+}

@@ -317,6 +317,33 @@
     },
     {
       "method": "GET",
+      "path": "/oauth/requests/:requestId",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/oauth/requests/:requestId/approve",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "POST",
+      "path": "/oauth/requests/:requestId/deny",
+      "auth": [
+        "session"
+      ],
+      "scope": null,
+      "deprecated": null
+    },
+    {
+      "method": "GET",
       "path": "/openapi.json",
       "auth": [
         "none"

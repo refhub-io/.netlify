@@ -158,6 +158,8 @@ export function getConfig() {
     supabaseJwtSigningKey: process.env.SUPABASE_JWT_SIGNING_KEY || null,
     apiKeyPepper: readRequired("REFHUB_API_KEY_PEPPER"),
     appBaseUrl: process.env.REFHUB_APP_BASE_URL || null,
+    // The API's own public address, which the OAuth documents name; Netlify sets URL on every deploy.
+    apiBaseUrl: (process.env.REFHUB_API_BASE_URL || process.env.URL || "").replace(/\/+$/, "") || null,
     semanticScholarApiKey: process.env.SEMANTIC_SCHOLAR_API_KEY || null,
     // Per API key or user, per cost class, per window (#70).
     apiRateLimitMode: readRateLimitMode(),

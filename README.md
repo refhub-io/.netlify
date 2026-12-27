@@ -26,6 +26,10 @@ PATCH  /api/v1/keys/:keyId              ← rename or describe; scopes, expiry a
 POST   /api/v1/keys/:keyId/revoke
 DELETE /api/v1/keys/:keyId
 
+GET    /api/v1/oauth/requests/:requestId         ← the consent page: a chat app's sign-in request
+POST   /api/v1/oauth/requests/:requestId/approve ← { scopes, vault_ids }: the app gets an API key with these
+POST   /api/v1/oauth/requests/:requestId/deny
+
 GET    /api/v1/provider-keys            ← your own semantic scholar / openalex keys, and llm keys for bibbi
 POST   /api/v1/provider-keys/:provider
 DELETE /api/v1/provider-keys/:provider
@@ -64,7 +68,12 @@ GET    /api/v1/audit
 ### data routes — `rhk_...` api key
 
 ```
-POST   /mcp                                         ← the MCP server for AI apps (see // mcp below); api key
+POST   /mcp                                         ← the MCP server for AI apps (see // mcp below); api key, or oauth from chat apps
+GET    /.well-known/oauth-protected-resource        ← oauth discovery for /mcp (see // mcp below)
+GET    /.well-known/oauth-authorization-server
+POST   /oauth/register                              ← chat apps register themselves
+GET    /oauth/authorize                             ← sends the browser to refhub.io's consent page
+POST   /oauth/token                                 ← the code and pkce verifier for an api key
 GET    /api/v1/vaults
 POST   /api/v1/vaults
 GET    /api/v1/vaults/:vaultId
@@ -166,7 +175,14 @@ claude mcp add --transport http refhub https://refhub-api.netlify.app/mcp --head
 { "mcpServers": { "refhub": { "url": "https://refhub-api.netlify.app/mcp", "headers": { "Authorization": "Bearer rhk_…" } } } }
 ```
 
-The chat websites (claude.ai custom connectors, ChatGPT connectors) only connect remote servers through OAuth, which refhub doesn't offer yet; use a desktop or editor client meanwhile.
+**Chat websites sign in with OAuth** (claude.ai custom connectors, ChatGPT connectors, and any client that does MCP authorization). Add `https://refhub-api.netlify.app/mcp` as a connector with no key. The app finds refhub's OAuth server from `/mcp`'s 401, registers itself and sends you to refhub.io to choose what it may do: read only, or read and write, optionally managing vaults, on every vault or chosen ones. Approving gives the app **an API key** with exactly that (listed in the web app under connected apps; revoking it disconnects the app). The app never holds a Supabase token.
+
+- **Discovery:** `GET /.well-known/oauth-protected-resource` (also `…/mcp`) and `GET /.well-known/oauth-authorization-server` (RFC 9728, RFC 8414). They name the deploy's own address (`REFHUB_API_BASE_URL`, else Netlify's `URL`), never the request's Host.
+- **`POST /oauth/register`:** dynamic client registration (RFC 7591), public clients only: 1 to 10 redirect addresses, https or http on localhost, matched exactly later.
+- **`GET /oauth/authorize`:** the code flow with **PKCE S256 required**. An unknown app or a redirect it didn't register gets an error page, never a redirect. Otherwise the sign-in is stored for 10 minutes and the browser goes to `refhub.io/oauth/consent`.
+- **`POST /oauth/token`:** the code with the PKCE verifier, form or JSON. A code works once, is stored only as a hash and lasts 10 minutes. The access token is the new key's secret; no refresh token, it lasts until revoked. Approving the same app again replaces its key.
+- **Rate limits per IP:** registration 10, authorize 30, token 30 a minute (`REFHUB_API_RATE_LIMIT_MODE` applies).
+- **The consent page's routes** (`/api/v1/oauth/requests/…`) take a signed-in session, never a key.
 
 ## // structure
 
@@ -251,6 +267,8 @@ SEMANTIC_SCHOLAR_RATE_LIMIT_WINDOW_MS    ← rate-limit window, defaults to 6000
 SEMANTIC_SCHOLAR_TIMEOUT_MS              ← upstream timeout, defaults to 8000
 REFHUB_API_MAX_BULK_ITEMS      ← defaults to 50
 REFHUB_API_MAX_BODY_BYTES      ← defaults to 52428800
+REFHUB_APP_BASE_URL            ← the web app's address, for the oauth consent page and drive's return; defaults to the first allowed origin
+REFHUB_API_BASE_URL            ← the API's public address in oauth documents; defaults to netlify's URL, then the request's
 REFHUB_API_ALLOWED_ORIGINS     ← comma-separated browser origins; defaults to https://refhub.io plus localhost dev ports 3000, 5173, 8080, and 8081
 REFHUB_API_AUDIT_DISABLED      ← defaults to false
 REFHUB_API_RATE_LIMIT_MODE     ← per-key/per-user limits (#70): log (default: count and log, refuse nothing), enforce, or off

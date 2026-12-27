@@ -6,6 +6,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.24.0] - 2026-12-27
+
+### Added
+- **Chat websites connect to refhub's MCP server: refhub's own OAuth server** (part of #102). claude.ai and ChatGPT connect remote servers only through OAuth. The access token they get is **a refhub API key**, made with what the user chose on refhub.io's consent page. So scopes, vault limits, revocation, the rate limit and the audit log work as for any key, and the app never holds a Supabase token. Supabase's own OAuth server is not used: its tokens are full Supabase sessions.
+  - **Discovery:** `GET /.well-known/oauth-protected-resource` (and `…/mcp`), `GET /.well-known/oauth-authorization-server`. `/mcp`'s 401 now points at the first: `WWW-Authenticate: Bearer realm="refhub", resource_metadata="…"`. The documents name `REFHUB_API_BASE_URL` or Netlify's `URL`, never the request's Host.
+  - **`POST /oauth/register`:** dynamic client registration, public clients. 1 to 10 redirect addresses, https or http on localhost.
+  - **`GET /oauth/authorize`:** PKCE S256 required, the redirect must match exactly. An unknown app or redirect gets an error page, never a redirect; the browser goes to `refhub.io/oauth/consent?request=…`.
+  - **`POST /oauth/token`:** the code and verifier, form or JSON, answering `{ access_token, token_type: "Bearer", scope }`. Codes are single use, hashed and last 10 minutes, and the code is claimed before the key is made. Approving the same app again revokes its previous key.
+  - **The consent page's routes**, signed in only: `GET /api/v1/oauth/requests/:requestId`, `POST …/approve` with `{ scopes, vault_ids }` (vaults checked as for keys), and `POST …/deny`.
+  - **Rate limits per IP:** register 10, authorize 30, token 30 a minute. Starting a sign-in clears ones that ended over a day ago.
+- **API keys list `oauth_client_id`:** the chat app a key was made for, or null.
+
+### Changed
+- Making a key's row and vault limits is one function, `createManagedKey`, shared by `POST /keys` and the token exchange.
+
 ## [3.23.0] - 2026-12-27
 
 ### Added

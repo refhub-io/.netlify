@@ -411,6 +411,30 @@ describe("handleCreateVaultShare", () => {
     expectRouteOutput("handleCreateVaultShare", res);
     expect(parseBody(res).data.id).toBe("s1");
   });
+
+  it("surfaces a failed promotion to protected, and takes the new share back out", async () => {
+    // A private vault whose first share is created must become protected, or the person shared
+    // with can't open it. If that update fails, the share was useless: remove it and fail.
+    const vault = makeMockVault({ visibility: "private" });
+    const promoteError = { message: "update failed", code: "XX000" };
+    const supabase = makeMockSupabaseMulti({
+      vaults: [
+        { data: vault, error: null },          // resolveVaultAccess read
+        { data: null, error: promoteError },   // promote to protected fails
+      ],
+      vault_shares: [
+        { data: { id: "s1", role: "viewer", shared_with_email: "a@b.com" }, error: null }, // insert
+        { data: null, error: null },           // delete the share again
+      ],
+    });
+    const calls = [];
+    const from = supabase.from;
+    supabase.from = (table) => { calls.push(table); return from(table); };
+    const event = makeEvent({ body: JSON.stringify({ email: "a@b.com", role: "viewer" }) });
+
+    await expect(handleCreateVaultShare(supabase, makeApiKeyPrincipal(), CTX, vault.id, event)).rejects.toBe(promoteError);
+    expect(calls).toEqual(["vaults", "vault_shares", "vaults", "vault_shares"]);
+  });
 });
 
 // ─── handleUpdateVaultShare ──────────────────────────────────────────────────

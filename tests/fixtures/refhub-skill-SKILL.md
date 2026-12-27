@@ -19,7 +19,7 @@ If the `refhub` CLI is available in the environment (`which refhub` succeeds), u
 >
 > If you'd rather not, I'll call the API directly for this session instead.
 
-If the user declines (or doesn't respond, or the environment can't run `npm install`), proceed with direct HTTP calls as documented in `docs/` — don't block the task on CLI setup.
+If the user declines (or doesn't respond, or the environment can't run `npm install`), proceed with direct HTTP calls as documented below (each workflow names its route and body) — don't block the task on CLI setup.
 
 **Setup:** The CLI reads `REFHUB_API_KEY` from the environment. A `--api-key` flag overrides it for one-off calls.
 
@@ -306,7 +306,7 @@ These routes are available to API-key agents under `/semantic-scholar/*` and req
 1. `POST /semantic-scholar/lookup` with `{ doi }` or `{ title }` — returns a Semantic Scholar `paper_id`
 2. Discover related work from the `paper_id` with `POST /semantic-scholar/recommendations`, `POST /semantic-scholar/references` or `POST /semantic-scholar/citations`, each taking `{ paper_id, limit? }` (1–25) and returning normalized paper records
 
-Only the `/semantic-scholar/...` paths work: the root routes without it were removed in API 3.0.0 and answer `410 route_removed`.
+Only the `/semantic-scholar/...` paths work: the old root routes without it (`/lookup`, `/recommendations`, …) were removed in API 3.0.0.
 
 ---
 
@@ -392,9 +392,17 @@ Supported relation types: `cites`, `extends`, `builds_on`, `contradicts`, `revie
 
 All require `vaults:read` + viewer.
 
-**Search items:** `GET /vaults/:vaultId/search?q=&author=&year=&doi=&tag=&type=&page=&per_page=`
+**Search all papers:** `GET /search?q=&author=&year=&doi=&tag=&type=&sort=&order=&per_page=&cursor=` (API 3.21.0+)
+- Everything the key's owner can read: their library, their vaults and vaults shared with them, as the web app's All papers. One entry per paper, with `vaults` (`{ id, name }`) and `copies` (`{ id, vault_id }`) holding it; `is_library_record` is true for a paper in the library itself. Use a copy's `id` as the item id in vault routes.
+- A key limited to some vaults searches only those: no library records, nothing from other vaults. `meta.scope` is `{ vault_ids, note }` then, else `{ vaults: "all" }`. Tell the user when the scope is limited, so "not found" isn't read as "not in my library".
+- Pages by cursor: pass `meta.next_cursor` as `cursor` until it is `null`; `meta.total` counts all matches. `per_page` default 25, max 100. `sort` is `created_at` (default, newest first), `year` or `title`.
+- Use it to look across vaults: "which of my papers fit this vault?", "is this paper already somewhere?". To stay in one vault, use the vault search below.
+- CLI: `refhub items search [--q <words>] [--author] [--year] [--doi] [--tag] [--limit <n>] [--cursor <meta.next_cursor>]` (CLI 3.1.0+)
+
+**Search a vault:** `GET /vaults/:vaultId/search?q=&author=&year=&doi=&tag=&type=&page=&per_page=`
 - `per_page` default 25, max 100
-- `q` matches papers with every word (filler words ignored, parts of words match) in title, abstract, venue, authors or keywords; with no paper having all words, those with the most come first
+- `q` matches papers with every word (filler words ignored, parts of words match) in title, abstract, venue, authors or keywords, as the web app's vault view does (API 3.21.0+; before, with no paper having all words, those with the most came first). Results list newest first.
+- CLI: `refhub items search --vault <id> [--q <words>] ... [--page <n>]`
 - `author` matches part of one author's name, any case and word order, accents ignored (`doe`, `jane doe` and `Doe Jane` find "Doe, Jane"; API 3.17.1+, before: the full name exactly); `doi` matches the DOI ignoring case and any `https://doi.org/` or `doi:` prefix (API 2.18.0+; before, the stored value exactly)
 
 **Stats:** `GET /vaults/:vaultId/stats`
@@ -442,7 +450,6 @@ Vault-scoped: an API key whose user **owns** the vault (any scope); an editor or
 | `403` | `vault_not_allowed` | Key is vault-restricted and this vault isn't in its allowed set. Report and stop; do not try a different vault silently. |
 | `404` | `vault_not_found` | The vault doesn't exist, **or it's private or protected and the key's owner has no access to it**. Since API 2.13.0 the API no longer confirms that a vault it won't show you exists; before, that case was `403 insufficient_vault_access`. Don't assume a typo: tell the user the vault either doesn't exist or isn't shared with them, and ask. Do not create a replacement silently. |
 | `404` | `item_not_found`, `tag_not_found`, `relation_not_found`, `section_not_found`, `inbox_item_not_found` | Resource doesn't exist. Verify the id. Do not create a replacement silently. |
-| `410` | `route_removed` | A root discovery route (`/lookup`, `/doi-metadata`, `/search`, `/recommendations`, `/references`, `/citations`), removed in API 3.0.0. Call the path in `error.details.use` (`/semantic-scholar/<name>`) instead. |
 | `409` | `duplicate_doi` | DOI import of a paper the vault already has (API 2.18.0+). `error.details.item_id` is the existing item: tell the user, don't retry. |
 | `409` | `relation_exists` | The two items already have a relation in this direction (any type). Use `error.details.relation_id`: report it, or `PATCH` its `relation_type` if the user wants a different one. Don't retry the create. |
 | `409` | `vault_archived` | Target vault is archived; the attempted operation is `editor`/`owner`-level. Report and stop — do not retry, do not attempt a workaround. Reads are unaffected. |
@@ -495,8 +502,8 @@ If a user requests one of these, state clearly that the feature is not yet avail
 
 ## References
 
-- `docs/api-mapping.md` — full endpoint table with scopes, permissions, and constraints
-- `docs/spec.md` — detailed per-workflow behavioral contracts and edge cases
+- the API's own description: `GET https://refhub-api.netlify.app/api/v1/openapi.json` (public) — every route with its scope and its input and output schemas
+- the API's README (github.com/refhub-io/.netlify) — the route list, auth model and endpoint contracts
 
 
 ## API-key Semantic Scholar and PDF workflows (2026-06)

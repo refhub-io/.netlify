@@ -47,7 +47,7 @@ describe("enrich_papers", () => {
     const { call, writes } = api({ papers, meta });
     const out = await executeTool({ name: "enrich_papers", args: { vault_id: V, dry_run: true, limit: 1 }, call });
     expect(writes).toEqual([]);
-    expect(out.result).toMatchObject({ dry_run: true, remaining: 2 });
+    expect(out.result).toMatchObject({ dry_run: true, remaining: 3, next_offset: 1 }); // papers with a DOI still to go through
     expect(out.result.done).toHaveLength(1);
   });
 });
@@ -68,5 +68,37 @@ describe("suggest_relations", () => {
     const out = await executeTool({ name: "suggest_relations", args: { vault_id: V, dry_run: true }, call });
     expect(writes).toEqual([]);
     expect(out.result.done).toHaveLength(2);
+  });
+});
+
+describe("batches move on (review: call again while remaining > 0 must reach every paper)", () => {
+  const many = Array.from({ length: 25 }, (_, i) => ({ id: `p${i}`, doi: `10.1/${i}`, title: "", authors: ["X"], year: 2000, abstract: "a" }));
+
+  it("enrich_papers: next_offset walks the list, even past papers it couldn't fill", async () => {
+    const meta = Object.fromEntries(many.filter((_, i) => i % 2 === 0).map((p) => [p.doi, { title: `T${p.id}` }]));
+    const { call, writes } = api({ papers: many, meta });
+    const seen = new Set();
+    let offset = 0;
+    for (let round = 0; round < 5 && offset !== null; round += 1) {
+      const out = await executeTool({ name: "enrich_papers", args: { vault_id: V, limit: 10, ...(offset ? { offset } : {}) }, call });
+      for (const d of out.result.done) seen.add(d.id);
+      for (const d of out.result.skipped) seen.add(d.id);
+      offset = out.result.next_offset;
+    }
+    expect(offset).toBeNull();
+    expect(seen.size).toBe(25);
+    expect(writes).toHaveLength(13);
+  });
+
+  it("suggest_relations: next_offset reaches every paper's references", async () => {
+    const looked = [];
+    const { call } = api({ papers: many });
+    const spy = async (method, path, req) => { if (path === "/semantic-scholar/references") looked.push(req.body.paper_id); return call(method, path, req); };
+    let offset = 0;
+    for (let round = 0; round < 5 && offset !== null; round += 1) {
+      const out = await executeTool({ name: "suggest_relations", args: { vault_id: V, limit: 10, ...(offset ? { offset } : {}) }, call: spy });
+      offset = out.result.next_offset;
+    }
+    expect(new Set(looked).size).toBe(25);
   });
 });

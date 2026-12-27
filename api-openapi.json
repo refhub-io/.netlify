@@ -10292,7 +10292,7 @@
           }
         },
         "x-refhub-enforced": true,
-        "x-refhub-not-a-tool": "add_papers skips duplicates already; a bulk upsert by DOI is a sync job for the CLI"
+        "x-refhub-not-a-tool": "a bulk upsert by DOI or BibTeX key is a sync job for the CLI; add_papers adds, and its DOI and BibTeX imports skip papers the vault has"
       }
     },
     "/vaults/{vaultId}/items/{itemId}": {

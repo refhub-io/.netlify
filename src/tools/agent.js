@@ -71,7 +71,7 @@ export const NOT_TOOLS = {
   "POST /vaults/:vaultId/sections": "arrange_sections makes, renames, orders and removes sections in one call (sections/arrange)",
   "PATCH /vaults/:vaultId/sections/:sectionId": "arrange_sections makes, renames, orders and removes sections in one call (sections/arrange)",
   "DELETE /vaults/:vaultId/sections/:sectionId": "arrange_sections removes sections (remove_section_ids, with confirm)",
-  "POST /vaults/:vaultId/items/upsert": "add_papers skips duplicates already; a bulk upsert by DOI is a sync job for the CLI",
+  "POST /vaults/:vaultId/items/upsert": "a bulk upsert by DOI or BibTeX key is a sync job for the CLI; add_papers adds, and its DOI and BibTeX imports skip papers the vault has",
   "POST /pdf-metadata": "reads an uploaded PDF file; a remote server can't read the user's local files",
   "POST /vaults/:vaultId/items/:itemId/pdf/session": "a resumable upload of local PDF bytes; attach_pdf stores a PDF from a URL instead",
   "POST /vaults/:vaultId/items/:itemId/pdf/complete": "a resumable upload of local PDF bytes; attach_pdf stores a PDF from a URL instead",
@@ -202,7 +202,7 @@ export function agentParts() {
       },
     },
     add_papers: {
-      description: "Add papers to a vault: as fields (papers), by DOI (dois), as BibTeX (bibtex) or by web address (urls). Papers the vault has already are skipped. tag_names tags what was added (a missing tag is created). dry_run (with papers) shows what would change without writing.",
+      description: "Add papers to a vault: as fields (papers), by DOI (dois), as BibTeX (bibtex) or by web address (urls). DOI and BibTeX imports skip papers the vault has already; papers given as fields are added as they are, so check with dry_run (or search_papers) first. tag_names tags what was added (a missing tag is created). dry_run (with papers) shows what would be added, skipped or matched, without writing.",
       input: obj({
         vault_id: VAULT,
         papers: { type: "array", maxItems: 50, description: "Papers as fields; title is required for each.", items: obj(sanitize({ type: "object", properties: paperFields }).properties, ["title"]) },
@@ -244,9 +244,17 @@ export function agentParts() {
           results.push({ url, ok: ok(res), ...(ok(res) ? {} : { error: res.error?.code }) });
         }
         const unique = [...new Set(added)];
-        let tagged = null;
-        if (a.tag_names?.length && unique.length) tagged = need(await call("POST", "/vaults/:vaultId/tags/apply", { params, body: { item_ids: unique.slice(0, 50), add_names: a.tag_names } }));
-        return { added_ids: unique, results, ...(tagged ? { tagged } : {}) };
+        // Tag in batches of 50 (tags/apply's limit); a failed tagging is reported, never hiding what was added.
+        /** @type {unknown[]} */
+        const tagged = [];
+        let tagError = null;
+        if (a.tag_names?.length) {
+          for (let k = 0; k < unique.length && !tagError; k += 50) {
+            const res = await call("POST", "/vaults/:vaultId/tags/apply", { params, body: { item_ids: unique.slice(k, k + 50), add_names: a.tag_names } });
+            if (ok(res)) tagged.push(res.data); else tagError = { error: res.error?.code ?? `http_${res.status}`, message: res.error?.message ?? "tagging failed" };
+          }
+        }
+        return { added_ids: unique, results, ...(tagged.length ? { tagged: tagged.length === 1 ? tagged[0] : tagged } : {}), ...(tagError ? { tag_error: tagError } : {}) };
       },
     },
     update_paper: {

@@ -110,6 +110,17 @@ describe("executeTool", () => {
   });
 });
 
+describe("capResult", () => {
+  it("stays under the cap even for a result with no list to shorten and text full of quotes", async () => {
+    const { capResult, MAX_RESULT_CHARS } = await import("../src/tools/execute.js");
+    for (const result of [{ notes: '"\\'.repeat(40_000) }, { paper: { notes: 'a "quote"\n'.repeat(9_000), title: "t" } }]) {
+      const capped = capResult(result);
+      expect(JSON.stringify(capped).length).toBeLessThanOrEqual(MAX_RESULT_CHARS);
+      expect(capped.truncated).toBe(true);
+    }
+  });
+});
+
 describe("toolsForPrincipal", () => {
   it("lists a tool only when the key has the scope of every route it may call", () => {
     const read = toolsForPrincipal(principal(["vaults:read"]));
@@ -130,6 +141,25 @@ describe("makeCall", () => {
     expect(event.headers.authorization).toBe("Bearer rhk_x");
     expect(options).toEqual({ auditMetadata: { via: "mcp", client: "test" } });
     expect(res).toMatchObject({ status: 200, data: [{ id: 1 }], meta: { total: 1 } });
+  });
+});
+
+describe("add_papers", () => {
+  it("says honestly which paths skip papers the vault has", async () => {
+    const { agentTools } = await import("../src/tools/registry.js");
+    const d = agentTools().find((t) => t.name === "add_papers").description;
+    expect(d).toMatch(/DOI.*BibTeX.*skip/i);
+    expect(d).not.toContain("Papers the vault has already are skipped.");
+  });
+
+  it("a failed tagging doesn't hide the papers that were added", async () => {
+    const { call } = fakeCall((method, path) => (path.endsWith("/tags/apply")
+      ? { status: 500, error: { code: "internal_error", message: "boom" } }
+      : { data: [{ id: I }, { id: I2 }] }));
+    const out = await executeTool({ name: "add_papers", args: { vault_id: V, papers: [{ title: "a" }, { title: "b" }], tag_names: ["x"] }, call });
+    expect(out.ok).toBe(true);
+    expect(out.result.added_ids).toEqual([I, I2]);
+    expect(out.result.tag_error).toMatchObject({ error: "internal_error" });
   });
 });
 

@@ -16,6 +16,9 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - **Asking first:** permanent or exposing actions need `confirm: true`. Arguments are checked against each tool's input first, and unknown actions are refused.
   - **Never tools:** deleting or archiving a vault. Results are capped at 50 000 characters.
   - **Instructions:** the refhub-skill guardrails bibbi follows, with a note on what's different here.
+- **Batch workflows page:** `enrich_papers` and `suggest_relations` take `offset` and answer `next_offset`, so calling again reaches every paper.
+- **Size cap holds:** a result is never over 50 000 characters, quote-heavy text included.
+- **`add_papers` says which paths skip papers the vault has** (DOI and BibTeX imports; papers given as fields are added as they are). It tags in batches of 50, and reports a failed tagging (`tag_error`) without hiding what was added.
 - **OpenAPI:** each API-key operation lists the MCP tools that use it (`x-refhub-tools`), or why it isn't a tool (`x-refhub-not-a-tool`).
 - `handler(event, { auditMetadata })` for calls made inside the API; a caller's note never replaces the logged route.
 

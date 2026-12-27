@@ -69,8 +69,13 @@ export function capResult(result, max = MAX_RESULT_CHARS) {
       if (size(shaped(lo)) <= max) return shaped(lo);
     }
   }
+  // No list to shorten: a preview of the JSON, cut until the whole answer fits (serialising the preview
+  // escapes its quotes again, so its length alone isn't the measure).
   const text = JSON.stringify(result);
-  return { truncated: true, note: "too large to return whole: ask for less", preview: text.slice(0, max - 200) };
+  const withPreview = (/** @type {number} */ n) => ({ truncated: true, note: "too large to return whole: ask for less", preview: text.slice(0, n) });
+  let lo = 0, hi = Math.min(text.length, max);
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (size(withPreview(mid)) <= max) lo = mid; else hi = mid - 1; }
+  return withPreview(lo);
 }
 
 /** Each tool's input, compiled once: checked as sent (no type coercion), unknown fields refused. */

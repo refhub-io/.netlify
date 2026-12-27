@@ -17,6 +17,7 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - Requests and answers are as before. Attach and detach take any number of tags, in batches of 10, each all or nothing.
   - Error messages changed wording. For example, the 404 reads "A paper isn't in this vault", and `400 invalid_tag_ids` no longer lists the ids.
   - These writes read who is acting. So without the signing key (when routes fall back to the service role) they answer `503 writes_unavailable` before writing anything; in bulk upsert, an existing paper's `tag_ids` becomes that item's error, and new papers still go in. Before, they ran as the service role.
+- In bulk upsert, a paper whose tags couldn't be saved says so ("You can't change this paper's tags", "A tag isn't one of this vault's"), instead of the generic "You can't add papers to this vault". Its fields are saved.
 - A database error inside these writes never passes raw database text (a table name, an RLS message) on to the client (#12). Only the functions' own messages are shown.
 - bibbi's tag card applies with one `tags/apply` call, and its section card with one `sections/arrange` call. Before, they made many calls, and a failure part-way left them half done. A section the card would remove that is gone already is left out, not an error.
 - `src/generated/database.ts` synced.

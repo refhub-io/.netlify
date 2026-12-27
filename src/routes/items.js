@@ -270,7 +270,18 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
           if (curationError) throw curationError;
         }
         // tag_ids replaces the paper's tags, as on a single update; it used to be dropped (#101).
-        if (item.tag_ids !== undefined) await replacePaperTags(supabase, existing.id, await validateVaultTagIds(supabase, vaultId, item.tag_ids || []));
+        if (item.tag_ids !== undefined) {
+          try {
+            await replacePaperTags(supabase, existing.id, await validateVaultTagIds(supabase, vaultId, item.tag_ids || []));
+          } catch (tagCaught) {
+            // Say it was the tags (the paper's fields are saved): not the generic "can't add papers".
+            const tagErr = /** @type {import('../types.js').CodedError} */ (tagCaught);
+            console.error("Bulk item tags failed to save", { requestId: context.requestId, code: tagErr?.code, message: tagErr?.message });
+            errors.push({ title: item.title, error: tagErr?.code === "42501" ? "You can't change this paper's tags"
+              : tagErr?.code === "invalid_tag_ids" ? "A tag isn't one of this vault's" : "Could not save this paper's tags" });
+            continue;
+          }
+        }
 
         const { data: updatedItem, error: readError } = await supabase
           .from("vault_publications")

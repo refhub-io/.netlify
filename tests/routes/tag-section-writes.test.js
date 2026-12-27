@@ -165,6 +165,22 @@ describe("review fixes", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("bulk upsert: a refused tag write says it was the tags, not 'You can't add papers'", async () => {
+    const vault = makeMockVault({ id: V });
+    const supabase = makeMockSupabaseMulti({
+      vaults: [{ data: vault, error: null }, { data: null, error: null }],
+      vault_shares: [{ data: null, error: null }],
+      vault_publications: [{ data: [{ id: I1, doi: "10.1/x", bibtex_key: null, version: 1 }], error: null }],
+      tags: [{ data: [{ id: T1 }], error: null }],
+    });
+    supabase.actsAsUser = true;
+    supabase.rpc = vi.fn((fn) => Promise.resolve(fn === "set_paper_tags"
+      ? { data: null, error: { code: "42501", message: "insufficient_access: not every tag could be set" } }
+      : { data: { id: I1 }, error: null }));
+    const res = await handleBulkUpsertItems(supabase, makeApiKeyPrincipal(), CTX, V, post({ items: [{ title: "Existing", doi: "10.1/x", tag_ids: [T1] }] }));
+    expect(parseBody(res).data.errors).toEqual([{ title: "Existing", error: "You can't change this paper's tags" }]);
+  });
+
   it("a database error without one of the functions' own codes never passes its text on", async () => {
     const { supabase } = db({ rpcResult: fnError("42501", 'new row violates row-level security policy for table "publication_tags"') });
     const res = await handleApplyTags(supabase, makeApiKeyPrincipal(), CTX, V, post({ item_ids: [I1], add: [T1] }));

@@ -315,6 +315,26 @@ describe("tags for several papers in one proposal", () => {
     expect(db.tables.bibbi_proposals[0].result).toMatchObject({ papers: 2, created: ["fresh"] });
   });
 
+  it("a card that only removes tags the vault no longer has approves as a no-op, without a call", async () => {
+    const db = world();
+    const { routes, seen } = tagRoutes();
+    const { proposal } = await propose(db, "propose_tags", { vault_id: "00000001-0000-4000-8000-000000000001", item_id: "00000006-0000-4000-8000-000000000006", remove: ["gone"] });
+    const out = parseBody(await approve(db, proposal.id, routes)).data;
+    expect(out.status).toBe("approved");
+    expect(seen.map((s) => s.key)).toEqual(["GET /vaults/:vaultId/tags"]);
+    expect(db.tables.bibbi_proposals[0].result).toMatchObject({ papers: 1, attached: 0, detached: 0, created: [] });
+  });
+
+  it("counts the tags actually added, not the names given", async () => {
+    const db = world();
+    const { routes } = fakeRoutes({
+      "POST /vaults/:vaultId/tags/apply": () => res(200, { item_ids: [], added_tag_ids: ["000000a0-0000-4000-8000-0000000000a0"], removed_tag_ids: [], created: [], links_added: 1, links_removed: 0 }),
+    });
+    const { proposal } = await propose(db, "propose_tags", { vault_id: "00000001-0000-4000-8000-000000000001", item_id: "00000006-0000-4000-8000-000000000006", add: ["ML", "ml"] });
+    await approve(db, proposal.id, routes);
+    expect(db.tables.bibbi_proposals[0].result).toMatchObject({ attached: 1 });
+  });
+
   it("still applies a waiting proposal stored for one paper (item_id)", async () => {
     const db = world();
     const { routes, seen } = tagRoutes();

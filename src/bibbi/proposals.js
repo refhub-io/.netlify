@@ -349,10 +349,13 @@ async function runProposal(row, { admin, principal, deps }) {
     }
     // An older proposal names one paper, as item_id.
     const items = Array.isArray(p.item_ids) ? p.item_ids : [p.item_id];
+    // Nothing left to do (only removals, of tags the vault no longer has): approved as it stands.
+    if (!(p.add ?? []).length && !remove.length) return { ok: true, result: { papers: items.length, attached: 0, detached: 0, created: [] } };
     const applied = await run("POST", "/vaults/:vaultId/tags/apply", { vaultId }, { item_ids: items, add_names: p.add ?? [], remove });
     if (!succeeded(applied)) return failure(applied);
     const created = (Array.isArray(applied.data?.created) ? applied.data.created : []).map((/** @type {any} */ t) => String(t.name));
-    return { ok: true, result: { papers: items.length, attached: (p.add ?? []).length, detached: remove.length, created } };
+    const attached = Array.isArray(applied.data?.added_tag_ids) ? applied.data.added_tag_ids.length : (p.add ?? []).length;
+    return { ok: true, result: { papers: items.length, attached, detached: remove.length, created } };
   }
   if (row.kind === "relation") {
     const made = await run("POST", "/vaults/:vaultId/relations", { vaultId }, { publication_id: p.publication_id, related_publication_id: p.related_publication_id, relation_type: p.relation_type });

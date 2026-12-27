@@ -58,7 +58,7 @@ export const arrangeSections = {
         type: "array",
         maxItems: 12,
         "x-error-code": "invalid_body",
-        description: "sections in their new order; sections left out keep their order after these",
+        description: "sections in their new order; sections left out keep their order after these. May be left out when only removing",
         items: {
           type: "object",
           properties: {
@@ -72,7 +72,7 @@ export const arrangeSections = {
         },
       },
       remove_section_ids: { type: "array", items: uuid, "x-error-code": "invalid_body", description: "sections to delete (their papers leave them)" },
-    }, ["sections"]),
+    }),
   },
   output: {
     200: envelope({

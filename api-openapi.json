@@ -13023,7 +13023,7 @@
                     "type": "array",
                     "maxItems": 12,
                     "x-error-code": "invalid_body",
-                    "description": "sections in their new order; sections left out keep their order after these",
+                    "description": "sections in their new order; sections left out keep their order after these. May be left out when only removing",
                     "items": {
                       "type": "object",
                       "properties": {
@@ -13070,9 +13070,6 @@
                     "description": "sections to delete (their papers leave them)"
                   }
                 },
-                "required": [
-                  "sections"
-                ],
                 "additionalProperties": false
               }
             }

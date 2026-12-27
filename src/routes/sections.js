@@ -17,7 +17,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
-import { touchVaultUpdatedAt, writeFunctionErrorResponse } from "./utils.js";
+import { touchVaultUpdatedAt, writeFunctionErrorResponse, writesUnavailable } from "./utils.js";
 
 export const SECTION_SELECT = "id, vault_id, name, description, position, created_at, updated_at";
 
@@ -177,6 +177,7 @@ export async function handleArrangeSections(supabase, principal, context, vaultI
   if (!access.ok) {
     return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
   }
+  if (!(/** @type {any} */ (supabase).actsAsUser)) return writesUnavailable(context.requestId);
   const parsed = parseJsonBody(event);
   if (!parsed.ok) {
     return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);

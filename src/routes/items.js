@@ -22,6 +22,7 @@ import {
   validateVaultTagIds,
   entryErrorMessage,
   updateVaultPublicationAs,
+  writesUnavailable,
 } from "./utils.js";
 
 // In-memory idempotency cache for bulk upsert (TTL: 5 min)
@@ -247,6 +248,12 @@ export async function handleBulkUpsertItems(supabase, principal, context, vaultI
       (item.bibtex_key && existingByBibtexKey.get(item.bibtex_key));
 
     try {
+      if (existing && item.tag_ids !== undefined && !(/** @type {any} */ (supabase).actsAsUser)) {
+        // Its tags would go through refhub.io's set_paper_tags, which reads who is acting: refused
+        // before its fields are written. (New papers' tags go in with them, in one call that doesn't.)
+        errors.push({ title: item.title, error: "This change needs the server to act as you, and it can't right now" });
+        continue;
+      }
       if (existing) {
         // Through the sync rule, as single-item updates are: the edit reaches the canonical record
         // and the paper's other copies, forks excepted. The rollup bumps version and updated_at.
@@ -582,6 +589,8 @@ export async function handleUpdateItem(supabase, principal, context, vaultId, it
   }
 
   const body = parsedBody.value || {};
+  // Tags are set by refhub.io's set_paper_tags, which reads who is acting: refuse before writing anything.
+  if (body.tag_ids !== undefined && !(/** @type {any} */ (supabase).actsAsUser)) return writesUnavailable(context.requestId);
   const updateRow = pickPublicationFieldsForUpdate(body);
 
   const existingResult = await supabase

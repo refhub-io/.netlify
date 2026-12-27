@@ -670,9 +670,9 @@ Adds and removes tags on 1–50 of a vault's papers in one go (`vaults:write`, e
 - A name matches the vault's tag in any case and spacing. One the vault lacks is created there, in the same transaction.
 - Adding a tag a paper already has is fine. Removing a tag a paper doesn't have does nothing.
 - Answers `{ item_ids, added_tag_ids, removed_tag_ids, created: [{ id, name }], links_added, links_removed }`.
-- Errors: `404 item_not_found` (a paper isn't in this vault), `400 invalid_tag_ids` (a tag to add isn't the vault's), `400 invalid_body`, `403 insufficient_vault_access` (also for an archived vault).
+- Errors: `404 item_not_found` (a paper isn't in this vault), `400 invalid_tag_ids` (a tag to add isn't the vault's), `400 invalid_body`, `403 insufficient_vault_access`, `409 vault_archived`, and `503 writes_unavailable` when the server can't act as you (these writes read who is acting).
 
-`POST .../tags/attach` and `.../tags/detach` (one paper) go through the same function. Attaching tags a paper partly has now adds the rest (API 3.22.0; before, it added none and still answered 200).
+`POST .../tags/attach` and `.../tags/detach` (one paper) go through the same function, 10 tags a call: a longer list goes in batches of 10, each all or nothing. Attaching tags a paper partly has now adds the rest (API 3.22.0; before, it added none and still answered 200). Their requests and answers are as before; error messages changed wording (e.g. `404`: "A paper isn't in this vault"; `400 invalid_tag_ids` no longer lists the ids).
 
 ### `POST /api/v1/vaults/:vaultId/sections/arrange`
 
@@ -690,9 +690,9 @@ The owner's sections in one go (`vaults:admin`, owner), through refhub.io's `arr
 
 - `sections` are in their new order (at most 12, at most 300 papers across them). One without `section_id` is created. One with it is renamed, and described when `description` is given.
 - With `item_ids`, those papers are filed there in that order, and the section's other papers leave it. Without, its papers stay.
-- Sections in `remove_section_ids` are deleted and their papers leave them. Sections not mentioned keep their order after the listed ones. With sections to remove, `sections` may be empty.
+- Sections in `remove_section_ids` are deleted and their papers leave them. Sections not mentioned keep their order after the listed ones. With sections to remove, `sections` may be empty or left out.
 - Answers `{ section_ids, placed, emptied, removed }`.
-- Errors: `404 section_not_found`, `404 item_not_found`, `400 invalid_body` (e.g. a paper listed twice, or a section both kept and removed), `403` for anyone but the owner.
+- Errors: `404 section_not_found`, `404 item_not_found`, `400 invalid_body` (e.g. a paper listed twice, or a section both kept and removed), `403` for anyone but the owner, `503 writes_unavailable` when the server can't act as you.
 
 ### `GET /api/v1/vaults/:vaultId/sections` · `POST /api/v1/vaults/:vaultId/sections` · `PATCH .../sections/:sectionId` · `DELETE .../sections/:sectionId`
 

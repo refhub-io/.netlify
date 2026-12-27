@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleApplyTags, handleAttachTags, handleDetachTags } from "../../src/routes/tags.js";
 import { handleArrangeSections } from "../../src/routes/sections.js";
+import { handleBulkUpsertItems } from "../../src/routes/items.js";
 import { makeApiKeyPrincipal, makeContext, makeEvent, makeMockSupabaseMulti, makeMockVault, parseBody } from "../helpers.js";
 import { expectRouteOutput } from "../helpers/output.js";
 
@@ -15,7 +16,7 @@ const T1 = "000000a0-0000-4000-8000-0000000000a0";
 const S1 = "0000000b-0000-4000-8000-00000000000b";
 
 /** A vault the principal owns (or, with role, is shared with), and a spy for rpc. */
-function db({ role = null, rpcResult = { data: {}, error: null } } = {}) {
+function db({ role = null, rpcResult = { data: {}, error: null }, actsAsUser = true } = {}) {
   const vault = makeMockVault({ id: V, user_id: role ? "someone-else" : "user-test" });
   const supabase = makeMockSupabaseMulti({
     vaults: [{ data: vault, error: null }, { data: null, error: null }],
@@ -23,6 +24,7 @@ function db({ role = null, rpcResult = { data: {}, error: null } } = {}) {
   });
   const rpc = vi.fn().mockResolvedValue(rpcResult);
   supabase.rpc = rpc;
+  if (actsAsUser) supabase.actsAsUser = true;
   return { supabase, rpc };
 }
 const post = (body) => makeEvent({ body: JSON.stringify(body) });
@@ -119,5 +121,70 @@ describe("POST /vaults/:vaultId/sections/arrange", () => {
       expect([res.statusCode, parseBody(res).error.code], rpcResult.error.message).toEqual([status, code]);
       expect(parseBody(res).error.message).not.toMatch(/^[a-z_]+: /);
     }
+  });
+});
+
+describe("review fixes", () => {
+  it("attach and detach take any number of tags, in batches of 10 (each all or nothing), as before", async () => {
+    const tags = Array.from({ length: 23 }, (_, i) => `000000a${String(i).padStart(1, "0")}-0000-4000-8000-0000000000a0`);
+    const { supabase, rpc } = db();
+    const res = await handleAttachTags(supabase, makeApiKeyPrincipal(), CTX, V, post({ item_id: I1, tag_ids: tags }));
+    expect(res.statusCode).toBe(200);
+    expect(rpc.mock.calls.map(([, args]) => args.p_add.length)).toEqual([10, 10, 3]);
+    expect(parseBody(res).data.tag_ids).toEqual(tags);
+    const d = db();
+    await handleDetachTags(d.supabase, makeApiKeyPrincipal(), CTX, V, post({ item_id: I1, tag_ids: tags }));
+    expect(d.rpc.mock.calls.map(([, args]) => args.p_remove.length)).toEqual([10, 10, 3]);
+  });
+
+  it("without the server acting as the user, the writes answer 503 before calling anything", async () => {
+    for (const [handler, body] of [
+      [handleAttachTags, { item_id: I1, tag_ids: [T1] }],
+      [handleApplyTags, { item_ids: [I1], add: [T1] }],
+      [handleArrangeSections, { sections: [{ name: "x" }] }],
+    ]) {
+      const { supabase, rpc } = db({ actsAsUser: false });
+      const res = await handler(supabase, makeApiKeyPrincipal(), CTX, V, post(body));
+      expect([res.statusCode, parseBody(res).error.code]).toEqual([503, "writes_unavailable"]);
+      expect(rpc).not.toHaveBeenCalled();
+    }
+  });
+
+  it("bulk upsert without the server acting as the user: an existing paper's tag_ids is that item's error, before any write; new papers still go in", async () => {
+    const vault = makeMockVault({ id: V });
+    const supabase = makeMockSupabaseMulti({
+      vaults: [{ data: vault, error: null }, { data: null, error: null }],
+      vault_shares: [{ data: null, error: null }],
+      vault_publications: [{ data: [{ id: I1, doi: "10.1/x", bibtex_key: null, version: 1 }], error: null }],
+    });
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
+    supabase.rpc = rpc;
+    const res = await handleBulkUpsertItems(supabase, makeApiKeyPrincipal(), CTX, V, post({ items: [{ title: "Existing", doi: "10.1/x", tag_ids: [T1] }] }));
+    expect(res.statusCode).toBe(200);
+    expect(parseBody(res).data.errors).toEqual([{ title: "Existing", error: "This change needs the server to act as you, and it can't right now" }]);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("a database error without one of the functions' own codes never passes its text on", async () => {
+    const { supabase } = db({ rpcResult: fnError("42501", 'new row violates row-level security policy for table "publication_tags"') });
+    const res = await handleApplyTags(supabase, makeApiKeyPrincipal(), CTX, V, post({ item_ids: [I1], add: [T1] }));
+    expect(res.statusCode).toBe(403);
+    expect(parseBody(res).error.message).not.toMatch(/publication_tags|row-level/);
+    const p = db({ rpcResult: fnError("P0002", "query returned no rows") });
+    const res2 = await handleArrangeSections(p.supabase, makeApiKeyPrincipal(), CTX, V, post({ sections: [{ name: "x" }] }));
+    expect(parseBody(res2).error.message).not.toMatch(/query returned/);
+  });
+
+  it("the functions' messages read as sentences", async () => {
+    const { supabase } = db({ rpcResult: fnError("P0002", "item_not_found: a paper isn't in this vault") });
+    const res = await handleAttachTags(supabase, makeApiKeyPrincipal(), CTX, V, post({ item_id: I1, tag_ids: [T1] }));
+    expect(parseBody(res).error.message).toBe("A paper isn't in this vault");
+  });
+
+  it("arrange takes removals alone, without a sections list", async () => {
+    const { supabase, rpc } = db({ rpcResult: { data: { section_ids: [], placed: 0, emptied: 0, removed: 1 }, error: null } });
+    const res = await handleArrangeSections(supabase, makeApiKeyPrincipal(), CTX, V, post({ remove_section_ids: [S1] }));
+    expect(res.statusCode).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("arrange_sections", { p_vault_id: V, p_sections: [], p_remove_section_ids: [S1] });
   });
 });

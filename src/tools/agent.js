@@ -113,11 +113,13 @@ export function agentParts() {
       },
     },
     create_vault: {
-      description: "Create a vault, optionally with its first papers by DOI or BibTeX. Visibility defaults to private; public needs public_slug (the address in the codex). Answers with the new vault and what was imported.",
+      description: "Create a vault, optionally with its first papers by DOI or BibTeX. Visibility defaults to private; public needs public_slug (the address in the codex). Making it public or protected shows it to others: ask the user, then send confirm: true. Answers with the new vault and what was imported.",
+      confirmFor: (a) => (a.visibility === "public" || a.visibility === "protected" ? "making a vault visible to others" : null),
       input: obj({
         ...bodyOf(createVault, ["name", "description", "category", "abstract", "visibility", "public_slug", "color"]),
         dois: ids("DOIs of papers to import into it", 25),
         bibtex: str("BibTeX entries to import into it"),
+        confirm: CONFIRM,
       }, ["name"]),
       routes: [r("POST", "/vaults"), r("POST", "/vaults/:vaultId/import/doi"), r("POST", "/vaults/:vaultId/import/bibtex")],
       run: async (a, call) => {
@@ -133,13 +135,14 @@ export function agentParts() {
       },
     },
     update_vault: {
-      description: "Change a vault's name, description, colour, category, abstract, visibility (private, protected, public: public needs public_slug) or whether people it's shared with may use bibbi. Owner only.",
-      input: obj({ vault_id: VAULT, ...bodyOf(updateVault, ["name", "description", "color", "category", "abstract", "visibility", "public_slug", "bibbi_allowed"]) }, ["vault_id"]),
+      description: "Change a vault's name, description, colour, category, abstract, visibility (private, protected, public: public needs public_slug) or whether people it's shared with may use bibbi. Owner only. Making it public or protected, or letting people it's shared with use bibbi, shows it to others: ask the user, then send confirm: true.",
+      confirmFor: (a) => (a.visibility === "public" || a.visibility === "protected" ? "making a vault visible to others" : a.bibbi_allowed === true ? "letting the people a vault is shared with use bibbi in it" : null),
+      input: obj({ vault_id: VAULT, ...bodyOf(updateVault, ["name", "description", "color", "category", "abstract", "visibility", "public_slug", "bibbi_allowed"]), confirm: CONFIRM }, ["vault_id"]),
       routes: [r("PATCH", "/vaults/:vaultId")],
       run: async ({ vault_id, ...body }, call) => need(await call("PATCH", "/vaults/:vaultId", { params: { vaultId: vault_id }, body })),
     },
     manage_sharing: {
-      description: "Who a vault is shared with: list the shares, add a person by email (they're told), change their role (viewer, editor), or remove them (confirm: true, after asking the user). Owner only, except listing.",
+      description: "Who a vault is shared with: list the shares, add a person by email (they're told), change their role (viewer, editor), or remove them. Adding someone, making them an editor, or removing them needs confirm: true, after asking the user. Owner only, except listing.",
       input: obj({
         vault_id: VAULT,
         action: { type: "string", enum: ["list", "add", "change", "remove"], description: "What to do." },
@@ -150,11 +153,14 @@ export function agentParts() {
         confirm: CONFIRM,
       }, ["vault_id", "action"]),
       routes: [r("GET", "/vaults/:vaultId/shares"), r("POST", "/vaults/:vaultId/shares"), r("PATCH", "/vaults/:vaultId/shares/:shareId"), r("DELETE", "/vaults/:vaultId/shares/:shareId")],
-      confirmFor: (a) => (a.action === "remove" ? "removing someone from a vault" : null),
+      confirmFor: (a) => (a.action === "remove" ? "removing someone from a vault"
+        : a.action === "add" ? "sharing a vault with someone"
+        : a.action === "change" && a.role === "editor" ? "letting someone edit a vault" : null),
       run: async (a, call) => {
         const vaultId = a.vault_id;
         if (a.action === "list") return { shares: need(await call("GET", "/vaults/:vaultId/shares", { params: { vaultId } })) };
         if (a.action === "add") return need(await call("POST", "/vaults/:vaultId/shares", { params: { vaultId }, body: query({ email: a.email, role: a.role, name: a.name }) }));
+        if (a.action !== "change" && a.action !== "remove") throw new ToolError("invalid_arguments", "action is list, add, change or remove");
         if (!a.share_id) throw new ToolError("invalid_arguments", "share_id is needed: list the shares first");
         if (a.action === "change") return need(await call("PATCH", "/vaults/:vaultId/shares/:shareId", { params: { vaultId, shareId: a.share_id }, body: query({ role: a.role, name: a.name }) }));
         return need(await call("DELETE", "/vaults/:vaultId/shares/:shareId", { params: { vaultId, shareId: a.share_id } }));
@@ -237,9 +243,10 @@ export function agentParts() {
           if (ok(res) && res.data?.id) added.push(res.data.id);
           results.push({ url, ok: ok(res), ...(ok(res) ? {} : { error: res.error?.code }) });
         }
+        const unique = [...new Set(added)];
         let tagged = null;
-        if (a.tag_names?.length && added.length) tagged = need(await call("POST", "/vaults/:vaultId/tags/apply", { params, body: { item_ids: added.slice(0, 50), add_names: a.tag_names } }));
-        return { added_ids: added, results, ...(tagged ? { tagged } : {}) };
+        if (a.tag_names?.length && unique.length) tagged = need(await call("POST", "/vaults/:vaultId/tags/apply", { params, body: { item_ids: unique.slice(0, 50), add_names: a.tag_names } }));
+        return { added_ids: unique, results, ...(tagged ? { tagged } : {}) };
       },
     },
     update_paper: {
@@ -341,6 +348,7 @@ export function agentParts() {
         const vaultId = a.vault_id;
         const body = query({ name: a.name, color: a.color, parent_id: a.parent_id });
         if (a.action === "create") return need(await call("POST", "/vaults/:vaultId/tags", { params: { vaultId }, body }));
+        if (a.action !== "update" && a.action !== "delete") throw new ToolError("invalid_arguments", "action is create, update or delete");
         if (!a.tag_id) throw new ToolError("invalid_arguments", "tag_id is needed: list_tags gives it");
         if (a.action === "update") return need(await call("PATCH", "/vaults/:vaultId/tags/:tagId", { params: { vaultId, tagId: a.tag_id }, body }));
         return need(await call("DELETE", "/vaults/:vaultId/tags/:tagId", { params: { vaultId, tagId: a.tag_id } }));
@@ -374,6 +382,7 @@ export function agentParts() {
       confirmFor: (a) => (a.action === "remove" ? "removing a link between papers" : null),
       run: async (a, call) => {
         const vaultId = a.vault_id;
+        if (!["add", "change", "remove"].includes(a.action)) throw new ToolError("invalid_arguments", "action is add, change or remove");
         if (a.action === "add") return need(await call("POST", "/vaults/:vaultId/relations", { params: { vaultId }, body: query({ publication_id: a.publication_id, related_publication_id: a.related_publication_id, relation_type: a.relation_type }) }));
         if (!a.relation_id) throw new ToolError("invalid_arguments", "relation_id is needed: list_relations gives it");
         if (a.action === "change") return need(await call("PATCH", "/vaults/:vaultId/relations/:relationId", { params: { vaultId, relationId: a.relation_id }, body: query({ relation_type: a.relation_type }) }));
@@ -409,6 +418,7 @@ export function agentParts() {
       confirmFor: (a) => (["reject", "merge", "delete"].includes(a.action) ? `${a.action === "delete" ? "deleting" : a.action === "merge" ? "merging" : "rejecting"} an inbox item` : null),
       run: async (a, call) => {
         const params = { itemId: a.item_id };
+        if (!["accept", "postpone", "reject", "merge", "delete"].includes(a.action)) throw new ToolError("invalid_arguments", "action is accept, postpone, reject, merge or delete");
         if (a.action === "accept") return need(await call("POST", "/inbox/:itemId/accept", { params, body: { vault_id: a.vault_id, ...(a.tag_ids?.length ? { tag_ids: a.tag_ids } : {}) } }));
         if (a.action === "delete") return need(await call("DELETE", "/inbox/:itemId", { params }));
         return need(await call("POST", `/inbox/:itemId/${a.action}`, { params, body: {} }));

@@ -64,7 +64,7 @@ export function workflowParts() {
       },
     },
     suggest_relations: {
-      description: "Find \"cites\" links among a vault's papers from Semantic Scholar references, and add the ones missing, for up to limit papers per call (default 10, at most 25). dry_run lists them without adding. Call again while remaining > 0.",
+      description: "Find \"cites\" links among a vault's papers from Semantic Scholar references (the first 25 each paper cites), and add the ones missing, for up to limit papers per call (default 10, at most 25). dry_run lists them without adding. Call again while remaining > 0.",
       input: { type: "object", properties: { vault_id: VAULT, item_id: { type: "string", description: "Only this paper's references." }, dry_run: { type: "boolean", description: "Only list the links." }, limit: { type: "integer", description: "Papers per call, at most 25." } }, required: ["vault_id"], additionalProperties: false },
       routes: [{ method: "GET", path: "/vaults/:vaultId/items" }, { method: "GET", path: "/vaults/:vaultId/relations" }, { method: "POST", path: "/semantic-scholar/references" }, { method: "POST", path: "/vaults/:vaultId/relations" }],
       kind: "write",
@@ -77,7 +77,7 @@ export function workflowParts() {
         const sources = papers.filter((p) => p?.doi && (!a.item_id || p.id === a.item_id));
         const done = [], skipped = [];
         for (const p of sources.slice(0, limit)) {
-          const res = await call("POST", "/semantic-scholar/references", { body: { paper_id: `DOI:${normalDoi(p.doi)}`, limit: 100 } });
+          const res = await call("POST", "/semantic-scholar/references", { body: { paper_id: `DOI:${normalDoi(p.doi)}`, limit: 25 } });
           if (!(res.status >= 200 && res.status < 300)) { skipped.push({ id: p.id, reason: res.error?.code ?? "lookup failed" }); continue; }
           const refs = Array.isArray(res.data) ? res.data : res.data?.papers ?? [];
           for (const ref of refs) {

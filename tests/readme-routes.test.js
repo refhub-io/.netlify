@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { API_KEY_ROUTES, SESSION_ROUTES } from "../src/router.js";
 
 /** Served outside the router's tables: the public route list and description, the bibbi relay, Drive's OAuth callback. */
-const OUTSIDE_THE_TABLES = ["GET /routes", "GET /openapi.json", "POST /bibbi/turn", "GET /google-drive/callback", "POST /semantic-scholar/*"];
+const OUTSIDE_THE_TABLES = ["GET /routes", "GET /openapi.json", "POST /bibbi/turn", "POST /mcp", "GET /google-drive/callback", "POST /semantic-scholar/*"];
 
 const norm = (/** @type {string} */ path) => path.replace(/^\/api\/v1(?=\/)/, "").split("?")[0].split("/").map((part) => (part.startsWith(":") ? ":" : part)).join("/");
 

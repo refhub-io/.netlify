@@ -54,6 +54,19 @@ describe("the OpenAPI description", () => {
     expect(doc.paths["/vaults/{vaultId}/tags"].post.summary).toBe("Create a tag in a vault");
   });
 
+  it("says, for every API-key operation, which MCP tools use it, or why it isn't a tool", () => {
+    const doc = buildOpenApi();
+    for (const route of API_KEY_ROUTES) {
+      const op = doc.paths[toOpenApiPath(route.path)][route.method.toLowerCase()];
+      const tools = op["x-refhub-tools"];
+      const notATool = op["x-refhub-not-a-tool"];
+      expect((Array.isArray(tools) && tools.length > 0) || typeof notATool === "string", `${route.method} ${route.path}`).toBe(true);
+    }
+    const tags = doc.paths["/vaults/{vaultId}/tags/apply"].post["x-refhub-tools"];
+    expect(tags).toEqual(expect.arrayContaining(["tag_papers"]));
+    expect(doc.paths["/vaults/{vaultId}"].delete["x-refhub-not-a-tool"]).toMatch(/web app and the CLI/);
+  });
+
   it("matches its committed copy (run npm run routes:snapshot)", () => {
     const committed = JSON.parse(readFileSync(new URL("../api-openapi.json", import.meta.url), "utf8"));
     expect(committed).toEqual(openApiSnapshot());

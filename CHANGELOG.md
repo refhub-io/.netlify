@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.23.0] - 2026-12-27
+
+### Added
+- **refhub as a remote MCP server: `POST /mcp`** (#102). AI apps (Claude Code, Claude Desktop through `mcp-remote`, Cursor, and other clients that can send a header) get refhub's 34 agent tools, authenticated by a refhub API key. Stateless Streamable HTTP, on the official SDK (`@modelcontextprotocol/sdk` 1.32), as a Netlify function (`functions/mcp.mjs`, `src/mcp/server.js`).
+  - **The tools** (`src/tools/agent.js`, `workflows.js`, from the registry): vaults, papers (search across all papers or one vault, add, update, star, remove), tags, sections, relations, inbox, Semantic Scholar discovery, PDFs (outline, text, attach from a URL, download link), the activity log, and two batch-capped workflows, `enrich_papers` and `suggest_relations`. bibbi's 17 tools are a subset, with bibbi's own wording, unchanged.
+  - **Every call is a real API request** with the key, through the API's handler: scopes, vault limits, input checks, RLS, the rate limit and the audit log apply. Audit entries note `via: "mcp"`, the client and the tool, with the client's IP and user agent.
+  - **Listing:** the key's scopes decide the tools listed; `?tools=read` serves read tools only.
+  - **Asking first:** permanent or exposing actions need `confirm: true`. Arguments are checked against each tool's input first, and unknown actions are refused.
+  - **Never tools:** deleting or archiving a vault. Results are capped at 50 000 characters.
+  - **Instructions:** the refhub-skill guardrails bibbi follows, with a note on what's different here.
+- **OpenAPI:** each API-key operation lists the MCP tools that use it (`x-refhub-tools`), or why it isn't a tool (`x-refhub-not-a-tool`).
+- `handler(event, { auditMetadata })` for calls made inside the API; a caller's note never replaces the logged route.
+
 ## [3.22.1] - 2026-12-27
 
 ### Changed

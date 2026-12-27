@@ -12924,6 +12924,163 @@
         "x-refhub-enforced": true
       }
     },
+    "/vaults/{vaultId}/sections/arrange": {
+      "post": {
+        "operationId": "post_vaults_vaultId_sections_arrange",
+        "summary": "Arrange a vault's sections in one go (owner only): make, rename, order and fill them, and remove some; all or nothing",
+        "x-refhub-scope": "vaults:admin",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vaultId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "x-error-code": "invalid_vault_id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "section_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "a uuid"
+                          }
+                        },
+                        "placed": {
+                          "type": "integer"
+                        },
+                        "emptied": {
+                          "type": "integer"
+                        },
+                        "removed": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "section_ids",
+                        "placed",
+                        "emptied",
+                        "removed"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sections": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "x-error-code": "invalid_body",
+                    "description": "sections in their new order; sections left out keep their order after these",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "section_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "a section of this vault; leave out to make one"
+                        },
+                        "name": {
+                          "type": "string",
+                          "pattern": "\\S",
+                          "x-error-code": "invalid_body",
+                          "description": "the section's name; must not be blank"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "a line about the section"
+                        },
+                        "item_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "description": "papers filed here in this order (the section's others leave it); leave out to keep its papers"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "remove_section_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "x-error-code": "invalid_body",
+                    "description": "sections to delete (their papers leave them)"
+                  }
+                },
+                "required": [
+                  "sections"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-refhub-enforced": true
+      }
+    },
     "/vaults/{vaultId}/sections/{sectionId}": {
       "patch": {
         "operationId": "patch_vaults_vaultId_sections_sectionId",
@@ -14145,6 +14302,187 @@
                 },
                 "required": [
                   "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-refhub-enforced": true
+      }
+    },
+    "/vaults/{vaultId}/tags/apply": {
+      "post": {
+        "operationId": "post_vaults_vaultId_tags_apply",
+        "summary": "Add and remove tags across up to 50 papers in one go: tags to add by id or name (a name the vault lacks is created), all or nothing",
+        "x-refhub-scope": "vaults:write",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vaultId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "x-error-code": "invalid_vault_id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "item_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "a uuid"
+                          }
+                        },
+                        "added_tag_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "a uuid"
+                          }
+                        },
+                        "removed_tag_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "a uuid"
+                          }
+                        },
+                        "created": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "a uuid"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ]
+                          }
+                        },
+                        "links_added": {
+                          "type": "integer"
+                        },
+                        "links_removed": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "item_ids",
+                        "added_tag_ids",
+                        "removed_tag_ids",
+                        "created",
+                        "links_added",
+                        "links_removed"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "item_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "uniqueItems": true,
+                    "x-error-code": "invalid_body",
+                    "description": "the papers (their ids in this vault)"
+                  },
+                  "add": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 10,
+                    "x-error-code": "invalid_body",
+                    "description": "tags of this vault to add"
+                  },
+                  "add_names": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "maxItems": 10,
+                    "x-error-code": "invalid_body",
+                    "description": "tags to add by name: matched in any case; one the vault lacks is created"
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 10,
+                    "x-error-code": "invalid_body",
+                    "description": "tags to remove"
+                  }
+                },
+                "required": [
+                  "item_ids"
                 ],
                 "additionalProperties": false
               }

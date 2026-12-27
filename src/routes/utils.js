@@ -4,6 +4,7 @@
  * The single copy of each: src/handler.js only routes, and every route
  * module imports what it needs from here (#45).
  */
+import { errorResponse } from "../http.js";
 
 export const VAULT_SELECT =
   "id, user_id, name, description, color, public_slug, category, abstract, created_at, updated_at, visibility, archived_at, bibbi_allowed";
@@ -485,4 +486,26 @@ export async function loadVaultPaperKeys(supabase, vaultId) {
     },
     add,
   };
+}
+
+/**
+ * The answer for an error from one of refhub.io's write functions (tag_papers, set_paper_tags,
+ * arrange_sections): their messages start with a snake_case code ("item_not_found: ..."), which
+ * picks the API code; the rest is the message. Anything else is thrown, as an unexpected error.
+ * @param {{ code?: string; message?: string }} error
+ * @param {string} requestId
+ * @param {{ badInput?: string }} [options] the code for bad input (default invalid_body)
+ */
+export function writeFunctionErrorResponse(error, requestId, options = {}) {
+  const message = String(error.message ?? "");
+  const match = /^([a-z_]+): (.*)$/s.exec(message);
+  const prefix = match?.[1] ?? "";
+  const text = match?.[2] ?? message;
+  if (error.code === "42501") return errorResponse(403, "insufficient_vault_access", text || "You can't change this vault", requestId);
+  if (error.code === "P0002") return errorResponse(404, prefix === "section_not_found" ? "section_not_found" : "item_not_found", text, requestId);
+  if (error.code === "22023" || error.code === "22P02") {
+    const code = prefix === "invalid_tags" && options.badInput ? options.badInput : "invalid_body";
+    return errorResponse(400, code, error.code === "22P02" ? "an id isn't a valid UUID" : text, requestId);
+  }
+  throw error;
 }

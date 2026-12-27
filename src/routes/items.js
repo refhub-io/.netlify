@@ -148,18 +148,15 @@ async function checkCurationFields(supabase, principal, vaultId, patches, reques
 }
 
 /**
- * Replaces a paper's tags with these (already checked to be the vault's).
+ * Replaces a paper's tags with these (already checked to be the vault's), in one transaction
+ * (refhub.io's set_paper_tags, as the caller): a failure leaves the paper's tags as they were.
  * @param {import('../types.js').Supabase} supabase
  * @param {string} itemId
  * @param {string[]} tagIds
  */
 async function replacePaperTags(supabase, itemId, tagIds) {
-  const deleteResult = await supabase.from("publication_tags").delete().eq("vault_publication_id", itemId);
-  if (deleteResult.error) throw deleteResult.error;
-  if (tagIds.length > 0) {
-    const insertResult = await supabase.from("publication_tags").insert(tagIds.map((tagId) => ({ publication_id: null, vault_publication_id: itemId, tag_id: tagId })));
-    if (insertResult.error) throw insertResult.error;
-  }
+  const { error } = await supabase.rpc("set_paper_tags", { p_vault_publication_id: itemId, p_tag_ids: tagIds });
+  if (error) throw error;
 }
 
 // ─── Bulk upsert ──────────────────────────────────────────────────────────────

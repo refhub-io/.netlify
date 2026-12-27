@@ -6,6 +6,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.22.0] - 2026-12-27
+
+### Added
+- **`POST /api/v1/vaults/:vaultId/tags/apply`:** adds and removes tags across up to 50 papers in one go, all or nothing (part of #102), through refhub.io's `tag_papers`. Tags to add come as ids or names; a name the vault lacks is created in the same transaction. Answers with what changed.
+- **`POST /api/v1/vaults/:vaultId/sections/arrange`:** the owner makes, renames, orders and fills sections, and removes some, in one call, all or nothing, through refhub.io's `arrange_sections`.
+
+### Changed
+- `tags/attach`, `tags/detach` and `PATCH /items/:itemId` with `tag_ids` (and bulk upsert's `tag_ids`) go through the database functions too (`tag_papers`, `set_paper_tags`), so a failure part-way changes nothing. Requests and answers are the same.
+- bibbi's tag card applies with one `tags/apply` call, and its section card with one `sections/arrange` call. Before, they made many calls, and a failure part-way left them half done. A section the card would remove that is gone already is left out, not an error.
+- `src/generated/database.ts` synced.
+
+### Fixed
+- **Attaching tags a paper partly has now adds the rest.** Before, the insert failed on the tag already there and added none, while answering 200. bibbi's tag cards went through this.
+- Replacing a paper's tags no longer leaves it with none when the write fails part-way.
+
 ## [3.21.1] - 2026-12-27
 
 ### Fixed

@@ -125,7 +125,7 @@ describe("PATCH /vaults/:vaultId/items/:itemId — bibliographic rollup", () => 
     );
   });
 
-  it("does not call the RPC when the PATCH only touches tag_ids", async () => {
+  it("a PATCH of only tag_ids sets the tags with set_paper_tags (one transaction), not the rollup", async () => {
     const { supabase, rpc } = makeSupabaseWithRpc();
     vi.mocked(authenticateApiKey).mockResolvedValue({
       supabase,
@@ -135,7 +135,7 @@ describe("PATCH /vaults/:vaultId/items/:itemId — bibliographic rollup", () => 
     const res = await handler(makePatchEvent({ tag_ids: [] }));
 
     expect(res.statusCode).toBe(200);
-    expect(rpc).not.toHaveBeenCalled();
+    expect(rpc.mock.calls).toEqual([["set_paper_tags", { p_vault_publication_id: "000000c1-0000-4000-8000-0000000000c1", p_tag_ids: [] }]]);
   });
 
   it("calls the RPC for a notes-only PATCH (notes is vault-local but still updates the target row)", async () => {

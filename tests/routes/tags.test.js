@@ -4,8 +4,6 @@ import {
   handleCreateTag,
   handleUpdateTag,
   handleDeleteTag,
-  handleAttachTags,
-  handleDetachTags,
 } from "../../src/routes/tags.js";
 import {
   makeMockSupabase,
@@ -158,79 +156,4 @@ describe("handleDeleteTag", () => {
   });
 });
 
-// ─── handleAttachTags ────────────────────────────────────────────────────────
-
-describe("handleAttachTags", () => {
-
-  it("returns 404 when item not found in vault", async () => {
-    const vault = makeMockVault();
-    const supabase = makeMockSupabaseMulti({
-      vaults: [{ data: vault, error: null }],
-      vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: null, error: null }],
-    });
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ item_id: "pub1", tag_ids: ["t1"] }) });
-
-    const res = await handleAttachTags(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(404);
-  });
-
-  it("returns 200 on success", async () => {
-    const vault = makeMockVault();
-    const supabase = makeMockSupabaseMulti({
-      vaults: [{ data: vault, error: null }],
-      vault_shares: [{ data: null, error: null }],
-      vault_publications: [{ data: { id: "pub1" }, error: null }],
-      tags: [{ data: [{ id: "t1" }], error: null }],
-      publication_tags: [{ data: null, error: null }],
-    });
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ item_id: "pub1", tag_ids: ["t1"] }) });
-
-    const res = await handleAttachTags(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(200);
-    expectRouteOutput("handleAttachTags", res);
-    expect(parseBody(res).data.item_id).toBe("pub1");
-  });
-});
-
-// ─── handleDetachTags ────────────────────────────────────────────────────────
-
-describe("handleDetachTags", () => {
-
-  it("returns 404 when item_id does not belong to the vault", async () => {
-    const vault = makeMockVault();
-    const supabase = makeMockSupabaseMulti({
-      vaults: [{ data: vault, error: null }],
-      // vault_publications ownership check returns null → item not in vault
-      vault_publications: [{ data: null, error: null }],
-    });
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ item_id: "foreign-item", tag_ids: ["t1"] }) });
-
-    const res = await handleDetachTags(supabase, principal, CTX, vault.id, event);
-
-    // Buggy code: no ownership check, returns 200. Fixed code: 404.
-    expect(res.statusCode).toBe(404);
-  });
-
-  it("returns 200 on success", async () => {
-    const vault = makeMockVault();
-    const supabase = makeMockSupabaseMulti({
-      vaults: [{ data: vault, error: null }],
-      vault_publications: [{ data: { id: "pub1" }, error: null }], // ownership check
-      publication_tags: [{ data: null, error: null }],             // delete
-    });
-    const principal = makeApiKeyPrincipal();
-    const event = makeEvent({ body: JSON.stringify({ item_id: "pub1", tag_ids: ["t1"] }) });
-
-    const res = await handleDetachTags(supabase, principal, CTX, vault.id, event);
-
-    expect(res.statusCode).toBe(200);
-    expectRouteOutput("handleDetachTags", res);
-    expect(parseBody(res).data.tag_ids).toEqual(["t1"]);
-  });
-});
+// attach and detach (tag_papers) are covered in tests/routes/tag-section-writes.test.js.

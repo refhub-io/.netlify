@@ -15,7 +15,7 @@
 
 import { resolveVaultAccess, vaultAccessErrorMessage } from "../auth.js";
 import { json, errorResponse, parseJsonBody } from "../http.js";
-import { touchVaultUpdatedAt, validateVaultTagIds } from "./utils.js";
+import { touchVaultUpdatedAt, writeFunctionErrorResponse } from "./utils.js";
 
 /** tags.color's database default. */
 const DEFAULT_TAG_COLOR = "#6366f1";
@@ -165,6 +165,36 @@ export async function handleDeleteTag(supabase, principal, context, vaultId, tag
 }
 
 /**
+ * Runs refhub.io's tag_papers (one transaction, as the caller) for a vault the principal may edit.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ * @param {(body: any) => Record<string, unknown> | string} toArgs the function's arguments from the body, or an error message
+ * @param {(body: any, result: any) => unknown} answer the response's data
+ */
+async function runTagPapers(supabase, principal, context, vaultId, event, toArgs, answer) {
+  const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
+  if (!access.ok) {
+    return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
+  }
+  const parsed = parseJsonBody(event);
+  if (!parsed.ok) {
+    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
+  }
+  const body = parsed.value || {};
+  const args = toArgs(body);
+  if (typeof args === "string") return errorResponse(400, "invalid_body", args, context.requestId);
+  const { data, error } = await supabase.rpc("tag_papers", /** @type {any} */ ({ p_vault_id: vaultId, ...args }));
+  if (error) return writeFunctionErrorResponse(error, context.requestId, { badInput: "invalid_tag_ids" });
+  await touchVaultUpdatedAt(supabase, vaultId);
+  return json(200, { data: answer(body, data), meta: { request_id: context.requestId, vault_id: vaultId } });
+}
+
+/**
+ * POST /vaults/:vaultId/tags/attach: one paper (item_id and a non-empty tag_ids: the route's schema).
+ * Tags it already has are kept.
  * @param {import('../types.js').Supabase} supabase
  * @param {import('../types.js').Principal} principal
  * @param {import('../types.js').RequestContext} context
@@ -172,51 +202,13 @@ export async function handleDeleteTag(supabase, principal, context, vaultId, tag
  * @param {import('../types.js').NetlifyEvent} event
  */
 export async function handleAttachTags(supabase, principal, context, vaultId, event) {
-  const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
-  if (!access.ok) {
-    return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
-  }
-
-  const parsed = parseJsonBody(event);
-  if (!parsed.ok) {
-    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
-  }
-
-  const body = parsed.value || {}; // item_id and a non-empty tag_ids: required by the route's schema (#101)
-
-  // Verify the item belongs to this vault
-  const { data: item, error: itemError } = await supabase
-    .from("vault_publications")
-    .select("id")
-    .eq("id", body.item_id)
-    .eq("vault_id", vaultId)
-    .maybeSingle();
-
-  if (itemError) throw itemError;
-  if (!item) return errorResponse(404, "item_not_found", "Item not found in this vault", context.requestId);
-
-  // Verify all tags belong to this vault
-  const tagIds = await validateVaultTagIds(supabase, vaultId, body.tag_ids);
-
-  const rows = tagIds.map((tagId) => ({
-    vault_publication_id: body.item_id,
-    publication_id: null,
-    tag_id: tagId,
-  }));
-
-  const { error: insertError } = await supabase.from("publication_tags").insert(rows);
-  // Ignore unique-constraint violations (23505) — idempotent attach
-  if (insertError && insertError.code !== "23505") throw insertError;
-
-  await touchVaultUpdatedAt(supabase, vaultId);
-
-  return json(200, {
-    data: { item_id: body.item_id, tag_ids: tagIds },
-    meta: { request_id: context.requestId, vault_id: vaultId },
-  });
+  return runTagPapers(supabase, principal, context, vaultId, event,
+    (body) => ({ p_item_ids: [body.item_id], p_add: body.tag_ids }),
+    (body) => ({ item_id: body.item_id, tag_ids: body.tag_ids }));
 }
 
 /**
+ * POST /vaults/:vaultId/tags/detach: one paper; tags it doesn't have are ignored.
  * @param {import('../types.js').Supabase} supabase
  * @param {import('../types.js').Principal} principal
  * @param {import('../types.js').RequestContext} context
@@ -224,41 +216,26 @@ export async function handleAttachTags(supabase, principal, context, vaultId, ev
  * @param {import('../types.js').NetlifyEvent} event
  */
 export async function handleDetachTags(supabase, principal, context, vaultId, event) {
-  const access = await resolveVaultAccess(supabase, principal, vaultId, "editor");
-  if (!access.ok) {
-    return errorResponse(access.status, access.code, vaultAccessErrorMessage(access.code), context.requestId);
-  }
+  return runTagPapers(supabase, principal, context, vaultId, event,
+    (body) => ({ p_item_ids: [body.item_id], p_remove: body.tag_ids }),
+    (body) => ({ item_id: body.item_id, tag_ids: body.tag_ids }));
+}
 
-  const parsed = parseJsonBody(event);
-  if (!parsed.ok) {
-    return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
-  }
-
-  const body = parsed.value || {}; // item_id and a non-empty tag_ids: required by the route's schema (#101)
-
-  // Verify the item belongs to this vault before deleting (mirrors handleAttachTags)
-  const { data: item, error: itemError } = await supabase
-    .from("vault_publications")
-    .select("id")
-    .eq("id", body.item_id)
-    .eq("vault_id", vaultId)
-    .maybeSingle();
-
-  if (itemError) throw itemError;
-  if (!item) return errorResponse(404, "item_not_found", "Item not found in this vault", context.requestId);
-
-  const { error } = await supabase
-    .from("publication_tags")
-    .delete()
-    .eq("vault_publication_id", body.item_id)
-    .in("tag_id", body.tag_ids);
-
-  if (error) throw error;
-
-  await touchVaultUpdatedAt(supabase, vaultId);
-
-  return json(200, {
-    data: { item_id: body.item_id, tag_ids: body.tag_ids },
-    meta: { request_id: context.requestId, vault_id: vaultId },
-  });
+/**
+ * POST /vaults/:vaultId/tags/apply: up to 50 papers; tags to add by id or name (missing names are
+ * created), tags to remove; all or nothing. Answers with what tag_papers did.
+ * @param {import('../types.js').Supabase} supabase
+ * @param {import('../types.js').Principal} principal
+ * @param {import('../types.js').RequestContext} context
+ * @param {string} vaultId
+ * @param {import('../types.js').NetlifyEvent} event
+ */
+export async function handleApplyTags(supabase, principal, context, vaultId, event) {
+  return runTagPapers(supabase, principal, context, vaultId, event,
+    (body) => {
+      const add = body.add ?? [], names = body.add_names ?? [], remove = body.remove ?? [];
+      if (add.length + names.length + remove.length === 0) return "Give tags to add (add, add_names) or to remove (remove)";
+      return { p_item_ids: body.item_ids, p_add: add, p_add_names: names, p_remove: remove };
+    },
+    (_body, result) => result);
 }

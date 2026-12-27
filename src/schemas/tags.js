@@ -67,3 +67,31 @@ export const detachTags = {
   input: { params: vaultIdParams, body: attachBody },
   output: { 200: attached },
 };
+
+/** POST /vaults/:vaultId/tags/apply */
+export const applyTags = {
+  summary: "Add and remove tags across up to 50 papers in one go: tags to add by id or name (a name the vault lacks is created), all or nothing",
+  input: {
+    params: vaultIdParams,
+    body: body({
+      item_ids: { type: "array", items: uuid, minItems: 1, maxItems: 50, uniqueItems: true, "x-error-code": "invalid_body", description: "the papers (their ids in this vault)" },
+      add: { type: "array", items: uuid, maxItems: 10, "x-error-code": "invalid_body", description: "tags of this vault to add" },
+      add_names: { type: "array", items: { type: "string", pattern: "\\S" }, maxItems: 10, "x-error-code": "invalid_body", description: "tags to add by name: matched in any case; one the vault lacks is created" },
+      remove: { type: "array", items: uuid, maxItems: 10, "x-error-code": "invalid_body", description: "tags to remove" },
+    }, ["item_ids"]),
+  },
+  output: {
+    200: envelope({
+      type: "object",
+      properties: {
+        item_ids: { type: "array", items: id },
+        added_tag_ids: { type: "array", items: id },
+        removed_tag_ids: { type: "array", items: id },
+        created: { type: "array", items: { type: "object", properties: { id, name: { type: "string" } }, required: ["id", "name"] } },
+        links_added: { type: "integer" },
+        links_removed: { type: "integer" },
+      },
+      required: ["item_ids", "added_tag_ids", "removed_tag_ids", "created", "links_added", "links_removed"],
+    }),
+  },
+};

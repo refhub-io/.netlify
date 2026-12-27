@@ -248,9 +248,7 @@ const PROPOSE_TOOLS = [
     proposalKind: "tags",
     routes: [
       { method: "GET", path: "/vaults/:vaultId/tags" },
-      { method: "POST", path: "/vaults/:vaultId/tags" },
-      { method: "POST", path: "/vaults/:vaultId/tags/attach" },
-      { method: "POST", path: "/vaults/:vaultId/tags/detach" },
+      { method: "POST", path: "/vaults/:vaultId/tags/apply" },
     ],
   },
   {
@@ -349,10 +347,7 @@ const PROPOSE_TOOLS = [
     kind: "propose",
     proposalKind: "sections",
     routes: [
-      { method: "POST", path: "/vaults/:vaultId/sections" },
-      { method: "PATCH", path: "/vaults/:vaultId/sections/:sectionId" },
-      { method: "DELETE", path: "/vaults/:vaultId/sections/:sectionId" },
-      { method: "PATCH", path: "/vaults/:vaultId/items/:itemId" },
+      { method: "POST", path: "/vaults/:vaultId/sections/arrange" },
     ],
   },
   {

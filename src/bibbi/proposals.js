@@ -328,14 +328,27 @@ async function runProposal(row, { admin, principal, deps }) {
     const access = OWNER_ONLY.has(row.kind) ? await getOwnedVault(admin, principal.userId, row.vault_id) : await getEditableVault(admin, principal.userId, row.vault_id);
     if (!access.ok) return { ok: false, error: "you can no longer change this vault" };
   }
+  return applyPlan(row.kind, row.vault_id, row.payload, { admin, principal, deps });
+}
+
+/**
+ * The apply half of a proposal (or of an MCP composite tool, after its plan): run the planned change
+ * through the API's routes, as the user. The caller has checked the vault access first.
+ * @param {ProposalKind} kind
+ * @param {string | null} vaultId
+ * @param {any} payload the plan's payload
+ * @param {{ admin: import('../types.js').Supabase; principal: import('../types.js').Principal; deps: any }} ctx
+ * @returns {Promise<{ ok: true; result: any } | { ok: false; error: string }>}
+ */
+export async function applyPlan(kind, vaultId, payload, { admin, principal, deps }) {
   const routes = deps.routes ?? (await import("../router.js")).API_KEY_ROUTES;
-  const vaultId = String(row.vault_id ?? "");
+  vaultId = String(vaultId ?? "");
   const run = (/** @type {string} */ method, /** @type {string} */ path, /** @type {Record<string, string>} */ params, /** @type {unknown} */ body) =>
     callRoute({ routes, method, path, params, body, principal, admin, userSupabase: deps.userSupabase });
   const failure = (/** @type {import('./callRoute.js').RouteAnswer} */ a) => ({ ok: /** @type {false} */ (false), error: a.error?.message ?? a.error?.code ?? `http_${a.status}` });
-  const p = row.payload;
+  const p = payload;
 
-  if (row.kind === "tags") {
+  if (kind === "tags") {
     // One write (tags/apply → tag_papers): names to add are matched in any case, and missing ones
     // made, in the same transaction as the tagging; nothing changes if any of it fails. Names to
     // remove become ids from the vault's tags (one it doesn't have is left out).
@@ -357,22 +370,22 @@ async function runProposal(row, { admin, principal, deps }) {
     const attached = Array.isArray(applied.data?.added_tag_ids) ? applied.data.added_tag_ids.length : (p.add ?? []).length;
     return { ok: true, result: { papers: items.length, attached, detached: remove.length, created } };
   }
-  if (row.kind === "relation") {
+  if (kind === "relation") {
     const made = await run("POST", "/vaults/:vaultId/relations", { vaultId }, { publication_id: p.publication_id, related_publication_id: p.related_publication_id, relation_type: p.relation_type });
     return succeeded(made) ? { ok: true, result: { relation_id: made.data?.id ?? null } } : failure(made);
   }
-  if (row.kind === "inbox") {
+  if (kind === "inbox") {
     const made = await run("POST", "/inbox", {}, p);
     return succeeded(made) ? { ok: true, result: { inbox_item_id: made.data?.id ?? null } } : failure(made);
   }
-  if (row.kind === "note") {
+  if (kind === "note") {
     const item = await run("GET", "/vaults/:vaultId/items/:itemId", { vaultId, itemId: p.item_id }, undefined);
     if (!succeeded(item)) return failure(item);
     const today = deps.today?.() ?? new Date().toISOString().slice(0, 10);
     const saved = await run("PATCH", "/vaults/:vaultId/items/:itemId", { vaultId, itemId: p.item_id }, { notes: appendResearchNote(item.data?.notes ?? null, p.text, today) });
     return succeeded(saved) ? { ok: true, result: { item_id: p.item_id } } : failure(saved);
   }
-  if (row.kind === "paper_state") {
+  if (kind === "paper_state") {
     /** @type {Record<string, unknown>} */
     const body = p.all ? { all: true } : { item_ids: p.item_ids };
     if (p.reading_state !== undefined) body.reading_state = p.reading_state;
@@ -380,7 +393,7 @@ async function runProposal(row, { admin, principal, deps }) {
     const done = await run("PATCH", "/vaults/:vaultId/items/state", { vaultId }, body);
     return succeeded(done) ? { ok: true, result: done.data } : failure(done);
   }
-  if (row.kind === "sections") {
+  if (kind === "sections") {
     // One write (sections/arrange → arrange_sections): all or nothing. Only the sections the card
     // listed as removed, and only those still there (one gone since is no reason to fail).
     const listedRemoved = (p.removed ?? []).map((/** @type {any} */ r) => String(r.id));
@@ -404,7 +417,7 @@ async function runProposal(row, { admin, principal, deps }) {
     const ids = Array.isArray(d.section_ids) ? d.section_ids.map(String) : [];
     return { ok: true, result: { sections: ids.length, section_ids: ids, placed: Number(d.placed ?? 0), emptied: Number(d.emptied ?? 0), removed: Number(d.removed ?? 0) } };
   }
-  if (row.kind === "visibility") {
+  if (kind === "visibility") {
     /** @type {Record<string, unknown>} */
     const body = { visibility: p.visibility };
     if (p.visibility === "public") body.public_slug = await publicSlugFor(admin, vaultId);

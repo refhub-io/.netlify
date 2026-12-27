@@ -36,8 +36,20 @@ describe("sanitize", () => {
 });
 
 describe("the registry", () => {
-  it("defines bibbi's read tools: bibbi's list is built from it, in the same order", () => {
-    expect(bibbiTools()).toEqual(TOOLS.filter((t) => t.kind === "read"));
+  it("defines all of bibbi's tools: bibbi's list is built from it, in the same order", () => {
+    expect(TOOLS).toEqual(bibbiTools());
+  });
+
+  it("bibbi's proposals are composite entries: each has a plan, the proposal kind bibbi stores", () => {
+    const composites = REGISTRY.filter((t) => t.bibbi?.mode === "propose");
+    expect(composites.map((t) => t.name)).toEqual(["tag_papers", "relate_papers", "capture_to_inbox", "update_paper", "set_paper_state", "arrange_sections", "update_vault"]);
+    expect(composites.map((t) => t.plan)).toEqual(["tags", "relation", "inbox", "note", "paper_state", "sections", "visibility"]);
+    for (const t of composites) expect(t.kind).toBe("write");
+  });
+
+  it("applyPlan, the apply half of a composite, is exported for MCP to run after planning", async () => {
+    const { applyPlan } = await import("../src/bibbi/proposals.js");
+    expect(typeof applyPlan).toBe("function");
   });
 
   it("each entry has a unique name, a kind, routes and an object input", () => {

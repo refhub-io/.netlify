@@ -2,6 +2,7 @@
 // are the entries with a bibbi block, in bibbi's own words (byte-identical to before, pinned by
 // tests/bibbi-tool-definitions.test.js); MCP serves the agent set.
 import { READ_ENTRIES } from "./read.js";
+import { COMPOSITE_ENTRIES } from "./composite.js";
 
 /**
  * @typedef {{
@@ -16,7 +17,7 @@ import { READ_ENTRIES } from "./read.js";
  */
 
 /** @type {Tool[]} */
-export const REGISTRY = [...READ_ENTRIES];
+export const REGISTRY = [...READ_ENTRIES, ...COMPOSITE_ENTRIES];
 
 /** The tools agents get (over MCP). */
 export const agentTools = () => REGISTRY;
@@ -38,5 +39,23 @@ export const bibbiReadTools = () => REGISTRY
     summary: /** @type {any} */ (t.bibbi).summary,
   }));
 
-/** bibbi's tools that come from the registry (read tools now; its proposals join in the next step). */
-export const bibbiTools = () => bibbiReadTools();
+/**
+ * bibbi's propose tools, in the shape bibbi's runner takes (src/bibbi/tools.js ProposeTool).
+ * @returns {import("../bibbi/tools.js").ProposeTool[]}
+ */
+export const bibbiProposeTools = () => REGISTRY
+  .filter((t) => t.bibbi?.mode === "propose")
+  .map((t) => ({
+    name: /** @type {NonNullable<Tool["bibbi"]>} */ (t.bibbi).name,
+    description: /** @type {NonNullable<Tool["bibbi"]>} */ (t.bibbi).description,
+    parameters: /** @type {NonNullable<Tool["bibbi"]>} */ (t.bibbi).parameters,
+    kind: "propose",
+    proposalKind: /** @type {import("../bibbi/proposals.js").ProposalKind} */ (t.plan),
+    routes: t.routes,
+  }));
+
+/**
+ * All of bibbi's tools: its read tools, then its propose tools, as before.
+ * @returns {import("../bibbi/tools.js").BibbiTool[]}
+ */
+export const bibbiTools = () => [...bibbiReadTools(), ...bibbiProposeTools()];

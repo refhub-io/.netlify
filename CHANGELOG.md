@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.22.1] - 2026-12-27
+
+### Changed
+- **bibbi's tools come from one tool registry** (`src/tools/`, part of #102), the base for the MCP server's tools. What bibbi's model sees is unchanged: its 17 tool definitions and their wiring are pinned byte for byte (`tests/bibbi-tool-definitions.test.js`, taken before the move).
+  - `src/tools/read.js`: the 10 read tools. `src/tools/composite.js`: the 7 propose tools, as composite entries under the agents' names (`tag_papers`, `relate_papers`, `capture_to_inbox`, `update_paper`, `set_paper_state`, `arrange_sections`, `update_vault`), each with the proposal kind it plans.
+  - `src/tools/fields.js` builds tool inputs from the route schemas, cleaned of what models and MCP clients can't use (the API's error codes, read-only fields, nullable type arrays, top-level conditions).
+  - `applyPlan` (`src/bibbi/proposals.js`) is the apply half of a proposal, taken out of bibbi's approval so MCP's composite tools can run plan, then apply.
+
 ## [3.22.0] - 2026-12-27
 
 ### Added

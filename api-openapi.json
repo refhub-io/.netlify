@@ -1516,7 +1516,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "the browser extension's own Drive check, nothing a model needs"
       }
     },
     "/google-drive": {
@@ -2318,7 +2319,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "list_inbox"
+        ]
       },
       "post": {
         "operationId": "post_inbox",
@@ -2656,7 +2660,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "capture_to_inbox"
+        ]
       }
     },
     "/inbox/{itemId}": {
@@ -2732,7 +2739,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "triage_inbox"
+        ]
       }
     },
     "/inbox/{itemId}/accept": {
@@ -3014,7 +3024,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "triage_inbox"
+        ]
       }
     },
     "/inbox/{itemId}/merge": {
@@ -3200,7 +3213,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "triage_inbox"
+        ]
       }
     },
     "/inbox/{itemId}/postpone": {
@@ -3386,7 +3402,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "triage_inbox"
+        ]
       }
     },
     "/inbox/{itemId}/reject": {
@@ -3572,7 +3591,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "triage_inbox"
+        ]
       }
     },
     "/keys": {
@@ -4511,7 +4533,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "reads an uploaded PDF file; a remote server can't read the user's local files"
       }
     },
     "/provider-keys": {
@@ -5255,7 +5278,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "search_papers"
+        ]
       }
     },
     "/semantic-scholar/citations": {
@@ -5346,7 +5372,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "paper_graph"
+        ]
       }
     },
     "/semantic-scholar/cited-by": {
@@ -5437,7 +5466,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "an alias of citations (paper_graph kind citations)"
       }
     },
     "/semantic-scholar/doi-metadata": {
@@ -5521,7 +5551,11 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "lookup_paper",
+          "enrich_papers"
+        ]
       }
     },
     "/semantic-scholar/lookup": {
@@ -5617,7 +5651,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "lookup_paper"
+        ]
       }
     },
     "/semantic-scholar/recommendations": {
@@ -5731,7 +5768,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "paper_graph"
+        ]
       }
     },
     "/semantic-scholar/references": {
@@ -5822,7 +5862,11 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "paper_graph",
+          "suggest_relations"
+        ]
       }
     },
     "/semantic-scholar/related": {
@@ -5936,7 +5980,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "an alias of recommendations (paper_graph kind recommendations)"
       }
     },
     "/semantic-scholar/search": {
@@ -6026,7 +6071,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "find_papers"
+        ]
       }
     },
     "/vaults": {
@@ -6168,7 +6216,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "list_vaults"
+        ]
       },
       "post": {
         "operationId": "post_vaults",
@@ -6394,7 +6445,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "create_vault"
+        ]
       }
     },
     "/vaults/{vaultId}": {
@@ -6574,7 +6628,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "get_vault"
+        ]
       },
       "patch": {
         "operationId": "patch_vaults_vaultId",
@@ -6834,7 +6891,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "update_vault"
+        ]
       },
       "delete": {
         "operationId": "delete_vaults_vaultId",
@@ -6908,7 +6968,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "deleting a vault is for the web app and the CLI only, never a model"
       }
     },
     "/vaults/{vaultId}/archive": {
@@ -7052,7 +7113,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "archiving a vault is for the web app and the CLI only, never a model"
       }
     },
     "/vaults/{vaultId}/audit": {
@@ -7244,7 +7306,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "vault_activity"
+        ]
       }
     },
     "/vaults/{vaultId}/changes": {
@@ -7515,7 +7580,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "vault_changes"
+        ]
       }
     },
     "/vaults/{vaultId}/export": {
@@ -7582,7 +7650,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "export_vault"
+        ]
       }
     },
     "/vaults/{vaultId}/import/bibtex": {
@@ -7715,7 +7786,11 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "create_vault",
+          "add_papers"
+        ]
       }
     },
     "/vaults/{vaultId}/import/doi": {
@@ -7972,7 +8047,11 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "create_vault",
+          "add_papers"
+        ]
       }
     },
     "/vaults/{vaultId}/import/url": {
@@ -8235,7 +8314,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "add_papers"
+        ]
       }
     },
     "/vaults/{vaultId}/items": {
@@ -8587,7 +8669,12 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "search_papers",
+          "enrich_papers",
+          "suggest_relations"
+        ]
       },
       "post": {
         "operationId": "post_vaults_vaultId_items",
@@ -9175,7 +9262,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "add_papers"
+        ]
       }
     },
     "/vaults/{vaultId}/items/import-preview": {
@@ -9616,7 +9706,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "add_papers"
+        ]
       }
     },
     "/vaults/{vaultId}/items/state": {
@@ -9750,7 +9843,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "set_paper_state"
+        ]
       }
     },
     "/vaults/{vaultId}/items/upsert": {
@@ -10195,7 +10291,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "a bulk upsert by DOI or BibTeX key is a sync job for the CLI; add_papers adds, and its DOI and BibTeX imports skip papers the vault has"
       }
     },
     "/vaults/{vaultId}/items/{itemId}": {
@@ -10428,7 +10525,12 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "get_paper",
+          "update_paper",
+          "enrich_papers"
+        ]
       },
       "delete": {
         "operationId": "delete_vaults_vaultId_items_itemId",
@@ -10512,7 +10614,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "remove_papers"
+        ]
       },
       "patch": {
         "operationId": "patch_vaults_vaultId_items_itemId",
@@ -11089,7 +11194,11 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "update_paper",
+          "enrich_papers"
+        ]
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf": {
@@ -11202,7 +11311,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "attach_pdf"
+        ]
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf/complete": {
@@ -11315,7 +11427,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "a resumable upload of local PDF bytes; attach_pdf stores a PDF from a URL instead"
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf/content": {
@@ -11445,7 +11558,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "pdf_link"
+        ]
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf/outline": {
@@ -11522,7 +11638,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "pdf_outline"
+        ]
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf/session": {
@@ -11604,7 +11723,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "a resumable upload of local PDF bytes; attach_pdf stores a PDF from a URL instead"
       }
     },
     "/vaults/{vaultId}/items/{itemId}/pdf/text": {
@@ -11718,7 +11838,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "read_pdf"
+        ]
       }
     },
     "/vaults/{vaultId}/items/{itemId}/references": {
@@ -11813,7 +11936,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "paper_references"
+        ]
       }
     },
     "/vaults/{vaultId}/relations": {
@@ -11924,7 +12050,11 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "list_relations",
+          "suggest_relations"
+        ]
       },
       "post": {
         "operationId": "post_vaults_vaultId_relations",
@@ -12063,7 +12193,11 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "relate_papers",
+          "suggest_relations"
+        ]
       }
     },
     "/vaults/{vaultId}/relations/{relationId}": {
@@ -12240,7 +12374,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "relate_papers"
+        ]
       },
       "delete": {
         "operationId": "delete_vaults_vaultId_relations_relationId",
@@ -12324,7 +12461,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "relate_papers"
+        ]
       }
     },
     "/vaults/{vaultId}/search": {
@@ -12676,7 +12816,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "search_papers"
+        ]
       }
     },
     "/vaults/{vaultId}/sections": {
@@ -12784,7 +12927,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "list_sections"
+        ]
       },
       "post": {
         "operationId": "post_vaults_vaultId_sections",
@@ -12921,7 +13067,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "arrange_sections makes, renames, orders and removes sections in one call (sections/arrange)"
       }
     },
     "/vaults/{vaultId}/sections/arrange": {
@@ -13075,7 +13222,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "arrange_sections"
+        ]
       }
     },
     "/vaults/{vaultId}/sections/{sectionId}": {
@@ -13237,7 +13387,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "arrange_sections makes, renames, orders and removes sections in one call (sections/arrange)"
       },
       "delete": {
         "operationId": "delete_vaults_vaultId_sections_sectionId",
@@ -13321,7 +13472,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "arrange_sections removes sections (remove_section_ids, with confirm)"
       }
     },
     "/vaults/{vaultId}/shares": {
@@ -13456,7 +13608,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "manage_sharing"
+        ]
       },
       "post": {
         "operationId": "post_vaults_vaultId_shares",
@@ -13624,7 +13779,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "manage_sharing"
+        ]
       }
     },
     "/vaults/{vaultId}/shares/{shareId}": {
@@ -13835,7 +13993,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "manage_sharing"
+        ]
       },
       "delete": {
         "operationId": "delete_vaults_vaultId_shares_shareId",
@@ -13919,7 +14080,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "manage_sharing"
+        ]
       }
     },
     "/vaults/{vaultId}/stats": {
@@ -14004,7 +14168,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "get_vault"
+        ]
       }
     },
     "/vaults/{vaultId}/tags": {
@@ -14136,7 +14303,11 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "list_tags",
+          "tag_papers"
+        ]
       },
       "post": {
         "operationId": "post_vaults_vaultId_tags",
@@ -14305,7 +14476,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "manage_tags"
+        ]
       }
     },
     "/vaults/{vaultId}/tags/apply": {
@@ -14486,7 +14660,11 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "add_papers",
+          "tag_papers"
+        ]
       }
     },
     "/vaults/{vaultId}/tags/attach": {
@@ -14603,7 +14781,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "tag_papers does attach and detach in one all-or-nothing call (tags/apply)"
       }
     },
     "/vaults/{vaultId}/tags/detach": {
@@ -14720,7 +14899,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "tag_papers does attach and detach in one all-or-nothing call (tags/apply)"
       }
     },
     "/vaults/{vaultId}/tags/{tagId}": {
@@ -14918,7 +15098,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "manage_tags"
+        ]
       },
       "delete": {
         "operationId": "delete_vaults_vaultId_tags_tagId",
@@ -15002,7 +15185,10 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-tools": [
+          "manage_tags"
+        ]
       }
     },
     "/vaults/{vaultId}/visibility": {
@@ -15201,7 +15387,8 @@
             }
           }
         },
-        "x-refhub-enforced": true
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "update_vault sets visibility through PATCH /vaults/:vaultId, which takes the same fields"
       }
     }
   }

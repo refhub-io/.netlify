@@ -64,6 +64,7 @@ GET    /api/v1/audit
 ### data routes — `rhk_...` api key
 
 ```
+POST   /mcp                                         ← the MCP server for AI apps (see // mcp below); api key
 GET    /api/v1/vaults
 POST   /api/v1/vaults
 GET    /api/v1/vaults/:vaultId
@@ -137,6 +138,35 @@ POST   /api/v1/semantic-scholar/search
 `tests/readme-routes.test.js` fails when this list and the router disagree.
 
 ---
+
+## // mcp: refhub in AI apps
+
+`POST https://refhub-api.netlify.app/mcp` is a remote MCP server (Streamable HTTP, stateless): refhub's 34 agent tools (`src/tools/`) for AI apps. Auth is a refhub API key (`Authorization: Bearer rhk_…`). Its scopes decide which tools are listed, and a vault-limited key reaches only its vaults. Add `?tools=read` to the address to serve read tools only.
+
+- **Every tool call is a real API request** with the key (`src/tools/execute.js` → `handler`): scopes, vault limits, input checks, RLS, the rate limit and the audit log all apply. Audit entries note `via: "mcp"`, the client and the tool.
+- **Asking first:** permanent or exposing actions refuse until called again with `confirm: true`. That covers removing papers, deleting a tag, a relation or a share, rejecting, merging or deleting an inbox item, removing sections, making a vault public or protected, letting people a vault is shared with use bibbi in it, sharing a vault, and making someone an editor. Arguments are checked against each tool's input first.
+- **Never tools:** deleting or archiving a vault (web app and CLI only). Every route's place is listed in `NOT_TOOLS` and in the OpenAPI description (`x-refhub-tools` / `x-refhub-not-a-tool`).
+- **Results:** capped at 50 000 characters, with paging pointers. `export_vault` returns only small vaults whole.
+- **bibbi's tools are a subset** of the same registry (`src/tools/registry.js`), with bibbi's own wording (pinned by `tests/bibbi-tool-definitions.test.js`).
+
+Connecting (a key from the web app's API keys page):
+
+```bash
+# Claude Code
+claude mcp add --transport http refhub https://refhub-api.netlify.app/mcp --header "Authorization: Bearer rhk_…"
+```
+
+```json
+// Claude Desktop (claude_desktop_config.json), through the mcp-remote bridge
+{ "mcpServers": { "refhub": { "command": "npx", "args": ["mcp-remote", "https://refhub-api.netlify.app/mcp", "--header", "Authorization:${REFHUB_AUTH}"], "env": { "REFHUB_AUTH": "Bearer rhk_…" } } } }
+```
+
+```json
+// Cursor (.cursor/mcp.json)
+{ "mcpServers": { "refhub": { "url": "https://refhub-api.netlify.app/mcp", "headers": { "Authorization": "Bearer rhk_…" } } } }
+```
+
+The chat websites (claude.ai custom connectors, ChatGPT connectors) only connect remote servers through OAuth, which refhub doesn't offer yet; use a desktop or editor client meanwhile.
 
 ## // structure
 

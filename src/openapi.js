@@ -3,6 +3,7 @@
 // from what the API serves. api-openapi.json is the committed copy (npm run routes:snapshot).
 import { readFileSync } from "node:fs";
 import { API_KEY_ROUTES, SESSION_ROUTES } from "./router.js";
+import { agentTools, NOT_TOOLS } from "./tools/registry.js";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -34,6 +35,14 @@ const toOpenApiPath = (/** @type {string} */ path) => path.replace(/:([A-Za-z]+)
 const pathParamNames = (/** @type {string} */ path) => [...path.matchAll(/:([A-Za-z]+)/g)].map((m) => m[1]);
 const operationId = (/** @type {string} */ method, /** @type {string} */ path) =>
   `${method.toLowerCase()}_${path.replace(/[:{}]/g, "").split("/").filter(Boolean).join("_").replace(/[^A-Za-z0-9_]/g, "_")}`;
+
+/** For each API-key route, the MCP tools that call it (refhub-io/.netlify#102). */
+const toolsByRoute = (() => {
+  /** @type {Map<string, string[]>} */
+  const map = new Map();
+  for (const tool of agentTools()) for (const r of tool.routes) map.set(`${r.method} ${r.path}`, [...(map.get(`${r.method} ${r.path}`) ?? []), tool.name]);
+  return map;
+})();
 
 /**
  * One route's operation object.
@@ -76,6 +85,12 @@ function operation(route, auths) {
     op["x-refhub-deprecation"] = route.deprecated;
   }
   if (route.enforce) op["x-refhub-enforced"] = true;
+  if (auths.includes("apiKey")) {
+    const key = `${route.method} ${route.path}`;
+    const tools = toolsByRoute.get(key);
+    if (tools) op["x-refhub-tools"] = tools;
+    else if (key in NOT_TOOLS) op["x-refhub-not-a-tool"] = NOT_TOOLS[/** @type {keyof typeof NOT_TOOLS} */ (key)];
+  }
   return op;
 }
 

@@ -731,6 +731,20 @@ Notes:
 
 ---
 
+## Connect an AI app (MCP)
+
+refhub is a remote MCP server at `https://refhub-api.netlify.app/mcp`: AI apps (Claude Code, Claude Desktop, Cursor and others that can send a header) can search your library, read papers and PDFs, tag, arrange sections and add papers. Make an API key in the web app (Settings → API keys): its scopes decide what the app can do, and limiting it to some vaults keeps the app to those.
+
+```bash
+claude mcp add --transport http refhub https://refhub-api.netlify.app/mcp --header "Authorization: Bearer $RHK"
+```
+
+- **Read only:** use `https://refhub-api.netlify.app/mcp?tools=read`, or a key with only `vaults:read`.
+- **Asking first:** permanent or exposing changes (removing papers, deleting tags, sharing a vault, making it public…) are refused until the app asks you and calls again with `confirm: true`.
+- **Deleting or archiving a vault** is never offered: use the web app or the CLI.
+- **Logging:** each call is an ordinary API request, rate limited and logged in the vault's activity like any other.
+- **Chat websites:** claude.ai and ChatGPT connect remote servers only through OAuth, which refhub doesn't offer yet.
+
 ## Rate limits
 
 Each request counts against its API key (on session routes, its signed-in user), per cost class, in a one-minute window:

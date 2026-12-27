@@ -481,6 +481,22 @@ curl -s \
   https://refhub-api.netlify.app/api/v1/vaults/<VAULT_ID>/items/<ITEM_ID>
 ```
 
+### Search all papers
+
+Requires scope: `vaults:read`
+
+`GET /api/v1/search` searches every paper you can read (your library, your vaults, vaults shared with you), one entry per paper, with the vaults holding it:
+
+```bash
+curl -s -H "Authorization: Bearer $REFHUB_API_KEY" \
+  "https://refhub-api.netlify.app/api/v1/search?q=graph+layout&per_page=50"
+```
+
+- Filters: `q` (every word must appear), `author`, `year`, `doi`, `tag`, `type`; `sort` (`created_at`, `year`, `title`) and `order`.
+- Each entry has `vaults` (`{ id, name }`) and `copies` (`{ id, vault_id }`): use a copy's `id` as the item id in the vault routes.
+- Pages by cursor: send `cursor=<meta.next_cursor>` for the next page; `null` means the last.
+- A key limited to some vaults searches only those, and `meta.scope.vault_ids` lists them. Papers in no vault, and other vaults, stay hidden.
+
 ### Search/list items
 
 Requires scope: `vaults:read`

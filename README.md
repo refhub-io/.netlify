@@ -48,7 +48,8 @@ POST   /api/v1/bibbi/conversations/:id/proposals/approve
 POST   /bibbi/turn                      ← streaming relay (functions/bibbi-turn.mjs), NDJSON
 
 removed in 3.0.0 (refhub-io/refhub.io#268), answering 410 route_removed: the root discovery routes
-/api/v1/recommendations, /references, /citations, /lookup, /doi-metadata and /search
+/api/v1/recommendations, /references, /citations, /lookup, /doi-metadata and /search (POST; GET /api/v1/search
+is the search across all papers)
 
 GET    /api/v1/google-drive
 POST   /api/v1/google-drive/connect
@@ -110,6 +111,7 @@ DELETE /api/v1/vaults/:vaultId/relations/:relationId
 POST   /api/v1/vaults/:vaultId/import/doi
 POST   /api/v1/vaults/:vaultId/import/bibtex
 POST   /api/v1/vaults/:vaultId/import/url
+GET    /api/v1/search                   ← all papers you can read (a vault-limited key: its vaults)
 GET    /api/v1/vaults/:vaultId/search
 GET    /api/v1/vaults/:vaultId/stats
 GET    /api/v1/vaults/:vaultId/changes
@@ -553,7 +555,7 @@ every list endpoint pages the same way:
 | `GET /api/v1/inbox` | 50 | 200 |
 | `GET /api/v1/vaults/:vaultId/changes` | 1000 | 1000 |
 
-responses report `meta.page` and `meta.per_page`; items, search, changes and audit also report `meta.total`. a page past the end returns an empty `data` with the real total. `GET /api/v1/inbox` repeats `per_page` as `meta.limit` for older clients.
+responses report `meta.page` and `meta.per_page`; items, search, changes and audit also report `meta.total`. `GET /api/v1/search` pages by cursor instead (below). a page past the end returns an empty `data` with the real total. `GET /api/v1/inbox` repeats `per_page` as `meta.limit` for older clients.
 
 ### `GET /api/v1/vaults`
 
@@ -646,6 +648,17 @@ Imports don't create a paper the vault already has. The rule is the web app's: t
 ### `GET /api/v1/vaults/:vaultId/search`
 
 Lists the vault's papers matching every filter given, `vaults:read`. `q`: words — papers with every word (filler words ignored, parts of words match) in the title, abstract, venue, authors or keywords, best first; when none has them all, those with the most. `author`: part of one author's name, in any case and word order, accents ignored (`smith` and `john smith` find "Smith, John"). `year`. `doi`: the DOI, ignoring case and any `https://doi.org/` or `doi:` prefix (a DOI containing `*` is matched exactly). `tag` (or `tag_id`): papers with that tag. `type`: the publication type. Paged with `page` and `per_page` (or `limit`): 25 by default, at most 100. `sort` (`created_at`, `updated_at`, `year`, `title`) and `order` (`asc`, else descending).
+
+### `GET /api/v1/search`
+
+Searches every paper you can read, `vaults:read`: your library, your vaults and vaults shared with you, one entry per paper (the web app's All papers, through refhub.io's `list_library_papers`). Each entry carries the paper's fields, `is_library_record` (your own library paper, or a vault copy standing in for one you can't read), `vaults` (`{ id, name }` of each vault holding a copy), `copies` (`{ id, vault_id }`: the item ids to use with the vault routes), `tag_ids` and `relation_count`.
+
+- filters as the vault search: `q` (papers with **every** word in the title, abstract, venue, authors or keywords; unlike the vault search there is no "most words" fallback), `author` (each word must appear among the authors, any order), `year`, `doi` (case and a `https://doi.org/` or `doi:` prefix ignored), `tag`, `type`;
+- `sort` (`created_at`, `year`, `title`) and `order` (`asc`, else descending);
+- paged by cursor: `per_page` (25 by default, at most 100), then `cursor=<meta.next_cursor>` for the next page until `meta.next_cursor` is `null`. `meta.total` counts every match;
+- `meta.scope` says what was searched: `{ "vaults": "all" }`, or for a key limited to some vaults `{ "vault_ids": [...], "note": "..." }`. Such a key sees only the copies in its vaults: never a library record, a paper in no vault, or another vault's id.
+
+The function reads as you, so the route needs the server's user-scoped client; without it (`SUPABASE_JWT_SIGNING_KEY` unset) it answers `503 search_unavailable` rather than an empty list.
 
 ### `GET /api/v1/vaults/:vaultId/sections` · `POST /api/v1/vaults/:vaultId/sections` · `PATCH .../sections/:sectionId` · `DELETE .../sections/:sectionId`
 

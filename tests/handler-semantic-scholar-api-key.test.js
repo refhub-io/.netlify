@@ -187,6 +187,13 @@ describe("the removed legacy root discovery routes", () => {
     expect(authenticateManagementUser).not.toHaveBeenCalled();
   });
 
+  it("leaves GET /api/v1/search to the search across all papers (refhub-io/.netlify#102)", async () => {
+    vi.mocked(authenticateApiKey).mockResolvedValue({ supabase: makeMockSupabase(), principal: makeApiKeyPrincipal({ scopes: ["vaults:read"] }) });
+    const res = await handler({ ...makeEvent("/api/v1/search", undefined), httpMethod: "GET", body: null });
+    expect(JSON.parse(res.body).error?.code).not.toBe("route_removed");
+    expect(authenticateApiKey).toHaveBeenCalled();
+  });
+
   it("still serves the same names under /semantic-scholar/", async () => {
     vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase: makeMockSupabase(), principal: makeManagementPrincipal() });
     const res = await handler(makeEvent("/api/v1/semantic-scholar/lookup", { doi: "10.1/x" }, { authorization: "Bearer eyJ.session.jwt" }));

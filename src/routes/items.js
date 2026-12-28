@@ -103,16 +103,18 @@ export async function handleDeleteItem(supabase, principal, context, vaultId, it
 /** The vault-curation fields a paper can be given: owner only (see checkCurationFields). */
 const CURATION_FIELDS = ["section_id", "section_position", "featured", "featured_note"];
 
+/** @typedef {Pick<import('../types.js').Update<'vault_publications'>, 'section_id' | 'section_position' | 'featured' | 'featured_note'>} CurationPatch */
+
 /**
- * The curation fields a request gives a paper.
+ * The curation fields a request gives a paper: only CURATION_FIELDS, so only these columns.
  * @param {Record<string, unknown>} input
- * @returns {Record<string, unknown>}
+ * @returns {CurationPatch}
  */
 function curationFieldsOf(input) {
   /** @type {Record<string, unknown>} */
   const patch = {};
   for (const field of CURATION_FIELDS) if (input?.[field] !== undefined) patch[field] = input[field];
-  return patch;
+  return /** @type {CurationPatch} */ (patch);
 }
 
 /**

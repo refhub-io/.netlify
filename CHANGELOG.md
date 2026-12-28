@@ -8,8 +8,18 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 
 ## [Unreleased]
 
+## [3.24.5] - 2026-12-28
+
 ### Added
 - **Dependabot** (`.github/dependabot.yml`): npm updates once a month, minor and patch grouped into one PR, majors on their own. Security fixes open immediately once alerts are on in the repository settings.
+
+### Changed
+- **Dependencies** (Dependabot #152): `@supabase/supabase-js` 2.89 → 2.121 and `typescript-eslint` 8.77.
+- **`@types/node` is now a direct dev dependency, at `^22`,** the Node version CI and the functions run on. supabase-js 2.121 no longer brings it in, and `tsconfig.json` needs it; the copy that arrived indirectly was 25.5, newer than the runtime.
+- **Precise types where supabase-js 2.121 now rejects loose objects:**
+  - a conversation's title and timestamp update is typed as `Update<'bibbi_conversations'>`;
+  - `curationFieldsOf()` returns only the four curation columns of `vault_publications`.
+  - Both are types only; behaviour is unchanged.
 
 ## [3.24.4] - 2026-12-28
 

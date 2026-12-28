@@ -194,7 +194,7 @@ export async function appendMessage(supabase, conversationId, message) {
     }
     if (error) throw error;
 
-    /** @type {Record<string, string>} */
+    /** @type {import('../types.js').Update<'bibbi_conversations'>} */
     const patch = { last_message_at: new Date().toISOString() };
     if (message.role === "user") {
       const { data: convo } = await supabase.from("bibbi_conversations").select("title, user_id").eq("id", conversationId).maybeSingle();

@@ -3,6 +3,7 @@
 // extracted once, split into sections, and saved in bibbi_pdf_texts per user, paper and source for 7
 // days; a Drive file that changed since is extracted again. Only the user's own Drive copy is read:
 // a copy in another member's Drive isn't reachable, and bibbi says so.
+import { ownDriveAsset } from "../pdfAssets.js";
 import { createHash } from "node:crypto";
 import {
   MAX_STREAMED_PDF_BYTES,
@@ -48,15 +49,8 @@ const DEFAULT_DEPS = {
  * @param {PdfItem} item
  */
 async function ownDriveFileId(admin, userId, item) {
-  const query = () => admin.from("publication_pdf_assets").select("stored_file_id")
-    .eq("user_id", userId).eq("storage_provider", "google_drive").eq("status", "stored");
-  const { data: vaultAsset, error } = await query().eq("vault_publication_id", item.id).maybeSingle();
-  if (error) throw error;
-  if (vaultAsset?.stored_file_id) return String(vaultAsset.stored_file_id);
-  if (!item.original_publication_id) return null;
-  const { data: paperAsset, error: paperError } = await query().eq("publication_id", item.original_publication_id).maybeSingle();
-  if (paperError) throw paperError;
-  return paperAsset?.stored_file_id ? String(paperAsset.stored_file_id) : null;
+  const asset = await ownDriveAsset(admin, userId, item);
+  return asset?.stored_file_id ? String(asset.stored_file_id) : null;
 }
 
 /** Whether someone else (another member of the vault) has a Drive copy of this paper. */

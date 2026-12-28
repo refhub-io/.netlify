@@ -41,6 +41,18 @@ describe("loadPaperText", () => {
     expect(d.openDriveFileForUser).toHaveBeenCalledWith(db, USER, "file-lib");
   });
 
+  it("with copies of the paper in other vaults too, still uses the library copy (refhub's PGRST116 on 'Bayes Factors')", async () => {
+    // Vault copies carry the paper's id as well as their own vault item's: the fallback by paper must
+    // not pick them up, or it finds several rows and PostgREST refuses.
+    const db = fakeDb({ publication_pdf_assets: [
+      asset({ vault_publication_id: null, publication_id: "pub-1", stored_file_id: "file-lib" }),
+      asset({ vault_publication_id: "item-in-another-vault", publication_id: "pub-1", stored_file_id: "file-other" }),
+    ] });
+    const d = deps();
+    await loadPaperText({ admin: db, userId: USER, item: ITEM, deps: d });
+    expect(d.openDriveFileForUser).toHaveBeenCalledWith(db, USER, "file-lib");
+  });
+
   it("answers from the saved text without downloading again, while the Drive file is unchanged and the text is under 7 days old", async () => {
     const db = fakeDb({ publication_pdf_assets: [asset()] });
     await loadPaperText({ admin: db, userId: USER, item: ITEM, deps: deps() });

@@ -7921,6 +7921,9 @@
         "security": [
           {
             "apiKey": []
+          },
+          {
+            "session": []
           }
         ],
         "parameters": [

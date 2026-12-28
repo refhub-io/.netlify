@@ -579,7 +579,8 @@
       "method": "POST",
       "path": "/vaults/:vaultId/expand",
       "auth": [
-        "api_key"
+        "api_key",
+        "session"
       ],
       "scope": "vaults:read",
       "deprecated": null

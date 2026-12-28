@@ -11,7 +11,7 @@ vi.mock("../src/semantic-scholar.js", async (importOriginal) => ({
   ...(await importOriginal()), fetchSemanticScholarRecommendations: vi.fn(), fetchSemanticScholarEmbeddings: vi.fn(), takeSemanticScholarRateLimit: vi.fn(),
 }));
 
-const { authenticateApiKey } = await import("../src/auth.js");
+const { authenticateApiKey, authenticateManagementUser } = await import("../src/auth.js");
 const openalex = await import("../src/openalex.js");
 const s2 = await import("../src/semantic-scholar.js");
 const { handler } = await import("../src/handler.js");
@@ -21,8 +21,8 @@ const V = "000000e0-0000-4000-8000-0000000000e0";
 const papers = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, doi: `10.1/${i}`, title: `Vault paper ${i}`, year: 2020 }));
 const work = (n, referenced = []) => ({ work_id: `W${n}`, doi: `10.1/w${n}`, referenced, paper: { paper_id: `W${n}`, external_ids: { DOI: `10.1/w${n}` }, title: `Found ${n}`, year: 2021, venue: "J", citation_count: n, authors: [{ name: "Ada" }], abstract: null } });
 
-function event(body) {
-  return { httpMethod: "POST", path: `/api/v1/vaults/${V}/expand`, headers: { authorization: "Bearer rhk_test_secret", "content-type": "application/json", origin: "https://refhub.io" }, queryStringParameters: null, body: JSON.stringify(body), isBase64Encoded: false };
+function event(body, authorization = "Bearer rhk_test_secret") {
+  return { httpMethod: "POST", path: `/api/v1/vaults/${V}/expand`, headers: { authorization, "content-type": "application/json", origin: "https://refhub.io" }, queryStringParameters: null, body: JSON.stringify(body), isBase64Encoded: false };
 }
 function supabaseFor({ owner = "user-test", share = null, vaultPapers = papers(3), seeds = null } = {}) {
   return makeMockSupabaseMulti({
@@ -82,5 +82,27 @@ describe("POST /vaults/:vaultId/expand", () => {
     const { status, body } = await call({ source: "references" });
     expect(status).toBe(429);
     expect(body.error.code).toBe("openalex_rate_limited");
+  });
+
+  // The web app calls it with the signed-in session, as it does discovery (refhub.io#268).
+  it("a signed-in session can expand its own vault, as the web app calls it", async () => {
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase: supabaseFor(), principal: { authType: "management_user", userId: "user-test", email: null } });
+    const res = await handler(event({ source: "references" }, "Bearer eyJ.session.jwt"), {});
+    expect(res.statusCode).toBe(200);
+    expect(parseBody(res).meta).toMatchObject({ source: "references", seeds_used: 3 });
+    expect(authenticateApiKey).not.toHaveBeenCalled();
+  });
+
+  it("a session for someone else's vault is refused like a key would be", async () => {
+    vi.mocked(authenticateManagementUser).mockResolvedValue({ supabase: supabaseFor({ owner: "someone-else", share: { role: "editor" } }), principal: { authType: "management_user", userId: "user-test", email: null } });
+    const res = await handler(event({ source: "references" }, "Bearer eyJ.session.jwt"), {});
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("a malformed key still gets the API-key error", async () => {
+    vi.mocked(authenticateApiKey).mockResolvedValue({ error: "invalid_api_key_format" });
+    const res = await handler(event({ source: "references" }, "Bearer rhk_malformed"), {});
+    expect(res.statusCode).toBe(401);
+    expect(parseBody(res).error.code).toBe("invalid_api_key_format");
   });
 });

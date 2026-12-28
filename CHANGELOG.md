@@ -24,6 +24,9 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - `triage_inbox`: a vault and tags suggested for each inbox paper.
   - **How they work:** each takes a vault by name or id (names complete as you type), attaches the vault and carries the guardrails. The ones that change things tell the model to ask first. A prompt is listed only for a key that has every tool its task needs.
 
+### Fixed
+- **`docs/API_USAGE.md`:** connecting claude.ai and ChatGPT is described as it works now, through refhub's OAuth (an approval page, a key of the app's own, disconnect under API keys). It said refhub didn't offer OAuth yet.
+
 ## [3.24.6] - 2026-12-28
 
 ### Fixed

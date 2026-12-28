@@ -8,6 +8,22 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 
 ## [Unreleased]
 
+## [3.25.0] - 2026-12-28
+
+### Added
+- **MCP resources** (#159, `src/mcp/resources.js`): vaults and papers an AI app can list and attach, such as Claude Code's `@` mentions and Claude Desktop's attach menu.
+  - **The vault list:** `refhub://vaults`.
+  - **Each vault:** `refhub://vaults/{vault_id}`, with its details, tags and up to 500 papers in short form (title, authors, year, venue, DOI, bibkey), read 100 a page.
+  - **One paper in full:** `refhub://vaults/{vault_id}/papers/{item_id}`.
+  - **Same permissions as tools:** reads go through the same tools as tool calls, so the key's scopes and vault limits apply, and audit entries name the resource.
+- **MCP prompts** (#159, `src/mcp/prompts.js`): refhub tasks a person starts as slash commands.
+  - `summarize_vault`: themes, groups, key papers and open questions.
+  - `find_gaps`: important papers the vault is missing, suggested but not added.
+  - `related_work`: a draft citing only the vault's papers.
+  - `tidy_vault`: duplicates, missing metadata, untagged papers and relations.
+  - `triage_inbox`: a vault and tags suggested for each inbox paper.
+  - **How they work:** each takes a vault by name or id (names complete as you type), attaches the vault and carries the guardrails. The ones that change things tell the model to ask first. A prompt is listed only for a key that has every tool its task needs.
+
 ## [3.24.6] - 2026-12-28
 
 ### Fixed

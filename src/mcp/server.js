@@ -2,7 +2,12 @@
 // others), over the official SDK. One server per request (stateless): it lists the tools the key's
 // scopes allow and runs a call through the API's own handler as the key (src/tools/execute.js).
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import {
+  CallToolRequestSchema, CompleteRequestSchema, GetPromptRequestSchema, ListPromptsRequestSchema, ListResourcesRequestSchema,
+  ListResourceTemplatesRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
+import { completeVault, describePrompts, getPrompt, promptsFor } from "./prompts.js";
+import { listResources, readResource, RESOURCE_TEMPLATES } from "./resources.js";
 import { GUARDRAILS } from "../bibbi/prompt/guardrails.js";
 import { executeTool, makeCall, toolsForPrincipal } from "../tools/execute.js";
 import { REGISTRY } from "../tools/registry.js";
@@ -58,8 +63,29 @@ export const describeTool = (t) => ({
  * @param {{ principal: import("../types.js").Principal; readOnly: boolean; authorization: string; client: string; ip?: string | null }} options
  */
 export function createMcpServer({ principal, readOnly, authorization, client, ip = null }) {
-  const server = new Server({ name: "refhub", version: VERSION }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
+  const server = new Server(
+    { name: "refhub", version: VERSION },
+    { capabilities: { tools: {}, resources: {}, prompts: {}, completions: {} }, instructions: INSTRUCTIONS },
+  );
   const tools = toolsForPrincipal(principal, { readOnly });
+
+  // Resources and prompts read through the key's own tools (#159), the audit naming what was read.
+  /** @type {import("./resources.js").Reader} */
+  const reader = {
+    tools,
+    call: (resource) => makeCall({ handler, authorization, auditMetadata: { via: "mcp", client, resource }, ip, userAgent: client }),
+  };
+  const prompts = promptsFor(tools);
+  server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: await listResources(reader) }));
+  server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({ resourceTemplates: RESOURCE_TEMPLATES }));
+  server.setRequestHandler(ReadResourceRequestSchema, async (request) => readResource(reader, request.params.uri));
+  server.setRequestHandler(ListPromptsRequestSchema, async () => ({ prompts: describePrompts(prompts) }));
+  server.setRequestHandler(GetPromptRequestSchema, async (request) => getPrompt(prompts, reader, request.params.name, request.params.arguments ?? {}));
+  server.setRequestHandler(CompleteRequestSchema, async (request) => {
+    const { ref, argument } = request.params;
+    const vaultArg = ref.type === "ref/prompt" && argument.name === "vault" && prompts.some((p) => p.name === ref.name);
+    return { completion: vaultArg ? await completeVault(reader, argument.value) : { values: [], total: 0, hasMore: false } };
+  });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: tools.map(describeTool) }));
 

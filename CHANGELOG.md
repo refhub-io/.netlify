@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.24.4] - 2026-12-28
+
+### Added
+- **OpenAI's domain verification for the ChatGPT plugin** (part of #102): `GET /.well-known/openai-apps-challenge` answers the token OpenAI's plugin form gives, as plain text. The token comes from the `REFHUB_OPENAI_APPS_CHALLENGE` environment variable, never the repo; without it the route answers 404. Served by the OAuth function, beside the other `.well-known` documents.
+
 ## [3.24.3] - 2026-12-28
 
 ### Changed

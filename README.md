@@ -71,6 +71,7 @@ GET    /api/v1/audit
 POST   /mcp                                         ← the MCP server for AI apps (see // mcp below); api key, or oauth from chat apps
 GET    /.well-known/oauth-protected-resource        ← oauth discovery for /mcp (see // mcp below)
 GET    /.well-known/oauth-authorization-server
+GET    /.well-known/openai-apps-challenge           ← openai's domain check for the chatgpt plugin (REFHUB_OPENAI_APPS_CHALLENGE)
 POST   /oauth/register                              ← chat apps register themselves
 GET    /oauth/authorize                             ← sends the browser to refhub.io's consent page
 POST   /oauth/token                                 ← the code and pkce verifier for an api key
@@ -269,6 +270,7 @@ SEMANTIC_SCHOLAR_TIMEOUT_MS              ← upstream timeout, defaults to 8000
 REFHUB_API_MAX_BULK_ITEMS      ← defaults to 50
 REFHUB_API_MAX_BODY_BYTES      ← defaults to 52428800
 REFHUB_APP_BASE_URL            ← the web app's address, for the oauth consent page and drive's return; defaults to the first allowed origin
+REFHUB_OPENAI_APPS_CHALLENGE   ← the token openai's plugin form gives for domain verification, served at /.well-known/openai-apps-challenge
 REFHUB_API_BASE_URL            ← the API's public address in oauth documents; defaults to netlify's URL, then the request's
 REFHUB_API_ALLOWED_ORIGINS     ← comma-separated browser origins; defaults to https://refhub.io plus localhost dev ports 3000, 5173, 8080, and 8081
 REFHUB_API_AUDIT_DISABLED      ← defaults to false

@@ -43,6 +43,13 @@ export default async function oauth(req, context) {
     if (req.method === "GET" && (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp")) {
       return json(200, protectedResourceMetadata(origin), { "cache-control": "public, max-age=300" });
     }
+    // OpenAI's domain verification for the ChatGPT plugin: the token it gives, from the environment
+    // (REFHUB_OPENAI_APPS_CHALLENGE), never committed.
+    if (req.method === "GET" && path === "/.well-known/openai-apps-challenge") {
+      const token = process.env.REFHUB_OPENAI_APPS_CHALLENGE?.trim();
+      if (!token) return json(404, { error: "not_found" });
+      return new Response(token, { status: 200, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...CORS } });
+    }
     if (req.method === "GET" && path === "/.well-known/oauth-authorization-server") {
       return json(200, authServerMetadata(origin), { "cache-control": "public, max-age=300" });
     }
@@ -77,5 +84,5 @@ export default async function oauth(req, context) {
 }
 
 export const config = {
-  path: ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server", "/oauth/register", "/oauth/authorize", "/oauth/token"],
+  path: ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server", "/.well-known/openai-apps-challenge", "/oauth/register", "/oauth/authorize", "/oauth/token"],
 };

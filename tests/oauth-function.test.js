@@ -41,6 +41,22 @@ describe("discovery documents", () => {
   });
 });
 
+describe("OpenAI's domain verification", () => {
+  it("serves the challenge token from the environment as plain text", async () => {
+    process.env.REFHUB_OPENAI_APPS_CHALLENGE = "token-from-openai-123";
+    try {
+      const res = await req("/.well-known/openai-apps-challenge");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toMatch(/^text\/plain/);
+      expect(await res.text()).toBe("token-from-openai-123");
+    } finally { delete process.env.REFHUB_OPENAI_APPS_CHALLENGE; }
+  });
+
+  it("answers 404 while no token is set", async () => {
+    expect((await req("/.well-known/openai-apps-challenge")).status).toBe(404);
+  });
+});
+
 describe("the address it names", () => {
   it("is the deploy's own address when set, never the request's Host header", async () => {
     process.env.URL = "https://refhub-api.example";

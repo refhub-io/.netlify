@@ -1,7 +1,7 @@
 {
   "name": "@refhub/api",
   "private": true,
-  "version": "3.24.6",
+  "version": "3.25.0",
   "type": "module",
   "description": "refhub netlify api",
   "scripts": {

@@ -742,8 +742,10 @@ claude mcp add --transport http refhub https://refhub-api.netlify.app/mcp --head
 - **Read only:** use `https://refhub-api.netlify.app/mcp?tools=read`, or a key with only `vaults:read`.
 - **Asking first:** permanent or exposing changes (removing papers, deleting tags, sharing a vault, making it public…) are refused until the app asks you and calls again with `confirm: true`.
 - **Deleting or archiving a vault** is never offered: use the web app or the CLI.
+- **Attach a vault or a paper:** apps that show MCP resources (Claude Code's `@` mentions, Claude Desktop's attach menu) list your vaults; attaching one gives the app its papers (up to 500) without a tool call.
+- **Prompts:** `summarize_vault`, `find_gaps`, `related_work`, `tidy_vault` and `triage_inbox`, as slash commands in apps that show MCP prompts. Name the vault; the app completes it as you type.
 - **Logging:** each call is an ordinary API request, rate limited and logged in the vault's activity like any other.
-- **Chat websites:** claude.ai and ChatGPT connect remote servers only through OAuth, which refhub doesn't offer yet.
+- **Chat websites (claude.ai, ChatGPT):** they connect through OAuth, with no key to copy. In claude.ai, refhub is in the connector directory; in ChatGPT and other apps, add a custom connector with the address `https://refhub-api.netlify.app/mcp` (in claude.ai's custom form, choose OAuth and automatic registration). The app sends you to refhub to approve it: read only or read and write, optionally managing vaults, and all your vaults or only some. It gets its own API key with exactly that, listed under **API keys → connected apps**, where **disconnect** stops it at once.
 
 ## Rate limits
 

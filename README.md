@@ -158,6 +158,8 @@ POST   /api/v1/semantic-scholar/search
 - **Never tools:** deleting or archiving a vault (web app and CLI only). Every route's place is listed in `NOT_TOOLS` and in the OpenAPI description (`x-refhub-tools` / `x-refhub-not-a-tool`).
 - **Results:** capped at 50 000 characters, with paging pointers. `export_vault` returns only small vaults whole.
 - **bibbi's tools are a subset** of the same registry (`src/tools/registry.js`), with bibbi's own wording (pinned by `tests/bibbi-tool-definitions.test.js`).
+- **Resources** (`src/mcp/resources.js`): `refhub://vaults`, each vault (`refhub://vaults/{vault_id}`: its details, tags and up to 500 papers in short form, read 100 a page) and a paper (`refhub://vaults/{vault_id}/papers/{item_id}`), for an app to list and attach (Claude Code's `@` mentions, Claude Desktop's attach menu). They're read through the same tools as calls, so the key's scopes and vault limits apply; audit entries name the resource.
+- **Prompts** (`src/mcp/prompts.js`), started by the person (slash commands in Claude): `summarize_vault`, `find_gaps`, `related_work`, `tidy_vault` and `triage_inbox`. Each takes a vault by name (completed as you type) or id, attaches it, and carries the guardrails; the two that change things ask first. A prompt is listed only for a key with every tool it needs.
 
 Connecting (a key from the web app's API keys page):
 

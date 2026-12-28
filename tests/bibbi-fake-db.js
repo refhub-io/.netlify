@@ -64,6 +64,8 @@ export function fakeDb(initial = {}) {
       if (state.limit !== null) out = out.slice(0, state.limit);
       if (state.single) {
         if (out.length === 0) return state.single === "maybe" ? { data: null, error: null } : { data: null, error: { code: "PGRST116", message: "no rows" } };
+        // As PostgREST: more than one row for single() or maybeSingle() is an error, never the first row.
+        if (out.length > 1) return { data: null, error: { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" } };
         return { data: { ...out[0] }, error: null };
       }
       return { data: out.map((r) => ({ ...r })), error: null };

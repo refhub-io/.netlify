@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.24.2] - 2026-12-28
+
+### Fixed
+- **bibbi could fail to open a paper's PDF with `PGRST116`** ("Bayes Factors"). When the vault item has no Drive copy of its own, bibbi falls back to the user's library copy of the paper. That lookup matched on the paper's id alone, but a vault item's copy carries the paper's id too. So with the paper in more than one vault, it found several rows, and PostgREST refused a single-row read.
+  - The fallback now takes only the library row (no vault item), as the download link already did.
+  - Both read the user's Drive copy through one lookup, `src/pdfAssets.js` (`ownDriveAsset`), so they can't drift apart.
+  - The test database fake now refuses a single-row read that matches several rows, as PostgREST does, so tests can't hide this again.
+
 ## [3.24.1] - 2026-12-27
 
 ### Fixed

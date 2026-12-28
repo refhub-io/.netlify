@@ -14,6 +14,7 @@ import {
 import { errorResponse, json, parseJsonBody } from "../http.js";
 import { READABLE_PAPERS } from "./utils.js";
 import { redactUrl } from "../safeFetch.js";
+import { ownDriveAsset } from "../pdfAssets.js";
 
 // Raw application/pdf bodies are no longer accepted anywhere — client-held bytes
 // always go through the resumable session flow (PUT directly to Google Drive,
@@ -373,23 +374,7 @@ export async function handleGetItemPdfContent(supabase, principal, context, vaul
   if (itemError) throw itemError;
   if (!item) return errorResponse(404, "item_not_found", "Vault item not found", context.requestId);
 
-  const assetQuery = () => supabase
-    .from("publication_pdf_assets")
-    .select("stored_file_id, stored_pdf_url")
-    .eq("user_id", principal.userId)
-    .eq("storage_provider", "google_drive")
-    .eq("status", "stored");
-  const { data: vaultAsset, error: vaultAssetError } = await assetQuery().eq("vault_publication_id", item.id).maybeSingle();
-  if (vaultAssetError) throw vaultAssetError;
-  let asset = vaultAsset;
-  if (!asset && item.original_publication_id) {
-    const { data: paperAsset, error: paperAssetError } = await assetQuery()
-      .eq("publication_id", item.original_publication_id)
-      .is("vault_publication_id", null)
-      .maybeSingle();
-    if (paperAssetError) throw paperAssetError;
-    asset = paperAsset;
-  }
+  const asset = await ownDriveAsset(supabase, principal.userId, item);
 
   const fileId = driveFileIdOf(asset);
   if (!fileId) {

@@ -6,7 +6,7 @@
 [functions]
   directory = "functions"
   node_bundler = "esbuild"
-  # pdf-parse is a CJS-only package with no exports field.
-  # Marking it external tells esbuild to leave it as a runtime require()
-  # instead of trying to inline it, which breaks when bundled.
+  # pdf-parse loads pdf.js's worker file (pdf.worker.mjs) from its own folder at runtime.
+  # Marking it external tells esbuild to leave it as a runtime require() and ship the
+  # package as is, instead of inlining it without the worker.
   external_node_modules = ["pdf-parse"]

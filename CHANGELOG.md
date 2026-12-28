@@ -8,6 +8,18 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 
 ## [Unreleased]
 
+## [3.24.6] - 2026-12-28
+
+### Fixed
+- **PDF metadata extraction reads PDFs again** (`POST /pdf/metadata`, which the browser extension uses to fill in a PDF's DOI, title, authors and year).
+  - **What broke:** pdf-parse 2 (#154) replaced the function with a `PDFParse` class. The code still called the module as a function, so every PDF read as empty text and the metadata came back blank. Nothing errored, because the call's errors are caught.
+  - **The fix:** `extractPdfMetadataFromBuffer` uses `new PDFParse({ data }).getText({ first: 1 })` and frees the parser afterwards.
+  - **Better than before:** pdf-parse 2 also reads PDFs that pdf-parse 1's old built-in pdf.js rejected ("bad XRef entry"), such as ones printed by Chromium or Ghostscript.
+- **A regression test runs the real pdf-parse on a real one-page PDF** (`tests/fixtures/sample-paper.pdf`) and checks its text, DOI and year. It fails on the code as #154 left it.
+
+### Removed
+- **`src/declarations/pdf-parse.d.ts`:** pdf-parse 2 ships its own types.
+
 ## [3.24.5] - 2026-12-28
 
 ### Added

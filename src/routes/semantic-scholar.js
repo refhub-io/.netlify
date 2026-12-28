@@ -103,7 +103,7 @@ function pruneSemanticScholarState(now = Date.now()) {
  * @param {KeyedFetch<T>} fetchWithKey
  * @returns {() => Promise<T>}
  */
-function semanticScholarFetcher({ supabase, userId, config, keys }, fetchWithKey) {
+export function semanticScholarFetcher({ supabase, userId, config, keys }, fetchWithKey) {
   return () => withOwnKeyOr({
     supabase,
     userId,
@@ -121,7 +121,7 @@ function semanticScholarFetcher({ supabase, userId, config, keys }, fetchWithKey
 }
 
 /** @param {Providers} providers */
-function openAlexAvailable({ config, keys }) {
+export function openAlexAvailable({ config, keys }) {
   return Boolean(keys.openalex?.key || config.openalexApiKey);
 }
 
@@ -130,7 +130,7 @@ function openAlexAvailable({ config, keys }) {
  * @param {Providers} providers
  * @param {number} cost
  */
-async function takeOpenAlexBudgetUnlessOwn({ config, keys }, cost) {
+export async function takeOpenAlexBudgetUnlessOwn({ config, keys }, cost) {
   if (keys.openalex?.key) return { allowed: true, spentUsd: null };
   return takeOpenAlexBudgetOrFallback(config, cost);
 }
@@ -144,7 +144,7 @@ async function takeOpenAlexBudgetUnlessOwn({ config, keys }, cost) {
  * @param {KeyedFetch<T>} fetchWithKey
  * @returns {() => Promise<T>}
  */
-function openAlexPrimary({ supabase, userId, config, keys }, fetchWithKey) {
+export function openAlexPrimary({ supabase, userId, config, keys }, fetchWithKey) {
   if (!keys.openalex?.key) return () => fetchWithKey(config.openalexApiKey);
   return () => withOwnKeyOr({
     supabase,

@@ -21,7 +21,7 @@ import { errorResponse } from "./http.js";
 export function costClass(method, route) {
   const heavy = route[0] === "pdf-metadata"
     || route.includes("pdf")
-    || (route[0] === "vaults" && (route[2] === "import" || route[2] === "export" || (route[2] === "items" && route[3] === "upsert")));
+    || (route[0] === "vaults" && (route[2] === "import" || route[2] === "export" || route[2] === "expand" || (route[2] === "items" && route[3] === "upsert")));
   if (heavy) return "heavy";
   return method === "GET" || method === "HEAD" ? "read" : "write";
 }

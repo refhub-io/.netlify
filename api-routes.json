@@ -576,6 +576,15 @@
       "deprecated": null
     },
     {
+      "method": "POST",
+      "path": "/vaults/:vaultId/expand",
+      "auth": [
+        "api_key"
+      ],
+      "scope": "vaults:read",
+      "deprecated": null
+    },
+    {
       "method": "GET",
       "path": "/vaults/:vaultId/export",
       "auth": [

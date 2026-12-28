@@ -122,6 +122,7 @@ POST   /api/v1/vaults/:vaultId/import/bibtex
 POST   /api/v1/vaults/:vaultId/import/url
 GET    /api/v1/search                   ← all papers you can read (a vault-limited key: its vaults)
 GET    /api/v1/vaults/:vaultId/search
+POST   /api/v1/vaults/:vaultId/expand                ← cascading citation expansion: one source per call (references | citing | similar), ≤ 50 seeds; owners only
 GET    /api/v1/vaults/:vaultId/stats
 GET    /api/v1/vaults/:vaultId/changes
 GET    /api/v1/vaults/:vaultId/export

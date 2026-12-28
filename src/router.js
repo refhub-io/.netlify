@@ -6,6 +6,8 @@
 // owner, so RLS decides what it may read and write, as for the web app; `serviceRole: "<why>"`
 // keeps the service role, with the reason. Session routes (API keys, provider keys, Google Drive
 // linking) all use the service role, scoped to the signed-in user in their handlers.
+import { handleExpand } from "./routes/expand.js";
+import * as expandSchemas from "./schemas/expand.js";
 import { handleApproveProposal, handleApproveProposals, handleRejectProposal } from "./routes/bibbi-proposals.js";
 import { handleUpdateItemStates } from "./routes/items-state.js";
 import { API_SCOPES, requireScope } from "./auth.js";
@@ -255,6 +257,8 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event }) => handleSearchLibrary(supabase, principal, context, event) },
   { method: "GET", path: "/vaults/:vaultId/search", enforce: true, ...paperSchemas.searchItems, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleSearchItems(supabase, principal, context, params.vaultId, event) },
+  { method: "POST", path: "/vaults/:vaultId/expand", enforce: true, ...expandSchemas.expand, scope: API_SCOPES.READ, rls: true,
+    run: ({ supabase, principal, context, event, params }) => handleExpand(context, event, principal, supabase, params.vaultId) },
   { method: "GET", path: "/vaults/:vaultId/stats", enforce: true, ...paperSchemas.vaultStats, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleGetVaultStats(supabase, principal, context, params.vaultId) },
   { method: "GET", path: "/vaults/:vaultId/changes", enforce: true, ...paperSchemas.vaultChanges, scope: API_SCOPES.READ, rls: true,

@@ -37,6 +37,7 @@ describe("costClass", () => {
     ["POST", "vaults/v1/items/i1/pdf/session", "heavy"],
     ["POST", "publications/p1/pdf/complete", "heavy"],
     ["POST", "pdf-metadata", "heavy"],
+    ["POST", "vaults/v1/expand", "heavy"], // several outside calls per request
   ])("%s /%s is %s", (method, path, cls) => {
     expect(costClass(method, path.split("/"))).toBe(cls);
   });

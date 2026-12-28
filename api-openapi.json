@@ -7913,6 +7913,162 @@
         ]
       }
     },
+    "/vaults/{vaultId}/expand": {
+      "post": {
+        "operationId": "post_vaults_vaultId_expand",
+        "summary": "One source of one cascading-expansion round: papers the seeds cite (references), papers citing them (citing) or similar papers, each with the seeds that led to it; or a topic search for an empty vault. Owners only; at most 50 seeds",
+        "x-refhub-scope": "vaults:read",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vaultId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "x-error-code": "invalid_vault_id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "paper": {
+                            "type": "object"
+                          },
+                          "links": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "seed_id": {
+                                  "type": "string"
+                                },
+                                "how": {
+                                  "type": "string",
+                                  "enum": [
+                                    "cites",
+                                    "cited_by",
+                                    "similar"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "seed_id",
+                                "how"
+                              ]
+                            }
+                          },
+                          "similarity": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "in_vault": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "the vault paper this candidate already is"
+                          }
+                        },
+                        "required": [
+                          "paper",
+                          "links",
+                          "similarity",
+                          "in_vault"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "request_id"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "references",
+                      "citing",
+                      "similar"
+                    ],
+                    "x-error-code": "invalid_source"
+                  },
+                  "seeds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "x-error-code": "invalid_seeds",
+                    "description": "paper ids to expand from, at most 50; left out, the vault's papers (if 50 or fewer)"
+                  },
+                  "topic": {
+                    "type": "string",
+                    "x-error-code": "invalid_topic",
+                    "description": "instead of seeds: a topic search (an empty vault's first round)"
+                  }
+                },
+                "required": [
+                  "source"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-refhub-enforced": true,
+        "x-refhub-not-a-tool": "the web app's cascading expansion view; an MCP tool may follow"
+      }
+    },
     "/vaults/{vaultId}/export": {
       "get": {
         "operationId": "get_vaults_vaultId_export",

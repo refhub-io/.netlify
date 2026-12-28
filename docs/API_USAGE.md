@@ -467,6 +467,20 @@ Supported API-key routes:
 
 The backend keeps any configured `SEMANTIC_SCHOLAR_API_KEY` server-side, uses the same in-process cache/stale fallback/rate-limit behavior as the frontend routes, and attributes API-key calls by the authenticated key owner/user.
 
+### Expand a vault (cascading citation expansion)
+
+`POST /api/v1/vaults/:vaultId/expand` runs one source of one round, for the vault's **owner** only (a fork you own counts):
+
+```json
+{ "source": "references" | "citing" | "similar", "seeds": ["<paper id>", "..."] }
+```
+
+- **Sources:** `references` are papers the seeds cite (the ones most seeds share first); `citing` are papers citing the seeds (most cited first); `similar` are Semantic Scholar's recommendations.
+- **Seeds:** at most 50 paper ids you can read (more is 400 `too_many_seeds`). Left out, the vault's own papers if it has 50 or fewer (else 400 `seeds_required`). `{ "topic": "..." }` instead of seeds runs a topic search, for an empty vault's first round.
+- **Each candidate:** `{ paper, links: [{ seed_id, how: "cites" | "cited_by" | "similar" }], similarity, in_vault }`. `links` says which seed led to it and how; `similarity` is the cosine of its SPECTER2 embedding to the seeds' (or `null`); `in_vault` is the vault paper it already is, else `null`.
+- **`meta`:** `source`, `seeds_used`, `seeds_unresolved` (seeds without a DOI, or one the provider doesn't know), `provider`, `truncated` (more than 200 found), `max_seeds`.
+- **Limits:** the shared OpenAlex budget and Semantic Scholar rate limit, or your own keys. A provider's refusal is this source's error (`openalex_rate_limited`, `openalex_budget_exhausted`, …); call the sources separately so the others stand. Cost class `heavy`.
+
 ### Get one item
 
 Requires scope: `vaults:read`

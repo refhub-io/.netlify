@@ -6,7 +6,7 @@ import { API_KEY_ROUTES, SESSION_ROUTES } from "../src/router.js";
 
 /** Served outside the router's tables: the public route list and description, the bibbi relay, the MCP server and its OAuth server, Drive's OAuth callback. */
 const OUTSIDE_THE_TABLES = ["GET /routes", "GET /openapi.json", "POST /bibbi/turn", "POST /mcp", "GET /google-drive/callback", "POST /semantic-scholar/*",
-  "GET /.well-known/oauth-protected-resource", "GET /.well-known/oauth-authorization-server", "POST /oauth/register", "GET /oauth/authorize", "POST /oauth/token"];
+  "GET /.well-known/oauth-protected-resource", "GET /.well-known/oauth-authorization-server", "GET /.well-known/openai-apps-challenge", "POST /oauth/register", "GET /oauth/authorize", "POST /oauth/token"];
 
 const norm = (/** @type {string} */ path) => path.replace(/^\/api\/v1(?=\/)/, "").split("?")[0].split("/").map((part) => (part.startsWith(":") ? ":" : part)).join("/");
 

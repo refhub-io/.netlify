@@ -2,7 +2,7 @@
 // only (a fork you own counts). Seeds are papers the caller can read (row-level security), at most
 // MAX_EXPAND_SEEDS; left out, the vault's own papers if there are that few. A provider's refusal
 // is this source's error, so the other sources of the round stand.
-import { resolveVaultAccess } from "../auth.js";
+import { getSupabaseAdmin, resolveVaultAccess } from "../auth.js";
 import { getConfig } from "../config.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
 import { loadProviderKeys } from "../providerKeys.js";
@@ -68,7 +68,10 @@ export async function handleExpand(context, event, principal, supabase, vaultId)
   }
 
   const config = getConfig();
-  const providers = { supabase, userId: principal?.userId, config, keys: await loadProviderKeys(supabase, principal?.userId) };
+  // The rate limit, the shared budget and users' own provider keys are readable by the service role
+  // alone (as on /semantic-scholar/*); the vault was read above as the user.
+  const admin = getSupabaseAdmin();
+  const providers = { supabase: admin, userId: principal?.userId, config, keys: await loadProviderKeys(admin, principal?.userId) };
   try {
     const { candidates, meta } = await expandSource({ deps: buildExpandDeps(providers), source, seeds: seedPapers, topic, vaultPapers });
     return json(200, { data: candidates, meta: { request_id: context.requestId, vault_id: vaultId, ...meta } });

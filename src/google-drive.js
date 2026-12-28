@@ -869,19 +869,23 @@ function extractJournalFromText(text) {
 
 /** @param {Buffer} pdfBuffer */
 export async function extractPdfMetadataFromBuffer(pdfBuffer) {
-  // Lazy dynamic import: esbuild compiles this function as CJS, so a module-level
-  // import of the CJS pdf-parse package fails (import.meta.url is undefined at
-  // module evaluation time). A dynamic import() inside an async function is safe —
-  // esbuild transforms it to Promise.resolve(require("pdf-parse")) in CJS output,
-  // and pdf-parse is external so it resolves from node_modules at runtime.
+  // Lazy dynamic import: esbuild compiles this function as CJS, and a dynamic import() inside an
+  // async function becomes Promise.resolve(require("pdf-parse")) there. pdf-parse is external (it
+  // loads pdf.js's worker file at runtime), so it resolves from node_modules.
+  // pdf-parse 2's API is the PDFParse class; calling the module as a function (pdf-parse 1) throws,
+  // and the catch below would turn that into empty metadata without a word: the test reads a real PDF.
   let text = "";
+  /** @type {import("pdf-parse").PDFParse | null} */
+  let parser = null;
   try {
-    const mod = await import("pdf-parse");
-    const pdfParse = mod.default ?? mod;
-    const data = await pdfParse(pdfBuffer, { max: 1 });
-    text = data.text || "";
+    const { PDFParse } = await import("pdf-parse");
+    parser = new PDFParse({ data: pdfBuffer });
+    const result = await parser.getText({ first: 1 });
+    text = result.text || "";
   } catch {
     // Malformed, encrypted, or parsing unavailable — return what we can.
+  } finally {
+    await parser?.destroy().catch(() => {});
   }
 
   return {

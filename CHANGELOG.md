@@ -8,6 +8,16 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 
 ## [Unreleased]
 
+## [3.26.0] - 2026-12-28
+
+### Added
+- **Cascading citation expansion** (`POST /vaults/:vaultId/expand`, for refhub.io's new expand view): one source of one round, for the vault's owner only (a fork you own counts). Takes an API key or a signed-in session.
+  - **Sources:** `references` (papers the seeds cite, the most shared first), `citing` (papers citing them, the 200 most cited) and `similar` (Semantic Scholar's recommendations). Each candidate says which seeds led to it and how (`cites`, `cited_by`, `similar`), and which vault paper it already is, if any.
+  - **Similarity, the round's last call:** `source: "similarity"` scores up to 450 papers (by DOI or Semantic Scholar id) against the seeds, using SPECTER2 embeddings in one Semantic Scholar call. Keeping it out of the sources stops them competing for Semantic Scholar's one-a-second limit.
+  - **Limits:** at most 50 seeds a round (`meta.max_seeds`; `too_many_seeds`, `seeds_required`). A topic search starts an empty vault. Counts as `heavy` for rate limits.
+  - **Providers:** OpenAlex for references and citing (`fetchOpenAlexWorksByDois`, `…ByIds`, `fetchOpenAlexCitingWorks`, 50 values an OR filter), within the shared budget or the user's own key. Semantic Scholar recommendations and `fetchSemanticScholarEmbeddings` (the batch endpoint, up to 500) retry a 429 once, after 1–2 s, while the request has run under 6 s.
+  - **Docs:** `docs/API_USAGE.md` "Expand a vault"; README route list; route snapshot.
+
 ## [3.25.0] - 2026-12-28
 
 ### Added

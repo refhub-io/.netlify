@@ -98,8 +98,10 @@ export async function expandSource({ deps, source, seeds = null, topic = null, v
     const citedBy = new Map();
     for (const { seedId, work } of r.resolved) for (const ref of work.referenced) citedBy.set(ref, [...(citedBy.get(ref) ?? []), seedId]);
     const ids = [...citedBy.keys()].sort((a, b) => (citedBy.get(b)?.length ?? 0) - (citedBy.get(a)?.length ?? 0)).slice(0, REFERENCE_DETAIL_CAP);
-    for (const batch of chunks(ids, OPENALEX_OR_BATCH)) {
-      for (const w of await deps.worksByIds(batch)) add(toPaper(w.paper, "openalex"), (citedBy.get(w.work_id) ?? []).map((seed_id) => ({ seed_id, how: /** @type {const} */ ("cited_by") })));
+    // The batches go together (OpenAlex allows 10 requests a second); added in order, as before.
+    const batches = await Promise.all(chunks(ids, OPENALEX_OR_BATCH).map((batch) => deps.worksByIds(batch)));
+    for (const works of batches) {
+      for (const w of works) add(toPaper(w.paper, "openalex"), (citedBy.get(w.work_id) ?? []).map((seed_id) => ({ seed_id, how: /** @type {const} */ ("cited_by") })));
     }
   } else if (source === "citing") {
     const r = await resolveWorks(deps, usedSeeds);

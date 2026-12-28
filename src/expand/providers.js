@@ -12,11 +12,34 @@ const RECOMMENDATIONS_PER_CHUNK = 100;
 /** Topic search results for an empty vault's first round. */
 const TOPIC_RESULTS = 50;
 
+/** No retry once a request has run this long: functions stop at 10 s. */
+const RETRY_DEADLINE_MS = 6000;
+
+/**
+ * Semantic Scholar's key allows one request a second, shared by the sources of a round that the web
+ * app runs in parallel. A 429 is retried once, after 1–2 s (spread, so parallel sources don't meet
+ * again), while the request still has time; a second 429 is the answer.
+ * @template T
+ * @param {() => Promise<T>} run
+ * @param {{ startedAt: number; now?: () => number; sleep?: (ms: number) => Promise<void>; random?: () => number }} options
+ * @returns {Promise<T>}
+ */
+export async function retryOnceWhenRateLimited(run, { startedAt, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), random = Math.random }) {
+  try {
+    return await run();
+  } catch (error) {
+    if (/** @type {any} */ (error)?.status !== 429 || now() - startedAt >= RETRY_DEADLINE_MS) throw error;
+    await sleep(Math.round(1000 + random() * 1000));
+    return run();
+  }
+}
+
 /**
  * @param {import('../routes/semantic-scholar.js').Providers} providers
+ * @param {{ startedAt?: number }} [options] when the request began, for the retry deadline
  * @returns {import('./expand.js').ExpandDeps}
  */
-export function buildExpandDeps(providers) {
+export function buildExpandDeps(providers, { startedAt = Date.now() } = {}) {
   const { config } = providers;
   const openAlexTimeout = () => AbortSignal.timeout(config.openalexTimeoutMs);
   const s2Timeout = () => AbortSignal.timeout(config.semanticScholarTimeoutMs);
@@ -33,8 +56,8 @@ export function buildExpandDeps(providers) {
     worksByDois: (dois) => openAlex(OPENALEX_LIST_COST_USD, (apiKey) => fetchOpenAlexWorksByDois({ apiKey, dois, signal: openAlexTimeout() })),
     worksByIds: (ids) => openAlex(OPENALEX_LIST_COST_USD, (apiKey) => fetchOpenAlexWorksByIds({ apiKey, ids, signal: openAlexTimeout() })),
     citing: (ids, limit) => openAlex(OPENALEX_LIST_COST_USD * Math.ceil(limit / 200), (apiKey) => fetchOpenAlexCitingWorks({ apiKey, ids, limit, signal: openAlexTimeout() })),
-    recommendations: (s2Ids) => semanticScholarFetcher(providers, (apiKey) => fetchSemanticScholarRecommendations({ apiKey, seedPaperIds: s2Ids, limit: RECOMMENDATIONS_PER_CHUNK, signal: s2Timeout() }))(),
-    embeddings: (s2Ids) => semanticScholarFetcher(providers, (apiKey) => fetchSemanticScholarEmbeddings({ apiKey, ids: s2Ids, signal: s2Timeout() }))(),
+    recommendations: (s2Ids) => retryOnceWhenRateLimited(semanticScholarFetcher(providers, (apiKey) => fetchSemanticScholarRecommendations({ apiKey, seedPaperIds: s2Ids, limit: RECOMMENDATIONS_PER_CHUNK, signal: s2Timeout() })), { startedAt }),
+    embeddings: (s2Ids) => retryOnceWhenRateLimited(semanticScholarFetcher(providers, (apiKey) => fetchSemanticScholarEmbeddings({ apiKey, ids: s2Ids, signal: s2Timeout() })), { startedAt }),
     search: (topic) => openAlex(OPENALEX_SEARCH_COST_USD, (apiKey) => fetchOpenAlexSearch({ apiKey, query: topic, limit: TOPIC_RESULTS, signal: openAlexTimeout() })),
   };
 }

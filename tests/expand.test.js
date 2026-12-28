@@ -112,4 +112,19 @@ describe("expandSource", () => {
     expect(candidates.map((c) => c.links)).toEqual([[], []]);
     expect(meta.seeds_used).toBe(0);
   });
+
+  // Live: four reference batches one after another took 5.8 s of a 10 s function (OpenAlex allows
+  // 10 requests a second, so they go together).
+  it("reference batches are fetched together, not one after another", async () => {
+    let inFlight = 0, most = 0;
+    const d = deps({
+      worksByDois: vi.fn(async () => [work(1, Array.from({ length: 200 }, (_, i) => 500 + i))]),
+      worksByIds: vi.fn(async (ids) => { inFlight++; most = Math.max(most, inFlight); await new Promise((r) => setTimeout(r, 5)); inFlight--; return ids.map((id) => work(Number(id.slice(1)))); }),
+    });
+    const { candidates } = await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers: [] });
+    expect(d.worksByIds).toHaveBeenCalledTimes(4);
+    expect(most).toBe(4);
+    expect(candidates).toHaveLength(200);
+  });
+
 });

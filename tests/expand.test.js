@@ -1,7 +1,8 @@
 // The expansion core (cascading citation expansion): one source per call, from seed papers to
 // candidates with lineage (which seed, and how), flagged when already in the vault.
 import { describe, expect, it, vi } from "vitest";
-import { expandSource } from "../src/expand/expand.js";
+import { expandSource, scoreSimilarity } from "../src/expand/expand.js";
+import { CITING_FETCH_CAP } from "../src/expand/limits.js";
 import { normalizeDoi, sameTitle } from "../src/expand/match.js";
 
 const paper = (n, extra = {}) => ({ paper_id: `W${n}`, external_ids: { DOI: `10.1/${n}` }, title: `Paper ${n}`, abstract: null, year: 2020, venue: "J", citation_count: n, authors: [{ name: "Ada" }], ...extra });
@@ -85,17 +86,21 @@ describe("expandSource", () => {
     expect(meta.seeds_unresolved.sort()).toEqual(["s2", "s3"]);
   });
 
-  it("similarity is the cosine to the seeds' mean embedding, null without embeddings", async () => {
-    const d = deps({
-      worksByDois: vi.fn(async () => [work(1, [9, 8])]),
-      embeddings: vi.fn(async (ids) => new Map([["DOI:10.1/1", [1, 0]], ["DOI:10.1/9", [1, 0]]].filter(([id]) => ids.includes(id)))),
-    });
+  // Similarity has its own call now (one per round): the sources return at once, scores after.
+  it("the sources don't ask for embeddings; similarity stays null until scored", async () => {
+    const d = deps({ worksByDois: vi.fn(async () => [work(1, [9, 8])]) });
     const { candidates } = await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers: [] });
-    expect(candidates.find((c) => c.paper.ids.openalex === "W9").similarity).toBeCloseTo(1);
-    expect(candidates.find((c) => c.paper.ids.openalex === "W8").similarity).toBeNull();
-    const failing = deps({ worksByDois: vi.fn(async () => [work(1, [9])]), embeddings: vi.fn(async () => { throw new Error("429"); }) });
-    expect((await expandSource({ deps: failing, source: "references", seeds: [seed(1)], vaultPapers: [] })).candidates[0].similarity).toBeNull();
+    expect(d.embeddings).not.toHaveBeenCalled();
+    expect(candidates.every((c) => c.similarity === null)).toBe(true);
   });
+
+  it("citing asks for its 200 most cited papers: one OpenAlex page", async () => {
+    expect(CITING_FETCH_CAP).toBe(200);
+    const d = deps();
+    await expandSource({ deps: d, source: "citing", seeds: [seed(1)], vaultPapers: [] });
+    expect(d.citing.mock.calls[0][1]).toBe(200);
+  });
+
 
   it("caps candidates and says truncated", async () => {
     const many = Array.from({ length: 250 }, (_, i) => work(1000 + i, [1]));
@@ -127,4 +132,27 @@ describe("expandSource", () => {
     expect(candidates).toHaveLength(200);
   });
 
+
+describe("scoreSimilarity", () => {
+  it("scores each paper as the cosine to the seeds' mean embedding, in the order sent; null without one", async () => {
+    const embeddings = vi.fn(async (ids) => new Map([["DOI:10.1/1", [1, 0]], ["DOI:10.1/2", [0, 1]], ["DOI:10.1/9", [1, 1]], ["s2x", [1, 0]]].filter(([id]) => ids.includes(id))));
+    const { scores, meta } = await scoreSimilarity({ deps: deps({ embeddings }), seeds: [seed(1), seed(2), seed(3, null)], papers: [{ doi: "10.1/9", s2: null }, { doi: null, s2: "s2x" }, { doi: "10.1/none", s2: null }] });
+    expect(embeddings).toHaveBeenCalledTimes(1);
+    expect(embeddings.mock.calls[0][0]).toEqual(["DOI:10.1/1", "DOI:10.1/2", "DOI:10.1/9", "s2x", "DOI:10.1/none"]);
+    expect(scores[0]).toBeCloseTo(1);
+    expect(scores[1]).toBeCloseTo(Math.SQRT1_2);
+    expect(scores[2]).toBeNull();
+    expect(meta).toMatchObject({ source: "similarity", seeds_used: 2, seeds_unresolved: ["s3"], provider: "semantic_scholar" });
+  });
+
+  it("no seed embedding: every score is null, without failing", async () => {
+    const { scores } = await scoreSimilarity({ deps: deps(), seeds: [seed(1)], papers: [{ doi: "10.1/9", s2: null }] });
+    expect(scores).toEqual([null]);
+  });
+
+  it("a provider error is the call's error (the view shows no scores)", async () => {
+    const embeddings = vi.fn(async () => { throw Object.assign(new Error("slow down"), { status: 429 }); });
+    await expect(scoreSimilarity({ deps: deps({ embeddings }), seeds: [seed(1)], papers: [{ doi: "10.1/9", s2: null }] })).rejects.toMatchObject({ status: 429 });
+  });
+});
 });

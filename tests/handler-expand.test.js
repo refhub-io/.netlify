@@ -128,4 +128,12 @@ describe("POST /vaults/:vaultId/expand", () => {
     expect(s2.fetchSemanticScholarRecommendations).toHaveBeenCalledTimes(2);
     vi.mocked(Math.random).mockRestore();
   }, 5000);
+
+  it("source similarity answers one score per paper, in order", async () => {
+    vi.mocked(s2.fetchSemanticScholarEmbeddings).mockResolvedValue(new Map([["DOI:10.1/0", [1, 0]], ["DOI:10.1/w9", [1, 0]]]));
+    const { status, body } = await call({ source: "similarity", papers: [{ doi: "10.1/w9" }, { s2: "nope" }] });
+    expect(status).toBe(200);
+    expect(body.data).toEqual([{ similarity: expect.closeTo(1) }, { similarity: null }]);
+    expect(body.meta).toMatchObject({ source: "similarity", seeds_used: 3 });
+  });
 });

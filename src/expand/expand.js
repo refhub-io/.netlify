@@ -133,22 +133,33 @@ export async function expandSource({ deps, source, seeds = null, topic = null, v
   const ranked = [...found.values()].sort((a, b) => b.links.length - a.links.length || (b.paper.citation_count ?? 0) - (a.paper.citation_count ?? 0));
   const candidates = ranked.slice(0, CANDIDATE_RETURN_CAP);
 
-  // Similarity: cosine to the mean of the seeds' embeddings (one batch for seeds and candidates).
-  try {
-    const seedIds = usedSeeds.map((s) => normalizeDoi(s.doi)).filter(Boolean).map((d) => `DOI:${d}`);
-    const candidateIds = candidates.map((c) => (c.paper.doi ? `DOI:${c.paper.doi}` : null));
-    const vectors = seedIds.length ? await deps.embeddings([...new Set([...seedIds, ...candidateIds.filter(Boolean)])].slice(0, 500).map(String)) : new Map();
-    const seedVectors = seedIds.map((id) => vectors.get(id)).filter(Boolean);
-    if (seedVectors.length) {
-      const mean = seedVectors[0].map((/** @type {number} */ _, /** @type {number} */ i) => seedVectors.reduce((sum, v) => sum + v[i], 0) / seedVectors.length);
-      candidates.forEach((c, i) => { const v = candidateIds[i] ? vectors.get(/** @type {string} */ (candidateIds[i])) : null; c.similarity = v ? cosine(v, mean) : null; });
-    }
-  } catch {
-    // Without embeddings the round still stands; similarity stays null.
-  }
-
   return {
     candidates,
     meta: { source, seeds_used: seedsUsed, seeds_unresolved: unresolved, provider, truncated: ranked.length > candidates.length, max_seeds: MAX_EXPAND_SEEDS },
+  };
+}
+
+/**
+ * Similarity for one round's cards: the cosine of each paper's SPECTER2 embedding to the mean of the
+ * seeds', in one Semantic Scholar call (the round's last). Papers or seeds without an embedding give
+ * null; a provider error is the call's error.
+ * @param {{ deps: ExpandDeps; seeds: SeedPaper[]; papers: { doi: string | null; s2: string | null }[] }} options
+ */
+export async function scoreSimilarity({ deps, seeds, papers }) {
+  const usedSeeds = seeds.slice(0, MAX_EXPAND_SEEDS);
+  const withDoi = usedSeeds.filter((s) => normalizeDoi(s.doi));
+  const seedIds = withDoi.map((s) => `DOI:${normalizeDoi(s.doi)}`);
+  const paperIds = papers.map((p) => (p.doi ? `DOI:${p.doi}` : /** @type {string} */ (p.s2)));
+  const vectors = seedIds.length ? await deps.embeddings([...new Set([...seedIds, ...paperIds])]) : new Map();
+  const seedVectors = seedIds.map((id) => vectors.get(id)).filter(Boolean);
+  /** @type {(number | null)[]} */
+  let scores = papers.map(() => null);
+  if (seedVectors.length) {
+    const mean = seedVectors[0].map((/** @type {number} */ _, /** @type {number} */ i) => seedVectors.reduce((sum, v) => sum + v[i], 0) / seedVectors.length);
+    scores = paperIds.map((id) => { const v = vectors.get(id); return v ? cosine(v, mean) : null; });
+  }
+  return {
+    scores,
+    meta: { source: /** @type {const} */ ("similarity"), seeds_used: withDoi.length, seeds_unresolved: usedSeeds.filter((s) => !normalizeDoi(s.doi)).map((s) => s.id), provider: /** @type {const} */ ("semantic_scholar"), truncated: false, max_seeds: MAX_EXPAND_SEEDS },
   };
 }

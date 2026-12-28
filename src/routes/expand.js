@@ -6,7 +6,7 @@ import { getSupabaseAdmin, resolveVaultAccess } from "../auth.js";
 import { getConfig } from "../config.js";
 import { errorResponse, json, parseJsonBody } from "../http.js";
 import { loadProviderKeys } from "../providerKeys.js";
-import { expandSource } from "../expand/expand.js";
+import { expandSource, scoreSimilarity } from "../expand/expand.js";
 import { MAX_EXPAND_SEEDS } from "../expand/limits.js";
 import { buildExpandDeps } from "../expand/providers.js";
 import { normalizeExpandRequest } from "../expand/request.js";
@@ -47,7 +47,7 @@ export async function handleExpand(context, event, principal, supabase, vaultId)
   if (!parsed.ok) return errorResponse(400, "invalid_json", "Request body must be valid JSON", context.requestId);
   const request = normalizeExpandRequest(parsed.value || {});
   if ("error" in request) return errorResponse(400, request.error, request.message, context.requestId);
-  const { source, seeds, topic } = request.value;
+  const { source, seeds, topic, papers } = request.value;
 
   const access = await resolveVaultAccess(supabase, principal, vaultId, "viewer");
   if (!access.ok) return errorResponse(access.status, access.code, "You can't reach this vault", context.requestId);
@@ -73,6 +73,10 @@ export async function handleExpand(context, event, principal, supabase, vaultId)
   const admin = getSupabaseAdmin();
   const providers = { supabase: admin, userId: principal?.userId, config, keys: await loadProviderKeys(admin, principal?.userId) };
   try {
+    if (source === "similarity") {
+      const { scores, meta } = await scoreSimilarity({ deps: buildExpandDeps(providers), seeds: seedPapers ?? [], papers: papers ?? [] });
+      return json(200, { data: scores.map((similarity) => ({ similarity })), meta: { request_id: context.requestId, vault_id: vaultId, ...meta } });
+    }
     const { candidates, meta } = await expandSource({ deps: buildExpandDeps(providers), source, seeds: seedPapers, topic, vaultPapers });
     return json(200, { data: candidates, meta: { request_id: context.requestId, vault_id: vaultId, ...meta } });
   } catch (caught) {

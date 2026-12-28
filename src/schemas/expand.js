@@ -6,10 +6,9 @@ const candidate = {
   properties: {
     paper: { type: "object" },
     links: { type: "array", items: { type: "object", properties: { seed_id: { type: "string" }, how: { type: "string", enum: ["cites", "cited_by", "similar"] } }, required: ["seed_id", "how"] } },
-    similarity: { type: ["number", "null"] },
     in_vault: { type: ["string", "null"], description: "the vault paper this candidate already is" },
   },
-  required: ["paper", "links", "similarity", "in_vault"],
+  required: ["paper", "links", "in_vault"],
 };
 
 /** POST /vaults/:vaultId/expand */
@@ -24,5 +23,5 @@ export const expand = {
       papers: { type: "array", maxItems: 450, items: { type: "object", properties: { doi: { type: "string" }, s2: { type: "string" } } }, "x-error-code": "invalid_papers", description: "source similarity only: the papers to score, each by doi or Semantic Scholar id, at most 450" },
     }, ["source"]),
   },
-  output: { 200: envelope({ type: "array", items: { anyOf: [candidate, { type: "object", properties: { similarity: { type: ["number", "null"] } }, required: ["similarity"], description: "source similarity: one score per paper sent, in order" }] } }) },
+  output: { 200: envelope({ type: "array", items: { oneOf: [candidate, { type: "object", properties: { similarity: { type: ["number", "null"] } }, required: ["similarity"], description: "source similarity: one score per paper sent, in order" }] } }) },
 };

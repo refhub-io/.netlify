@@ -87,11 +87,11 @@ describe("expandSource", () => {
   });
 
   // Similarity has its own call now (one per round): the sources return at once, scores after.
-  it("the sources don't ask for embeddings; similarity stays null until scored", async () => {
+  it("the sources don't ask for embeddings, and their candidates carry no similarity (it has its own call)", async () => {
     const d = deps({ worksByDois: vi.fn(async () => [work(1, [9, 8])]) });
     const { candidates } = await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers: [] });
     expect(d.embeddings).not.toHaveBeenCalled();
-    expect(candidates.every((c) => c.similarity === null)).toBe(true);
+    expect(candidates.every((c) => !("similarity" in c))).toBe(true);
   });
 
   it("citing asks for its 200 most cited papers: one OpenAlex page", async () => {

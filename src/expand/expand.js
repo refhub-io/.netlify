@@ -12,7 +12,7 @@ import { normalizeDoi, sameTitle, titleKey } from "./match.js";
 /** @typedef {{ seed_id: string; how: "cites" | "cited_by" | "similar" }} Link */
 /**
  * @typedef {{ paper: { title: string | null; authors: string[]; year: number | null; venue: string | null; doi: string | null; abstract: string | null; ids: { openalex?: string; s2?: string }; citation_count: number | null };
- *   links: Link[]; similarity: number | null; in_vault: string | null }} Candidate
+ *   links: Link[]; in_vault: string | null }} Candidate
  */
 /**
  * @typedef {{
@@ -76,7 +76,7 @@ export async function expandSource({ deps, source, seeds = null, topic = null, v
   const add = (/** @type {Candidate["paper"]} */ paper, /** @type {Link[]} */ links) => {
     const key = keyOf(paper);
     const existing = found.get(key);
-    if (!existing) { found.set(key, { paper, links: [...links], similarity: null, in_vault: null }); return; }
+    if (!existing) { found.set(key, { paper, links: [...links], in_vault: null }); return; }
     existing.paper.ids = { ...paper.ids, ...existing.paper.ids };
     for (const l of links) if (!existing.links.some((x) => x.seed_id === l.seed_id && x.how === l.how)) existing.links.push(l);
   };

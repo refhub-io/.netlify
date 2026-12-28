@@ -29,7 +29,15 @@ const OUTSIDE_ROUTES = [
   /\/items\/:itemId\/references$/,
   /\/items\/:itemId\/pdf(\/(outline|text|content))?$/,
 ];
+// Writes other people see are open world too (OpenAI's tool audit, 2026-12-28): publishing a vault,
+// sharing it, the public page's sections, and removing or rewriting papers collaborators read.
+const SEEN_BY_OTHERS = new Set(["update_vault", "manage_sharing", "arrange_sections", "remove_papers", "update_paper"]);
+// Writes that overwrite or remove, not only add, are destructive: OpenAI's guidelines keep false "only
+// for additive writes" (6.3). Replacing a paper's fields or notes, removing tags, overwriting a
+// reading state.
+const ALSO_DESTRUCTIVE = new Set(["update_paper", "tag_papers", "set_paper_state"]);
 const OPEN_WORLD = (/** @type {import("../tools/registry.js").Tool} */ t) =>
+  SEEN_BY_OTHERS.has(t.name) ||
   t.routes.some((r) => OUTSIDE_ROUTES.some((re) => re.test(r.path)) && !(r.path === "/inbox" && r.method === "GET"));
 
 /** @param {import("../tools/registry.js").Tool} t */
@@ -40,7 +48,7 @@ export const describeTool = (t) => ({
   annotations: {
     title: t.name.replace(/_/g, " "),
     readOnlyHint: t.kind === "read",
-    destructiveHint: t.kind === "destructive" || Boolean(t.input.properties?.confirm),
+    destructiveHint: t.kind === "destructive" || Boolean(t.input.properties?.confirm) || ALSO_DESTRUCTIVE.has(t.name),
     idempotentHint: t.kind === "read",
     openWorldHint: OPEN_WORLD(t),
   },

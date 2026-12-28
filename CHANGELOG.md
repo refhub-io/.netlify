@@ -6,6 +6,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project uses [Semantic Versioning](https://semver.org/). History prior to
 2.2.0 was not tracked in this file.
 
+## [3.24.3] - 2026-12-28
+
+### Changed
+- **MCP tool labels follow OpenAI's definitions** (plugin guidelines 6.3; their tool audit of refhub's ChatGPT plugin, part of #102). Only the labels change, not what the tools do.
+  - **Open world** ("public or open-ended entities, … arbitrary destinations") now also covers writes other people see:
+    - `update_vault`, which can make a vault public on the codex;
+    - `manage_sharing`, which shares with arbitrary email addresses;
+    - `arrange_sections`, the public page's sections;
+    - `remove_papers` and `update_paper`, papers collaborators and visitors read.
+
+    18 tools in all.
+  - **Destructive** ("false only for additive writes") now also covers writes that overwrite or remove rather than add: `update_paper` (fields and notes), `tag_papers` (removing tags) and `set_paper_state` (reading state). 11 tools in all.
+  - `tests/mcp-annotations.test.js` fixes both lists.
+
 ## [3.24.2] - 2026-12-28
 
 ### Fixed

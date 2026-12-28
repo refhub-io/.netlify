@@ -13,6 +13,9 @@ const OUTSIDE = [
   "pdf_outline", "read_pdf", // the user's Drive copy, else the paper's PDF link
   "attach_pdf", "pdf_link", // Google Drive
   "enrich_papers", "suggest_relations", // Semantic Scholar
+  // Writes other people see count too (OpenAI's tool audit, 2026-12-28): publishing a vault, sharing,
+  // the public page's sections, removing or rewriting papers collaborators and visitors read.
+  "update_vault", "manage_sharing", "arrange_sections", "remove_papers", "update_paper",
 ];
 
 describe("tool annotations", () => {
@@ -28,6 +31,11 @@ describe("tool annotations", () => {
         expect(typeof t.annotations[hint], `${t.name}.${hint}`).toBe("boolean");
       }
     }
+  });
+
+  // OpenAI: destructiveHint false "only for additive writes" (plugin guidelines 6.3).
+  it.each(["update_paper", "tag_papers", "set_paper_state"])("%s is destructive: it overwrites or removes, not only adds", (name) => {
+    expect(described.find((t) => t.name === name).annotations.destructiveHint).toBe(true);
   });
 
   it("read tools are read-only and never destructive", () => {

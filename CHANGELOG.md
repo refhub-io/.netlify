@@ -20,6 +20,7 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - a conversation's title and timestamp update is typed as `Update<'bibbi_conversations'>`;
   - `curationFieldsOf()` returns only the four curation columns of `vault_publications`.
   - Both are types only; behaviour is unchanged.
+- **Database types synced** (`npm run types:sync`): `merge_vault_copies()` from refhub.io #540. Types only.
 
 ## [3.24.4] - 2026-12-28
 

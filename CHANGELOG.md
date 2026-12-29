@@ -8,6 +8,11 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 
 ## [Unreleased]
 
+## [3.25.1] - 2026-12-29
+
+### Changed
+- **DOI lookups come with an abstract far more often** (`POST /semantic-scholar/doi-metadata`). CrossRef answers first and has an abstract only when the publisher deposited one: 6 of 20 DOIs across fields, against 16 at OpenAlex and 17 at any provider. A CrossRef or DataCite record without an abstract now gets the abstract alone from OpenAlex, then Semantic Scholar; its other fields stay CrossRef's. `meta.abstract_provider` says where the abstract came from. A failed fill leaves the record as it was. Single-work OpenAlex lookups cost no budget. Every DOI lookup benefits: the web app's inbox and add by DOI, enrichment, the CLI and MCP.
+
 ## [3.25.0] - 2026-12-28
 
 ### Added

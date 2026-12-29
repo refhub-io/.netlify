@@ -606,6 +606,15 @@ describe("batched works (cascading expansion)", () => {
     expect(w.related).toEqual(["W5", "W6"]);
   });
 
+  it("batch works carry their type, language and paratext flag (to keep papers only)", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([{ ...work(1), type: "letter", language: "en", is_paratext: false }]));
+    const [w] = await fetchOpenAlexWorksByIds({ apiKey: null, ids: ["W1"] });
+    expect(lastUrl().searchParams.get("select")).toMatch(/type/);
+    expect(lastUrl().searchParams.get("select")).toMatch(/language/);
+    expect(lastUrl().searchParams.get("select")).toMatch(/is_paratext/);
+    expect(w).toMatchObject({ type: "letter", language: "en", paratext: false });
+  });
+
   it("citing takes a sort: the newest as well as the most cited", async () => {
     vi.mocked(fetch).mockResolvedValue(page([work(400, [2])]));
     await fetchOpenAlexCitingWorks({ apiKey: "k", ids: ["W2"], limit: 50, sort: "publication_date:desc" });

@@ -166,4 +166,27 @@ describe("scoreSimilarity", () => {
     await expect(scoreSimilarity({ deps: deps({ embeddings }), seeds: [seed(1)], papers: [{ doi: "10.1/9", s2: null }] })).rejects.toMatchObject({ status: 429 });
   });
 });
+
+// Tested on 13 papers' related works: 2 translations, 2 non-papers (a news item, a project page) and
+// a conference abstract; replies and comments (letters) were the debate about the paper.
+describe("papers only", () => {
+  const w = (n, type, language = "en", extra = {}) => ({ ...work(n), type, language, paratext: false, ...extra });
+  it("similar drops abstracts, non-papers and other languages; keeps replies and comments", async () => {
+    const d = deps({
+      worksByDois: vi.fn(async () => [{ ...w(1, "article"), related: ["W2", "W3", "W4", "W5", "W6", "W7"] }]),
+      worksByIds: vi.fn(async () => [w(2, "article"), w(3, "letter"), w(4, "conference-abstract"), w(5, "other"), w(6, "article", "es"), w(7, "article", "en", { paratext: true })]),
+    });
+    const { candidates } = await expandSource({ deps: d, source: "similar", seeds: [seed(1)], vaultPapers: [] });
+    expect(candidates.map((c) => c.paper.ids.openalex).sort()).toEqual(["W2", "W3"]);
+  });
+
+  it("references and citing drop non-papers too, but keep papers in other languages (real citations)", async () => {
+    const d = deps({
+      worksByDois: vi.fn(async () => [w(1, "article")]),
+      citing: vi.fn(async (_ids, _limit, sort) => (sort === "cited_by_count:desc" ? [{ ...w(30, "article", "de"), referenced: ["W1"] }, { ...w(31, "other"), referenced: ["W1"] }] : [])),
+    });
+    const { candidates } = await expandSource({ deps: d, source: "citing", seeds: [seed(1)], vaultPapers: [] });
+    expect(candidates.map((c) => c.paper.ids.openalex)).toEqual(["W30"]);
+  });
+});
 });

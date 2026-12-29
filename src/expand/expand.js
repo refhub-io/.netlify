@@ -8,7 +8,19 @@ import { CANDIDATE_RETURN_CAP, CITING_FETCH_CAP, CITING_NEWEST, MAX_EXPAND_SEEDS
 import { normalizeDoi, sameTitle, titleKey } from "./match.js";
 
 /** @typedef {{ id: string; doi: string | null; title: string | null; year?: number | null }} SeedPaper */
-/** @typedef {{ work_id: string; doi: string | null; referenced: string[]; related?: string[]; paper: import('../types.js').ProviderPaper }} BatchWork */
+/** @typedef {{ work_id: string; doi: string | null; referenced: string[]; related?: string[]; type?: string | null; language?: string | null; paratext?: boolean; paper: import('../types.js').ProviderPaper }} BatchWork */
+
+// Papers only: OpenAlex also lists conference abstracts, news items, project pages, errata and other
+// non-papers. Letters stay: replies and comments are the debate about a paper.
+const PAPER_TYPES = new Set(["article", "preprint", "review", "conference-paper", "book", "book-chapter", "dissertation", "report", "letter"]);
+const isPaper = (/** @type {BatchWork} */ w) => !w.paratext && (!w.type || PAPER_TYPES.has(w.type));
+/** The seeds' language, most of them: "similar" drops works in another (translations). */
+const mainLanguage = (/** @type {BatchWork[]} */ works) => {
+  /** @type {Map<string, number>} */
+  const count = new Map();
+  for (const w of works) if (w.language) count.set(w.language, (count.get(w.language) ?? 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+};
 /** @typedef {{ seed_id: string; how: "cites" | "cited_by" | "similar" }} Link */
 /**
  * @typedef {{ paper: { title: string | null; authors: string[]; year: number | null; venue: string | null; doi: string | null; abstract: string | null; ids: { openalex?: string; s2?: string }; citation_count: number | null };
@@ -99,7 +111,7 @@ export async function expandSource({ deps, source, seeds = null, topic = null, v
     // The batches go together (OpenAlex allows 10 requests a second); added in order, as before.
     const batches = await Promise.all(chunks(ids, OPENALEX_OR_BATCH).map((batch) => deps.worksByIds(batch)));
     for (const works of batches) {
-      for (const w of works) add(toPaper(w.paper, "openalex"), (citedBy.get(w.work_id) ?? []).map((seed_id) => ({ seed_id, how: /** @type {const} */ ("cited_by") })));
+      for (const w of works.filter(isPaper)) add(toPaper(w.paper, "openalex"), (citedBy.get(w.work_id) ?? []).map((seed_id) => ({ seed_id, how: /** @type {const} */ ("cited_by") })));
     }
   } else if (source === "citing") {
     const r = await resolveWorks(deps, usedSeeds);
@@ -110,7 +122,7 @@ export async function expandSource({ deps, source, seeds = null, topic = null, v
       deps.citing(batch, CITING_FETCH_CAP - CITING_NEWEST, "cited_by_count:desc"),
       deps.citing(batch, CITING_NEWEST, "publication_date:desc"),
     ]));
-    for (const w of lists.flat()) {
+    for (const w of lists.flat().filter(isPaper)) {
       const links = w.referenced.filter((ref) => seedOf.has(ref)).map((ref) => ({ seed_id: /** @type {string} */ (seedOf.get(ref)), how: /** @type {const} */ ("cites") }));
       add(toPaper(w.paper, "openalex"), links);
     }
@@ -122,9 +134,12 @@ export async function expandSource({ deps, source, seeds = null, topic = null, v
     const relatedTo = new Map();
     for (const { seedId, work } of r.resolved) for (const id of work.related ?? []) relatedTo.set(id, [...(relatedTo.get(id) ?? []), seedId]);
     const ids = [...relatedTo.keys()].sort((a, b) => (relatedTo.get(b)?.length ?? 0) - (relatedTo.get(a)?.length ?? 0)).slice(0, REFERENCE_DETAIL_CAP);
+    const language = mainLanguage(r.resolved.map((x) => x.work));
     const batches = await Promise.all(chunks(ids, OPENALEX_OR_BATCH).map((batch) => deps.worksByIds(batch)));
     for (const works of batches) {
-      for (const w of works) add(toPaper(w.paper, "openalex"), (relatedTo.get(w.work_id) ?? []).map((seed_id) => ({ seed_id, how: /** @type {const} */ ("similar") })));
+      for (const w of works.filter((x) => isPaper(x) && (!language || !x.language || x.language === language))) {
+        add(toPaper(w.paper, "openalex"), (relatedTo.get(w.work_id) ?? []).map((seed_id) => ({ seed_id, how: /** @type {const} */ ("similar") })));
+      }
     }
   }
 

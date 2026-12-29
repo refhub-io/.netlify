@@ -615,6 +615,13 @@ describe("batched works (cascading expansion)", () => {
     expect(w).toMatchObject({ type: "letter", language: "en", paratext: false });
   });
 
+  it("batch works carry their topics (for the relatedness score), ids without the prefix", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([{ ...work(1), topics: [{ id: "https://openalex.org/T10118", score: 0.98, display_name: "x" }, { id: "https://openalex.org/T2", score: 0 }] }]));
+    const [w] = await fetchOpenAlexWorksByIds({ apiKey: null, ids: ["W1"] });
+    expect(lastUrl().searchParams.get("select")).toMatch(/topics/);
+    expect(w.topics).toEqual([{ id: "T10118", score: 0.98 }, { id: "T2", score: 0 }]);
+  });
+
   it("citing takes a sort: the newest as well as the most cited", async () => {
     vi.mocked(fetch).mockResolvedValue(page([work(400, [2])]));
     await fetchOpenAlexCitingWorks({ apiKey: "k", ids: ["W2"], limit: 50, sort: "publication_date:desc" });

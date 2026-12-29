@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  fetchSemanticScholarEmbeddings,
   fetchSemanticScholarDoiMetadata,
   fetchSemanticScholarRecommendations,
   fetchSemanticScholarSearch,
@@ -255,27 +254,3 @@ describe("semantic-scholar upstream errors", () => {
   });
 });
 
-describe("fetchSemanticScholarEmbeddings (cascading expansion)", () => {
-  beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
-
-  it("one batch POST for the ids; a map of id to SPECTER2 vector, unknown ids left out", async () => {
-    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify([
-      { paperId: "a", embedding: { model: "specter_v2", vector: [0.1, 0.2] } },
-      null,
-      { paperId: "c", embedding: null },
-    ]), { status: 200 }));
-    const map = await fetchSemanticScholarEmbeddings({ apiKey: "k", ids: ["DOI:10.1/a", "DOI:10.1/b", "DOI:10.1/c"] });
-    const [url, init] = vi.mocked(fetch).mock.calls[0];
-    expect(String(url)).toBe("https://api.semanticscholar.org/graph/v1/paper/batch?fields=embedding.specter_v2");
-    expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body)).toEqual({ ids: ["DOI:10.1/a", "DOI:10.1/b", "DOI:10.1/c"] });
-    expect(init.headers["x-api-key"]).toBe("k");
-    expect([...map.entries()]).toEqual([["DOI:10.1/a", [0.1, 0.2]]]);
-  });
-
-  it("nothing to fetch makes no call; more than 500 ids is refused", async () => {
-    expect((await fetchSemanticScholarEmbeddings({ apiKey: null, ids: [] })).size).toBe(0);
-    expect(fetch).not.toHaveBeenCalled();
-    await expect(fetchSemanticScholarEmbeddings({ apiKey: null, ids: Array.from({ length: 501 }, (_, i) => `DOI:10.1/${i}`) })).rejects.toThrow(/at most 500/);
-  });
-});

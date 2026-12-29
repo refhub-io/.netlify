@@ -569,37 +569,6 @@ export async function fetchSemanticScholarRecommendations({ apiKey, seedPaperIds
   return limitNormalizedPapers(recommendedPapers.map(normalizePaper), limit);
 }
 
-const MAX_EMBEDDING_IDS = 500;
-
-/**
- * SPECTER2 embeddings for up to 500 papers in one batch call (cascading citation expansion's
- * "similar" score). Ids are as Semantic Scholar takes them (`DOI:…` or its own). Returns id → vector;
- * papers it doesn't know, or without an embedding, are left out.
- * @param {{ apiKey?: string | null; ids: string[]; signal?: AbortSignal }} options
- * @returns {Promise<Map<string, number[]>>}
- */
-export async function fetchSemanticScholarEmbeddings({ apiKey, ids, signal }) {
-  if (ids.length > MAX_EMBEDDING_IDS) {
-    throw createSemanticScholarError("semantic_scholar_batch_too_large", `Semantic Scholar takes at most ${MAX_EMBEDDING_IDS} ids per batch`, 400);
-  }
-  /** @type {Map<string, number[]>} */
-  const vectors = new Map();
-  if (!ids.length) return vectors;
-  const url = new URL("https://api.semanticscholar.org/graph/v1/paper/batch");
-  url.searchParams.set("fields", "embedding.specter_v2");
-  /** @type {Record<string, string>} */
-  const headers = { "content-type": "application/json", accept: "application/json" };
-  if (apiKey) headers["x-api-key"] = apiKey;
-  const response = await requestSemanticScholar(url, { method: "POST", headers, body: JSON.stringify({ ids }), signal });
-  assertSuccessfulSemanticScholarResponse(response, null);
-  const payload = /** @type {({ embedding?: { vector?: number[] } | null } | null)[] | null} */ (await response.json());
-  (Array.isArray(payload) ? payload : []).forEach((paper, i) => {
-    const vector = paper?.embedding?.vector;
-    if (Array.isArray(vector) && vector.length) vectors.set(ids[i], vector);
-  });
-  return vectors;
-}
-
 /**
  * @param {{ apiKey?: string | null; seedPaperId: string; limit: number; signal?: AbortSignal }} options
  * @returns {Promise<import('./types.js').ProviderPaper[]>}

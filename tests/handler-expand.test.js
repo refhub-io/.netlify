@@ -10,7 +10,7 @@ vi.mock("../src/openalex.js", async (importOriginal) => ({
 }));
 // No paced slots in these tests: the per-minute limiter path (as before the database has slots).
 vi.mock("../src/semantic-scholar.js", async (importOriginal) => ({
-  ...(await importOriginal()), fetchSemanticScholarEmbeddings: vi.fn(), takeSemanticScholarRateLimit: vi.fn(), takeSemanticScholarSlot: vi.fn(async () => null),
+  ...(await importOriginal()), takeSemanticScholarRateLimit: vi.fn(), takeSemanticScholarSlot: vi.fn(async () => null),
 }));
 
 const { authenticateApiKey, authenticateManagementUser } = await import("../src/auth.js");
@@ -39,7 +39,6 @@ beforeEach(() => {
   vi.mocked(authenticateApiKey).mockReset();
   vi.mocked(openalex.takeOpenAlexBudget).mockResolvedValue({ allowed: true, spentUsd: 0 });
   vi.mocked(s2.takeSemanticScholarRateLimit).mockResolvedValue({ allowed: true, retryAfterSeconds: null });
-  vi.mocked(s2.fetchSemanticScholarEmbeddings).mockResolvedValue(new Map());
   vi.mocked(openalex.fetchOpenAlexWorksByDois).mockImplementation(async ({ dois }) => dois.map((d, i) => ({ ...work(i, ["W90"]), doi: d })));
   vi.mocked(openalex.fetchOpenAlexWorksByIds).mockResolvedValue([work(90)]);
   vi.mocked(openalex.fetchOpenAlexCitingWorks).mockResolvedValue([]);
@@ -52,7 +51,7 @@ const call = async (body, setup = {}) => {
 };
 
 describe("POST /vaults/:vaultId/expand", () => {
-  it("owner gets candidates, with lineage and the in-vault flag, and meta.max_seeds", async () => {
+  it("owner gets candidates, with lineage, the in-vault flag, a relatedness score, and meta.max_seeds", async () => {
     const { status, body } = await call({ source: "references" });
     expect(status).toBe(200);
     expect(body.data[0]).toMatchObject({ paper: { title: "Found 90" }, links: [{ seed_id: "p0", how: "cited_by" }, { seed_id: "p1", how: "cited_by" }, { seed_id: "p2", how: "cited_by" }], in_vault: null });
@@ -111,30 +110,11 @@ describe("POST /vaults/:vaultId/expand", () => {
   // The rate limit, budget and provider keys live in tables only the service role reads; the route
   // itself queries as the user. Found by the first live run (RLS refused the rate-limit row).
   it("provider bookkeeping runs on the service role, the vault reads as the user", async () => {
-    vi.mocked(s2.fetchSemanticScholarEmbeddings).mockResolvedValue(new Map());
-    const { status } = await call({ source: "similarity", papers: [{ doi: "10.1/x" }] });
+    const { status } = await call({ source: "references" });
     expect(status).toBe(200);
-    expect(vi.mocked(s2.takeSemanticScholarRateLimit).mock.calls.every(([client]) => client === ADMIN)).toBe(true);
-    expect(s2.takeSemanticScholarRateLimit).toHaveBeenCalled();
+    expect(vi.mocked(openalex.takeOpenAlexBudget).mock.calls.every(([client]) => client === ADMIN)).toBe(true);
+    expect(openalex.takeOpenAlexBudget).toHaveBeenCalled();
   });
 
-  // Semantic Scholar's key allows one request a second: one 429 on the similarity call is retried.
-  it("similarity survives one Semantic Scholar 429 (retried once, after about a second)", async () => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    vi.mocked(s2.fetchSemanticScholarEmbeddings)
-      .mockRejectedValueOnce(Object.assign(new Error("slow down"), { status: 429, code: "semantic_scholar_rate_limited" }))
-      .mockResolvedValue(new Map());
-    const { status } = await call({ source: "similarity", papers: [{ doi: "10.1/x" }] });
-    expect(status).toBe(200);
-    expect(s2.fetchSemanticScholarEmbeddings).toHaveBeenCalledTimes(2);
-    vi.mocked(Math.random).mockRestore();
-  }, 5000);
 
-  it("source similarity answers one score per paper, in order", async () => {
-    vi.mocked(s2.fetchSemanticScholarEmbeddings).mockResolvedValue(new Map([["DOI:10.1/0", [1, 0]], ["DOI:10.1/w9", [1, 0]]]));
-    const { status, body } = await call({ source: "similarity", papers: [{ doi: "10.1/w9" }, { s2: "nope" }] });
-    expect(status).toBe(200);
-    expect(body.data).toEqual([{ similarity: expect.closeTo(1) }, { similarity: null }]);
-    expect(body.meta).toMatchObject({ source: "similarity", seeds_used: 3 });
-  });
 });

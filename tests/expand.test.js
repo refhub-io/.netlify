@@ -1,7 +1,7 @@
 // The expansion core (cascading citation expansion): one source per call, from seed papers to
 // candidates with lineage (which seed, and how), flagged when already in the vault.
 import { describe, expect, it, vi } from "vitest";
-import { expandSource, scoreSimilarity } from "../src/expand/expand.js";
+import { expandSource } from "../src/expand/expand.js";
 import { CITING_FETCH_CAP } from "../src/expand/limits.js";
 import { normalizeDoi, sameTitle } from "../src/expand/match.js";
 
@@ -14,7 +14,6 @@ function deps(overrides = {}) {
     worksByDois: vi.fn(async (dois) => dois.map((d) => work(Number(d.split("/")[1]), []))),
     worksByIds: vi.fn(async (ids) => ids.map((id) => work(Number(id.slice(1))))),
     citing: vi.fn(async () => []),
-    embeddings: vi.fn(async () => new Map()),
     search: vi.fn(async () => []),
     ...overrides,
   };
@@ -93,12 +92,12 @@ describe("expandSource", () => {
   });
 
   // Similarity has its own call now (one per round): the sources return at once, scores after.
-  it("the sources don't ask for embeddings, and their candidates carry no similarity (it has its own call)", async () => {
+  it("the sources ask no one for embeddings: no Semantic Scholar in expansion", async () => {
     const d = deps({ worksByDois: vi.fn(async () => [work(1, [9, 8])]) });
-    const { candidates } = await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers: [] });
-    expect(d.embeddings).not.toHaveBeenCalled();
-    expect(candidates.every((c) => !("similarity" in c))).toBe(true);
+    await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers: [] });
+    expect(d.embeddings).toBeUndefined();
   });
+
 
   // Most cited alone favours old papers; the newest follow-ups come too (OpenAlex, in parallel).
   it("citing asks for its 150 most cited and its 50 newest papers, together, merged", async () => {
@@ -144,28 +143,7 @@ describe("expandSource", () => {
   });
 
 
-describe("scoreSimilarity", () => {
-  it("scores each paper as the cosine to the seeds' mean embedding, in the order sent; null without one", async () => {
-    const embeddings = vi.fn(async (ids) => new Map([["DOI:10.1/1", [1, 0]], ["DOI:10.1/2", [0, 1]], ["DOI:10.1/9", [1, 1]], ["s2x", [1, 0]]].filter(([id]) => ids.includes(id))));
-    const { scores, meta } = await scoreSimilarity({ deps: deps({ embeddings }), seeds: [seed(1), seed(2), seed(3, null)], papers: [{ doi: "10.1/9", s2: null }, { doi: null, s2: "s2x" }, { doi: "10.1/none", s2: null }] });
-    expect(embeddings).toHaveBeenCalledTimes(1);
-    expect(embeddings.mock.calls[0][0]).toEqual(["DOI:10.1/1", "DOI:10.1/2", "DOI:10.1/9", "s2x", "DOI:10.1/none"]);
-    expect(scores[0]).toBeCloseTo(1);
-    expect(scores[1]).toBeCloseTo(Math.SQRT1_2);
-    expect(scores[2]).toBeNull();
-    expect(meta).toMatchObject({ source: "similarity", seeds_used: 2, seeds_unresolved: ["s3"], provider: "semantic_scholar" });
-  });
 
-  it("no seed embedding: every score is null, without failing", async () => {
-    const { scores } = await scoreSimilarity({ deps: deps(), seeds: [seed(1)], papers: [{ doi: "10.1/9", s2: null }] });
-    expect(scores).toEqual([null]);
-  });
-
-  it("a provider error is the call's error (the view shows no scores)", async () => {
-    const embeddings = vi.fn(async () => { throw Object.assign(new Error("slow down"), { status: 429 }); });
-    await expect(scoreSimilarity({ deps: deps({ embeddings }), seeds: [seed(1)], papers: [{ doi: "10.1/9", s2: null }] })).rejects.toMatchObject({ status: 429 });
-  });
-});
 
 // Tested on 13 papers' related works: 2 translations, 2 non-papers (a news item, a project page) and
 // a conference abstract; replies and comments (letters) were the debate about the paper.
@@ -187,6 +165,103 @@ describe("papers only", () => {
     });
     const { candidates } = await expandSource({ deps: d, source: "citing", seeds: [seed(1)], vaultPapers: [] });
     expect(candidates.map((c) => c.paper.ids.openalex)).toEqual(["W30"]);
+  });
+});
+
+// One score for every card (measured on two vaults: full coverage, nothing off-topic at the top):
+// how related a card is to the seeds, from OpenAlex alone — topic overlap, and shared references
+// (the square root of the share; fewer than 10 references count as 10). The average of what it has.
+describe("relatedness", () => {
+  it("spreads instead of piling up at 1: sharing most of many references scores high, a few low", async () => {
+    const seedRefs = Array.from({ length: 40 }, (_, i) => `W${200 + i}`);
+    const d = deps({
+      worksByDois: vi.fn(async () => [{ ...work(1), referenced: [...seedRefs, "W90", "W91"], topics: [] }]),
+      worksByIds: vi.fn(async () => [
+        { ...work(90), referenced: seedRefs.slice(0, 16).concat(["W1", "W2", "W3", "W4"]), topics: [] }, // 16 of 20
+        { ...work(91), referenced: seedRefs.slice(0, 2).concat(Array.from({ length: 18 }, (_, i) => `W${900 + i}`)), topics: [] }, // 2 of 20
+      ]),
+    });
+    const { candidates } = await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers: [] });
+    const by = (id) => candidates.find((c) => c.paper.ids.openalex === id).relatedness;
+    expect(by("W90")).toBeCloseTo(Math.sqrt(0.8), 2);
+    expect(by("W91")).toBeCloseTo(Math.sqrt(0.1), 2);
+    expect(by("W90")).toBeLessThan(1);
+  });
+
+  const withProfile = (n, refs, topics) => ({ ...work(n), referenced: refs.map((r) => `W${r}`), topics });
+  it("averages topic overlap and shared references; one part when that's all a card has; null with neither", async () => {
+    const seedWork = withProfile(1, [100, 101, 102, 103], [{ id: "T1", score: 1 }, { id: "T2", score: 0.5 }]);
+    const d = deps({
+      worksByDois: vi.fn(async () => [{ ...seedWork, referenced: ["W100", "W101", "W102", "W103", "W50", "W51", "W52"] }]),
+      worksByIds: vi.fn(async () => [
+        withProfile(50, [100, 101, 900, 901], [{ id: "T1", score: 1 }]),
+        withProfile(51, [], [{ id: "T9", score: 1 }]),
+        withProfile(52, [], []),
+      ]),
+    });
+    const { candidates } = await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers: [] });
+    const by = (id) => candidates.find((c) => c.paper.ids.openalex === id);
+    // W50: 2 of its references are the seeds' (4 references count as 10: sqrt(0.2)), topic cosine 1/sqrt(1.25)
+    expect(by("W50").relatedness).toBeCloseTo((Math.sqrt(0.2) + 1 / Math.sqrt(1.25)) / 2, 2);
+    expect(by("W51").relatedness).toBe(0); // a topic the seeds don't have, no references
+    expect(by("W52").relatedness).toBeNull();
+    expect(candidates[0].paper.ids.openalex).toBe("W50");
+  });
+
+  it("topics with no weight still count (OpenAlex gives secondary topics 0)", async () => {
+    const d = deps({
+      worksByDois: vi.fn(async () => [{ ...withProfile(1, [], [{ id: "T1", score: 0 }, { id: "T2", score: 0 }]), referenced: ["W60"] }]),
+      worksByIds: vi.fn(async () => [withProfile(60, [], [{ id: "T1", score: 0 }])]),
+    });
+    const { candidates } = await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers: [] });
+    expect(candidates[0].relatedness).toBeGreaterThan(0);
+  });
+
+  it("a topic search has no seeds: no score", async () => {
+    const d = deps({ search: vi.fn(async () => [paper(70)]) });
+    const { candidates } = await expandSource({ deps: d, source: "similar", topic: "x", vaultPapers: [] });
+    expect(candidates[0].relatedness).toBeNull();
+  });
+});
+
+// A card whose title holds most of a vault paper's title words is probably that paper (a garbled
+// record, another version): marked, still addable — a real follow-up can look alike.
+describe("near copies", () => {
+  const mine = { id: "v1", doi: "10.1/mine", title: "Efficient Memory Management for Large Language Model Serving with PagedAttention" };
+  const run = async (title) => {
+    const d = deps({ worksByDois: vi.fn(async () => [work(1, [80])]), worksByIds: vi.fn(async () => [work(80, [], { title, external_ids: { DOI: "10.1/other" } })]) });
+    return (await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers: [mine] })).candidates[0];
+  };
+  it("a garbled copy of a vault paper is near_copy_of it", async () => {
+    const c = await run("Open-AI model Efficient Memory Reduce Management for the Large Language Models (LLMs) Serving with Paged Attention of sharing the KV Cashes");
+    expect(c).toMatchObject({ near_copy_of: "v1", in_vault: null });
+  });
+  it("a paper sharing a few words is not", async () => {
+    expect((await run("Memory-Efficient Attention for Language Models")).near_copy_of).toBeNull();
+  });
+  it("short titles don't make near copies (live: \"Attention Is All You Need\", \"…Few-Shot Learners\")", async () => {
+    const d = deps({ worksByDois: vi.fn(async () => [work(1, [81, 82])]), worksByIds: vi.fn(async () => [
+      work(81, [], { title: "Is Space-Time Attention All You Need for Video Understanding?", external_ids: { DOI: "10.1/a" } }),
+      work(82, [], { title: "Finetuned Language Models Are Zero-Shot Learners", external_ids: { DOI: "10.1/b" } }),
+    ]) });
+    const vaultPapers = [{ id: "v2", doi: "10.1/v2", title: "Attention Is All You Need" }, { id: "v3", doi: "10.1/v3", title: "Language Models are Few-Shot Learners" }];
+    const { candidates } = await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers });
+    expect(candidates.every((c) => c.near_copy_of === null)).toBe(true);
+  });
+
+  it("a paper named after a vault paper isn't a copy of it (live: TLoRA and LoRA follow-ups)", async () => {
+    const d = deps({ worksByDois: vi.fn(async () => [work(1, [83, 84])]), worksByIds: vi.fn(async () => [
+      work(83, [], { title: "TLoRA: Task-aware Low Rank Adaptation of Large Language Models", external_ids: { DOI: "10.1/c" } }),
+      work(84, [], { title: "Low-Rank Adaptation for Parameter-Efficient Fine-Tuning of Large Language Models", external_ids: { DOI: "10.1/d" } }),
+    ]) });
+    const vaultPapers = [{ id: "v4", doi: "10.1/v4", title: "LoRA: Low-Rank Adaptation of Large Language Models" }];
+    const { candidates } = await expandSource({ deps: d, source: "references", seeds: [seed(1)], vaultPapers });
+    expect(candidates.every((c) => c.near_copy_of === null)).toBe(true);
+  });
+
+  it("the same title is in_vault, not a near copy", async () => {
+    const c = await run("Efficient Memory Management for Large Language Model Serving with PagedAttention.");
+    expect(c).toMatchObject({ in_vault: "v1", near_copy_of: null });
   });
 });
 });

@@ -14,10 +14,5 @@ export const CITING_FETCH_CAP = 200;
 export const CITING_NEWEST = 50;
 /** Candidates one answer returns. */
 export const CANDIDATE_RETURN_CAP = 200;
-/** Papers one similarity call scores: with up to 50 seeds, inside Semantic Scholar's 500-id batch. */
-export const MAX_SIMILARITY_PAPERS = 450;
-/**
- * The sources one request can ask for. "similarity" is the round's last call: the cards the three
- * others found, scored against the seeds (one Semantic Scholar call per round, not one per source).
- */
-export const EXPAND_SOURCES = /** @type {const} */ (["references", "citing", "similar", "similarity"]);
+/** The sources one request can ask for. */
+export const EXPAND_SOURCES = /** @type {const} */ (["references", "citing", "similar"]);

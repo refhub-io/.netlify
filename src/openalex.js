@@ -17,6 +17,7 @@ import { decodeHtmlEntities } from "./htmlEntities.js";
  *   related_works?: string[];
  *   language?: string;
  *   is_paratext?: boolean;
+ *   topics?: { id?: string; score?: number }[];
  *   results?: OpenAlexWork[];
  * }} OpenAlexWork
  */
@@ -316,7 +317,7 @@ export const OPENALEX_CITATIONS_COST_USD = 0.0001;
 // references (by-DOI and by-id lookups), so a round's backward and forward steps need no per-paper
 // calls. A 429 is openalex_rate_limited, so the route can say that source is rate limited.
 
-/** @typedef {{ work_id: string; doi: string | null; referenced: string[]; related: string[]; type: string | null; language: string | null; paratext: boolean; paper: import('./types.js').ProviderPaper }} OpenAlexBatchWork */
+/** @typedef {{ work_id: string; doi: string | null; referenced: string[]; related: string[]; type: string | null; language: string | null; paratext: boolean; topics: { id: string; score: number }[]; paper: import('./types.js').ProviderPaper }} OpenAlexBatchWork */
 
 const OPENALEX_OR_BATCH_MAX = 50;
 const OPENALEX_MAX_PER_PAGE = 200;
@@ -333,6 +334,7 @@ function toBatchWork(work) {
     type: work.type ?? null,
     language: work.language ?? null,
     paratext: work.is_paratext === true,
+    topics: Array.isArray(work.topics) ? work.topics.filter((t) => t?.id).map((t) => ({ id: stripOpenAlexIdPrefix(t.id) ?? String(t.id), score: Number(t.score) || 0 })) : [],
     paper: normalizePaperFromWork(work),
   };
 }
@@ -352,7 +354,7 @@ function assertBatch(values, what) {
 async function listWorks({ apiKey, filter, perPage, page = 1, sort, withReferences, signal }) {
   const url = withApiKey(new URL(`${OPENALEX_BASE_URL}/works`), apiKey);
   url.searchParams.set("filter", filter);
-  url.searchParams.set("select", [...OPENALEX_HYDRATE_FIELDS, ...(withReferences ? ["referenced_works", "related_works", "type", "language", "is_paratext"] : [])].join(","));
+  url.searchParams.set("select", [...OPENALEX_HYDRATE_FIELDS, ...(withReferences ? ["referenced_works", "related_works", "type", "language", "is_paratext", "topics"] : [])].join(","));
   url.searchParams.set("per-page", String(perPage));
   if (page > 1) url.searchParams.set("page", String(page));
   if (sort) url.searchParams.set("sort", sort);

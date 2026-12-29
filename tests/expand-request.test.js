@@ -1,11 +1,11 @@
 // POST /vaults/:vaultId/expand (cascading citation expansion): what a request may ask for.
 import { describe, expect, it } from "vitest";
 import { normalizeExpandRequest } from "../src/expand/request.js";
-import { MAX_EXPAND_SEEDS, MAX_SIMILARITY_PAPERS } from "../src/expand/limits.js";
+import { MAX_EXPAND_SEEDS } from "../src/expand/limits.js";
 
 describe("normalizeExpandRequest", () => {
   it("accepts a source with seeds, deduped and trimmed", () => {
-    expect(normalizeExpandRequest({ source: "citing", seeds: [" a ", "a", "b"] }).value).toEqual({ source: "citing", seeds: ["a", "b"], topic: null, papers: null });
+    expect(normalizeExpandRequest({ source: "citing", seeds: [" a ", "a", "b"] }).value).toEqual({ source: "citing", seeds: ["a", "b"], topic: null });
   });
 
   it("refuses an unknown source, more than 50 seeds, and both seeds and topic", () => {
@@ -16,8 +16,8 @@ describe("normalizeExpandRequest", () => {
   });
 
   it("a topic alone is allowed (an empty vault's first round); seeds left out means the vault's papers", () => {
-    expect(normalizeExpandRequest({ source: "similar", topic: " graph drawing " }).value).toEqual({ source: "similar", seeds: null, topic: "graph drawing", papers: null });
-    expect(normalizeExpandRequest({ source: "references" }).value).toEqual({ source: "references", seeds: null, topic: null, papers: null });
+    expect(normalizeExpandRequest({ source: "similar", topic: " graph drawing " }).value).toEqual({ source: "similar", seeds: null, topic: "graph drawing" });
+    expect(normalizeExpandRequest({ source: "references" }).value).toEqual({ source: "references", seeds: null, topic: null });
   });
 
   it("seeds must be a list of strings, and not empty when given", () => {
@@ -26,14 +26,9 @@ describe("normalizeExpandRequest", () => {
     expect(normalizeExpandRequest({ source: "citing", seeds: [1] }).error).toBe("invalid_seeds");
   });
 
-  // One similarity call per round, after its three sources: the cards' ids, scored against the seeds.
-  it("similarity takes the round's papers by DOI or Semantic Scholar id, at most 450", () => {
-    expect(MAX_SIMILARITY_PAPERS).toBe(450);
-    expect(normalizeExpandRequest({ source: "similarity", seeds: ["a"], papers: [{ doi: " 10.1/X " }, { s2: "abc" }] }).value)
-      .toEqual({ source: "similarity", seeds: ["a"], topic: null, papers: [{ doi: "10.1/x", s2: null }, { doi: null, s2: "abc" }] });
-    expect(normalizeExpandRequest({ source: "similarity" }).error).toBe("invalid_papers");
-    expect(normalizeExpandRequest({ source: "similarity", papers: [{}] }).error).toBe("invalid_papers");
-    expect(normalizeExpandRequest({ source: "similarity", papers: Array.from({ length: 451 }, (_, i) => ({ s2: `p${i}` })) }).error).toBe("too_many_papers");
-    expect(normalizeExpandRequest({ source: "similarity", topic: "maps", papers: [{ s2: "a" }] }).error).toBe("seeds_or_topic");
+  // Similarity came from Semantic Scholar; the score is OpenAlex's relatedness now, on every card.
+  it("similarity is no longer a source", () => {
+    expect(normalizeExpandRequest({ source: "similarity", papers: [{ doi: "10.1/x" }] }).error).toBe("invalid_source");
   });
+
 });

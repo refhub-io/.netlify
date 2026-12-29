@@ -29,6 +29,7 @@ import {
   normalizeSemanticScholarDoiRequest,
   normalizeSemanticScholarSearchRequest,
   takeSemanticScholarRateLimit,
+  takeSemanticScholarSlot,
 } from "../semantic-scholar.js";
 
 /**
@@ -104,20 +105,36 @@ function pruneSemanticScholarState(now = Date.now()) {
  * @returns {() => Promise<T>}
  */
 export function semanticScholarFetcher({ supabase, userId, config, keys }, fetchWithKey) {
+  const db = serviceClient(supabase);
   return () => withOwnKeyOr({
-    supabase,
+    supabase: db,
     userId,
     provider: "semantic_scholar",
     own: keys.semantic_scholar,
     run: fetchWithKey,
     shared: async () => {
-      const rateLimit = await takeSemanticScholarRateLimit(supabase, config);
-      if (!rateLimit.allowed) {
-        throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
+      // A paced slot for the one shared key; the per-minute limiter until the database has slots.
+      const slot = await takeSemanticScholarSlot(db, config);
+      if (slot) {
+        if (!slot.allowed) throw createLocalPaperRateLimitError(Math.ceil(slot.waitMs / 1000));
+        if (slot.waitMs > 0) await new Promise((resolve) => setTimeout(resolve, slot.waitMs));
+      } else {
+        const rateLimit = await takeSemanticScholarRateLimit(db, config);
+        if (!rateLimit.allowed) throw createLocalPaperRateLimitError(rateLimit.retryAfterSeconds);
       }
       return fetchWithKey(config.semanticScholarApiKey);
     },
   });
+}
+
+/**
+ * The client for provider bookkeeping (the limiters, users' own keys): tables only the service role
+ * reads. A user-scoped client (a route marked rls: true) is swapped for the service role; others
+ * (the service role itself, or a test's mock) are used as they are.
+ * @param {any} supabase
+ */
+function serviceClient(supabase) {
+  return supabase?.actsAsUser ? getSupabaseAdmin() : supabase;
 }
 
 /** @param {Providers} providers */
@@ -147,7 +164,7 @@ export async function takeOpenAlexBudgetUnlessOwn({ config, keys }, cost) {
 export function openAlexPrimary({ supabase, userId, config, keys }, fetchWithKey) {
   if (!keys.openalex?.key) return () => fetchWithKey(config.openalexApiKey);
   return () => withOwnKeyOr({
-    supabase,
+    supabase: serviceClient(supabase),
     userId,
     provider: "openalex",
     own: keys.openalex,

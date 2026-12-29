@@ -17,6 +17,8 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - **Similarity, the round's last call and its only Semantic Scholar call:** `source: "similarity"` scores up to 450 papers (by DOI or Semantic Scholar id) against the seeds, using SPECTER2 embeddings in one batch call.
   - **Limits:** at most 50 seeds a round (`meta.max_seeds`; `too_many_seeds`, `seeds_required`). A topic search starts an empty vault. Counts as `heavy` for rate limits.
   - **Providers:** OpenAlex (`fetchOpenAlexWorksByDois` with references and related works, `…ByIds`, `fetchOpenAlexCitingWorks` with a sort; 50 values an OR filter), within the shared budget or the user's own key. `fetchSemanticScholarEmbeddings` (the batch endpoint, up to 500) retries a 429 once, after 1–2 s, while the request has run under 6 s.
+  - **Pacing the shared Semantic Scholar key** (every route that uses it): calls book the next free slot in refhub.io's `take_semantic_scholar_slot` (one every `SEMANTIC_SCHOLAR_MIN_INTERVAL_MS`, 1100 ms by default, shared by every function instance) and wait for it, up to `SEMANTIC_SCHOLAR_MAX_SLOT_WAIT_MS` (2000 ms); a longer queue is refused at once with the wait, without calling Semantic Scholar. Until the database has the function, the per-minute limiter as before. Live: a burst of three calls went at once, about a second later, and refused in 0.15 s.
+  - **Provider bookkeeping always on the service role:** a user-scoped client passed to the Semantic Scholar or OpenAlex fetchers is swapped for the service role (the limiters' and users' keys' tables are the service role's), the trap the expand route first fell into.
   - **Docs:** `docs/API_USAGE.md` "Expand a vault"; README route list; route snapshot.
 
 ## [3.25.0] - 2026-12-28

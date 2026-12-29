@@ -268,6 +268,8 @@ optional:
 ```
 SEMANTIC_SCHOLAR_API_KEY       ← recommended for stable upstream rate limits
 SEMANTIC_SCHOLAR_RATE_LIMIT_MAX_REQUESTS ← cap on the shared semantic scholar key, across all users, defaults to 60
+SEMANTIC_SCHOLAR_MIN_INTERVAL_MS ← spacing of calls on the shared semantic scholar key, across all users (take_semantic_scholar_slot), defaults to 1100
+SEMANTIC_SCHOLAR_MAX_SLOT_WAIT_MS ← the longest a call waits for its slot before it's refused with the wait, defaults to 2000
 SEMANTIC_SCHOLAR_RATE_LIMIT_WINDOW_MS    ← rate-limit window, defaults to 60000
 SEMANTIC_SCHOLAR_TIMEOUT_MS              ← upstream timeout, defaults to 8000
 REFHUB_API_MAX_BULK_ITEMS      ← defaults to 50

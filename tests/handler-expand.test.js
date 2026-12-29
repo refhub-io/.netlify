@@ -8,8 +8,9 @@ vi.mock("../src/openalex.js", async (importOriginal) => ({
   ...(await importOriginal()),
   fetchOpenAlexWorksByDois: vi.fn(), fetchOpenAlexWorksByIds: vi.fn(), fetchOpenAlexCitingWorks: vi.fn(), fetchOpenAlexSearch: vi.fn(), takeOpenAlexBudget: vi.fn(),
 }));
+// No paced slots in these tests: the per-minute limiter path (as before the database has slots).
 vi.mock("../src/semantic-scholar.js", async (importOriginal) => ({
-  ...(await importOriginal()), fetchSemanticScholarEmbeddings: vi.fn(), takeSemanticScholarRateLimit: vi.fn(),
+  ...(await importOriginal()), fetchSemanticScholarEmbeddings: vi.fn(), takeSemanticScholarRateLimit: vi.fn(), takeSemanticScholarSlot: vi.fn(async () => null),
 }));
 
 const { authenticateApiKey, authenticateManagementUser } = await import("../src/auth.js");

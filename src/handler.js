@@ -214,7 +214,9 @@ export async function handler(event, options = {}) {
     // signed-in session, which the web app uses. Anything that looks like a key (rhk_…, or an
     // X-API-Key header) stays on the API-key path, so a malformed one still gets the key's error;
     // with no credentials at all it's an API-key route, as before.
-    const isSessionDiscovery = route[0] === "semantic-scholar" && !!bearerToken && !bearerToken.startsWith("rhk_") && !presentedApiKey;
+    // Cascading expansion (/vaults/:id/expand) takes either credential the same way.
+    const takesSession = route[0] === "semantic-scholar" || (route[0] === "vaults" && route[2] === "expand" && route.length === 3);
+    const isSessionDiscovery = takesSession && !!bearerToken && !bearerToken.startsWith("rhk_") && !presentedApiKey;
 
     const isManagementRoute =
       isSessionDiscovery ||

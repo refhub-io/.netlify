@@ -6,6 +6,8 @@
 // owner, so RLS decides what it may read and write, as for the web app; `serviceRole: "<why>"`
 // keeps the service role, with the reason. Session routes (API keys, provider keys, Google Drive
 // linking) all use the service role, scoped to the signed-in user in their handlers.
+import { handleExpand } from "./routes/expand.js";
+import * as expandSchemas from "./schemas/expand.js";
 import { handleApproveProposal, handleApproveProposals, handleRejectProposal } from "./routes/bibbi-proposals.js";
 import { handleUpdateItemStates } from "./routes/items-state.js";
 import { API_SCOPES, requireScope } from "./auth.js";
@@ -96,8 +98,17 @@ function oauthReply(out, context) {
   return json(out.status, { ...out.body, meta: { request_id: context.requestId } });
 }
 
+/**
+ * Cascading citation expansion: for an API key, and for a signed-in session, which the web app uses.
+ * Either way it queries as the user (`rls: true`), and only the vault's owner gets an answer.
+ * @type {Route}
+ */
+const EXPAND_ROUTE = { method: "POST", path: "/vaults/:vaultId/expand", enforce: true, ...expandSchemas.expand, scope: API_SCOPES.READ, rls: true,
+  run: ({ supabase, principal, context, event, params }) => handleExpand(context, event, principal, supabase, params.vaultId) };
+
 /** @type {Route[]} */
 export const SESSION_ROUTES = [
+  EXPAND_ROUTE,
   // Discovery, for a signed-in session (refhub.io#268): the same routes and handlers as for API keys
   // below, which the web app uses. The legacy root routes (/lookup, /search, …) went in 3.0.0.
   ...DISCOVERY_ROUTES.map((name) => /** @type {Route} */ ({
@@ -255,6 +266,7 @@ export const API_KEY_ROUTES = [
     run: ({ supabase, principal, context, event }) => handleSearchLibrary(supabase, principal, context, event) },
   { method: "GET", path: "/vaults/:vaultId/search", enforce: true, ...paperSchemas.searchItems, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, event, params }) => handleSearchItems(supabase, principal, context, params.vaultId, event) },
+  EXPAND_ROUTE,
   { method: "GET", path: "/vaults/:vaultId/stats", enforce: true, ...paperSchemas.vaultStats, scope: API_SCOPES.READ, rls: true,
     run: ({ supabase, principal, context, params }) => handleGetVaultStats(supabase, principal, context, params.vaultId) },
   { method: "GET", path: "/vaults/:vaultId/changes", enforce: true, ...paperSchemas.vaultChanges, scope: API_SCOPES.READ, rls: true,

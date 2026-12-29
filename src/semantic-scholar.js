@@ -24,7 +24,7 @@ import { decodeHtmlEntities } from "./htmlEntities.js";
  * @template Value
  * @typedef {{ error: Code; message: string; value?: undefined } | { error?: undefined; message?: undefined; value: Value }} Normalized
  */
-/** Semantic Scholar's request settings, from the API's config. @typedef {{ semanticScholarRateLimitMaxRequests: number; semanticScholarRateLimitWindowMs: number }} SemanticScholarConfig */
+/** Semantic Scholar's request settings, from the API's config. @typedef {{ semanticScholarRateLimitMaxRequests: number; semanticScholarRateLimitWindowMs: number; semanticScholarMinIntervalMs?: number; semanticScholarMaxSlotWaitMs?: number }} SemanticScholarConfig */
 
 const DEFAULT_PAPER_LIST_LIMIT = 10;
 const MAX_PAPER_LIST_LIMIT = 25;
@@ -51,6 +51,30 @@ const SEMANTIC_SCHOLAR_PAPER_FIELDS = [
 // take_semantic_scholar_rate_limit (supabase/migrations) for why this lives
 // in Postgres instead of an in-process counter.
 const SEMANTIC_SCHOLAR_RATE_LIMIT_BUCKET_KEY = "global";
+
+/**
+ * The next free slot for the shared key (refhub.io's take_semantic_scholar_slot): every function
+ * instance books from one row, so calls are spaced about one interval apart. Null when the database
+ * hasn't the function yet (or answers oddly): the caller falls back to the per-minute limiter.
+ * @param {import('./types.js').Supabase} supabase
+ * @param {SemanticScholarConfig} config
+ * @returns {Promise<{ allowed: boolean; waitMs: number } | null>}
+ */
+export async function takeSemanticScholarSlot(supabase, config) {
+  const { data, error } = await supabase.rpc("take_semantic_scholar_slot", {
+    p_bucket_key: SEMANTIC_SCHOLAR_RATE_LIMIT_BUCKET_KEY,
+    p_interval_ms: config.semanticScholarMinIntervalMs ?? 1100,
+    p_max_wait_ms: config.semanticScholarMaxSlotWaitMs ?? 2000,
+  });
+  if (error) {
+    // PGRST202: PostgREST doesn't know the function (the migration isn't applied yet).
+    if (error.code === "PGRST202" || error.code === "42883") return null;
+    throw error;
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || typeof row.allowed !== "boolean") return null;
+  return { allowed: row.allowed, waitMs: Math.max(0, Number(row.wait_ms) || 0) };
+}
 
 /**
  * @param {import('./types.js').Supabase} supabase

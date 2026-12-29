@@ -77,6 +77,7 @@ export const NOT_TOOLS = {
   "POST /vaults/:vaultId/items/:itemId/pdf/complete": "a resumable upload of local PDF bytes; attach_pdf stores a PDF from a URL instead",
   "POST /semantic-scholar/related": "an alias of recommendations (paper_graph kind recommendations)",
   "POST /semantic-scholar/cited-by": "an alias of citations (paper_graph kind citations)",
+  "POST /vaults/:vaultId/expand": "the web app's cascading expansion view; an MCP tool may follow",
 };
 
 /**

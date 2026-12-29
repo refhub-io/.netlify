@@ -1,0 +1,18 @@
+// Cascading citation expansion (POST /vaults/:vaultId/expand): how much one request may do.
+// One round expands from at most MAX_EXPAND_SEEDS papers. The web app reads the number from each
+// answer's meta.max_seeds, so this is the one place it's set.
+
+/** Seed papers per round: one OpenAlex OR-filter batch, so each per-source request stays small. */
+export const MAX_EXPAND_SEEDS = 50;
+/** Values in one OpenAlex OR filter (`a|b|…`): the docs say 50 in one place and 100 in another. */
+export const OPENALEX_OR_BATCH = 50;
+/** References whose details are fetched, the ones most seeds share first. */
+export const REFERENCE_DETAIL_CAP = 200;
+/** Citing works fetched, most cited first: one OpenAlex page, to stay well inside 10 s. */
+export const CITING_FETCH_CAP = 200;
+/** Of those, the newest (the rest are the most cited): recent follow-ups, not only classics. */
+export const CITING_NEWEST = 50;
+/** Candidates one answer returns. */
+export const CANDIDATE_RETURN_CAP = 200;
+/** The sources one request can ask for. */
+export const EXPAND_SOURCES = /** @type {const} */ (["references", "citing", "similar"]);

@@ -146,7 +146,7 @@
 
 /**
  * A signed-in user calling a management route with their session token. Has every scope.
- * @typedef {{ authType: 'management_user'; userId: string; email: string | null; keyId?: undefined; restrictedVaultIds?: undefined }} ManagementPrincipal
+ * @typedef {{ authType: 'management_user'; userId: string; email: string | null; accessToken?: string; keyId?: undefined; restrictedVaultIds?: undefined }} ManagementPrincipal
  */
 
 /** @typedef {ApiKeyPrincipal | ManagementPrincipal} Principal */

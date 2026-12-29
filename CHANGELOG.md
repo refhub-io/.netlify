@@ -8,6 +8,20 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
 
 ## [Unreleased]
 
+## [3.26.0] - 2026-12-28
+
+### Added
+- **Cascading citation expansion** (`POST /vaults/:vaultId/expand`, for refhub.io's new expand view): one source of one round, for the vault's owner only (a fork you own counts). Takes an API key or a signed-in session.
+  - **Sources, all from OpenAlex:** `references` (papers the seeds cite, the most shared first), `citing` (papers citing them: the 150 most cited and the 50 newest) and `similar` (the seeds' related works, the most shared first). Each candidate says which seeds led to it and how (`cites`, `cited_by`, `similar`), and which vault paper it already is, if any. Compared on 13 papers across fields, OpenAlex's related works were the papers' real neighbours, while Semantic Scholar's recommendations were looser and nearly all from the last two years, with no overlap; they also cost the Semantic Scholar rate limit.
+  - **Papers only:** conference abstracts and non-papers (news items, project pages, paratext, errata) are left out of every source; replies and comments (letters) stay. `similar` also leaves out works in another language than the seeds' (translations). On 13 papers' related works that removed 5 of 107.
+  - **One score on every candidate, `relatedness` (0–1), from OpenAlex alone:** the average of its topic overlap with the seeds (same subject, whoever cites whom) and the square root of the share of its references the seeds also cite (fewer than 10 references count as 10). Candidates come most related first. Measured on two vaults against Semantic Scholar's SPECTER2 similarity: every card scored (similarity reached 68–75%), and nothing off-topic in the top 10 (similarity's top 10 had off-topic papers, and it scored nearly every card 0.96–0.97). Expansion makes no Semantic Scholar calls.
+  - **Near copies:** a candidate whose title holds 80% of the words of a vault paper's title (of eight words or more), every word of four letters or more included is `near_copy_of` it (a garbled record or another version), still addable.
+  - **Limits:** at most 50 seeds a round (`meta.max_seeds`; `too_many_seeds`, `seeds_required`). A topic search starts an empty vault. Counts as `heavy` for rate limits.
+  - **Providers:** OpenAlex (`fetchOpenAlexWorksByDois` with references and related works, `…ByIds`, `fetchOpenAlexCitingWorks` with a sort; 50 values an OR filter), within the shared budget or the user's own key. 
+  - **Pacing the shared Semantic Scholar key** (every route that uses it): calls book the next free slot in refhub.io's `take_semantic_scholar_slot` (one every `SEMANTIC_SCHOLAR_MIN_INTERVAL_MS`, 1100 ms by default, shared by every function instance) and wait for it, up to `SEMANTIC_SCHOLAR_MAX_SLOT_WAIT_MS` (2000 ms); a longer queue is refused at once with the wait, without calling Semantic Scholar. Until the database has the function, the per-minute limiter as before. Live: a burst of three calls went at once, about a second later, and refused in 0.15 s.
+  - **Provider bookkeeping always on the service role:** a user-scoped client passed to the Semantic Scholar or OpenAlex fetchers is swapped for the service role (the limiters' and users' keys' tables are the service role's), the trap the expand route first fell into.
+  - **Queries as the user, without clock trouble:** a signed-in request now queries with the user's own Supabase token (already checked by Supabase Auth) instead of a token minted by the API. A token minted for an API key is dated 30 s back, its expiry still two minutes from minting, so a database clock a moment behind the API's no longer refuses it as "issued at future" (seen once locally: a 503 `vault_lookup_failed`).
+  - **Docs:** `docs/API_USAGE.md` "Expand a vault"; README route list; route snapshot.
 ## [3.25.1] - 2026-12-29
 
 ### Changed

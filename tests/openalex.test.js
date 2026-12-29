@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { reconstructAbstractFromInvertedIndex, normalizePaperFromWork, fetchOpenAlexDoiMetadata, fetchOpenAlexReferences, fetchOpenAlexCitations, fetchOpenAlexSearch, fetchOpenAlexRecommendationsForSet, fetchOpenAlexPaperIdByTitle, takeOpenAlexBudget } from "../src/openalex.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reconstructAbstractFromInvertedIndex, normalizePaperFromWork, fetchOpenAlexDoiMetadata, fetchOpenAlexReferences, fetchOpenAlexCitations, fetchOpenAlexSearch, fetchOpenAlexRecommendationsForSet, fetchOpenAlexPaperIdByTitle, takeOpenAlexBudget, fetchOpenAlexWorksByDois, fetchOpenAlexWorksByIds, fetchOpenAlexCitingWorks } from "../src/openalex.js";
 
 describe("reconstructAbstractFromInvertedIndex", () => {
   it("reorders words back into original sentence order", () => {
@@ -559,5 +559,79 @@ describe("takeOpenAlexBudget", () => {
     };
 
     await expect(takeOpenAlexBudget(supabase, config, 0.0001)).rejects.toThrow("connection refused");
+  });
+});
+
+describe("batched works (cascading expansion)", () => {
+  const work = (n, refs = [], related = []) => ({ id: `https://openalex.org/W${n}`, doi: `https://doi.org/10.1/${n}`, title: `Work ${n}`, publication_year: 2020, cited_by_count: n, referenced_works: refs.map((r) => `https://openalex.org/W${r}`), related_works: related.map((r) => `https://openalex.org/W${r}`), authorships: [] });
+  const page = (results) => new Response(JSON.stringify({ results, meta: { count: results.length } }), { status: 200 });
+  const lastUrl = () => new URL(vi.mocked(fetch).mock.calls.at(-1)[0]);
+  beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("by DOI: one OR filter, with each work's references and its paper", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([work(1, [7, 8])]));
+    const [w] = await fetchOpenAlexWorksByDois({ apiKey: "k", dois: ["10.1/1", "10.1/2"] });
+    const url = lastUrl();
+    expect(url.searchParams.get("filter")).toBe("doi:10.1/1|10.1/2");
+    expect(url.searchParams.get("select")).toMatch(/referenced_works/);
+    expect(url.searchParams.get("per-page")).toBe("50");
+    expect(url.searchParams.get("api_key")).toBe("k");
+    expect(w).toMatchObject({ work_id: "W1", doi: "10.1/1", referenced: ["W7", "W8"], paper: { title: "Work 1", citation_count: 1 } });
+  });
+
+  it("by id: openalex_id OR filter", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([work(7)]));
+    await fetchOpenAlexWorksByIds({ apiKey: null, ids: ["W7", "W8"] });
+    expect(lastUrl().searchParams.get("filter")).toBe("openalex_id:W7|W8");
+  });
+
+  it("citing: cites OR filter, most cited first, paged to the limit", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(page(Array.from({ length: 200 }, (_, i) => work(100 + i, [1])))).mockResolvedValueOnce(page([work(400, [2])]));
+    const citing = await fetchOpenAlexCitingWorks({ apiKey: "k", ids: ["W1", "W2"], limit: 300 });
+    const first = new URL(vi.mocked(fetch).mock.calls[0][0]);
+    expect(first.searchParams.get("filter")).toBe("cites:W1|W2");
+    expect(first.searchParams.get("sort")).toBe("cited_by_count:desc");
+    expect(first.searchParams.get("per-page")).toBe("200");
+    expect(new URL(vi.mocked(fetch).mock.calls[1][0]).searchParams.get("page")).toBe("2");
+    expect(citing).toHaveLength(201);
+    expect(citing[0].referenced).toEqual(["W1"]);
+  });
+
+  // "similar" in cascading expansion is OpenAlex's related works (not Semantic Scholar's recommendations).
+  it("by DOI: each work's related works too", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([work(1, [7], [5, 6])]));
+    const [w] = await fetchOpenAlexWorksByDois({ apiKey: "k", dois: ["10.1/1"] });
+    expect(lastUrl().searchParams.get("select")).toMatch(/related_works/);
+    expect(w.related).toEqual(["W5", "W6"]);
+  });
+
+  it("batch works carry their type, language and paratext flag (to keep papers only)", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([{ ...work(1), type: "letter", language: "en", is_paratext: false }]));
+    const [w] = await fetchOpenAlexWorksByIds({ apiKey: null, ids: ["W1"] });
+    expect(lastUrl().searchParams.get("select")).toMatch(/type/);
+    expect(lastUrl().searchParams.get("select")).toMatch(/language/);
+    expect(lastUrl().searchParams.get("select")).toMatch(/is_paratext/);
+    expect(w).toMatchObject({ type: "letter", language: "en", paratext: false });
+  });
+
+  it("batch works carry their topics (for the relatedness score), ids without the prefix", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([{ ...work(1), topics: [{ id: "https://openalex.org/T10118", score: 0.98, display_name: "x" }, { id: "https://openalex.org/T2", score: 0 }] }]));
+    const [w] = await fetchOpenAlexWorksByIds({ apiKey: null, ids: ["W1"] });
+    expect(lastUrl().searchParams.get("select")).toMatch(/topics/);
+    expect(w.topics).toEqual([{ id: "T10118", score: 0.98 }, { id: "T2", score: 0 }]);
+  });
+
+  it("citing takes a sort: the newest as well as the most cited", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([work(400, [2])]));
+    await fetchOpenAlexCitingWorks({ apiKey: "k", ids: ["W2"], limit: 50, sort: "publication_date:desc" });
+    expect(lastUrl().searchParams.get("sort")).toBe("publication_date:desc");
+    expect(lastUrl().searchParams.get("per-page")).toBe("50");
+  });
+
+  it("refuses more than 50 values, and a 429 is openalex_rate_limited", async () => {
+    await expect(fetchOpenAlexWorksByIds({ apiKey: null, ids: Array.from({ length: 51 }, (_, i) => `W${i}`) })).rejects.toThrow(/at most 50/);
+    vi.mocked(fetch).mockResolvedValue(new Response("{}", { status: 429 }));
+    await expect(fetchOpenAlexWorksByDois({ apiKey: null, dois: ["10.1/1"] })).rejects.toMatchObject({ code: "openalex_rate_limited", status: 429 });
   });
 });

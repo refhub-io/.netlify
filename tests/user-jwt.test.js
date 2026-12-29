@@ -34,7 +34,9 @@ describe("mintUserJwt", () => {
     const [header, payload, signature] = token.split(".");
 
     expect(decode(header)).toEqual({ alg: "ES256", typ: "JWT", kid: "test-kid" });
-    expect(decode(payload)).toEqual({ sub: "user-1", role: "authenticated", aud: "authenticated", iat: 1000, exp: 1120, refhub_api_key_id: "key-1" });
+    // Issued 30 s back: a database clock a moment behind the API's would refuse "issued at future".
+    // The expiry stays two minutes from now, so the token lives no longer.
+    expect(decode(payload)).toEqual({ sub: "user-1", role: "authenticated", aud: "authenticated", iat: 970, exp: 1120, refhub_api_key_id: "key-1" });
     expect(crypto.verify("sha256", Buffer.from(`${header}.${payload}`), { key: publicKey, dsaEncoding: "ieee-p1363" }, Buffer.from(signature, "base64url"))).toBe(true);
   });
 
@@ -64,6 +66,14 @@ describe("getUserSupabase", () => {
     const client = getUserSupabase({ userId: "user-1", keyId: "key-1" });
     expect(client.key).toBe("sb_publishable_test");
     expect(decode((await client.options.accessToken()).split(".")[1]).sub).toBe("user-1");
+  });
+
+  // A signed-in request already has the user's own Supabase token (checked by Supabase Auth):
+  // it queries with that, instead of a token minted here.
+  it("a signed-in user's own token is used as it is, nothing minted", async () => {
+    const client = getUserSupabase({ authType: "management_user", userId: "user-1", email: null, accessToken: "the-users-own-token" });
+    expect(await client.options.accessToken()).toBe("the-users-own-token");
+    expect(client.actsAsUser).toBe(true);
   });
 
   it("is unavailable until both variables are set", () => {

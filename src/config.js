@@ -177,6 +177,10 @@ export function getConfig() {
       "SEMANTIC_SCHOLAR_RATE_LIMIT_WINDOW_MS",
       DEFAULT_SEMANTIC_SCHOLAR_RATE_LIMIT_WINDOW_MS,
     ),
+    // Pacing the shared key (take_semantic_scholar_slot): one call per interval, for everyone; a
+    // call waits up to the max for its slot, else it's refused at once with the wait.
+    semanticScholarMinIntervalMs: readPositiveInteger("SEMANTIC_SCHOLAR_MIN_INTERVAL_MS", 1100),
+    semanticScholarMaxSlotWaitMs: readPositiveInteger("SEMANTIC_SCHOLAR_MAX_SLOT_WAIT_MS", 2000),
     semanticScholarTimeoutMs: readPositiveInteger(
       "SEMANTIC_SCHOLAR_TIMEOUT_MS",
       DEFAULT_SEMANTIC_SCHOLAR_TIMEOUT_MS,

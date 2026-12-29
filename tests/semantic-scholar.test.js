@@ -7,6 +7,7 @@ import {
   normalizeRecommendationsRequest,
   normalizeSemanticScholarSearchRequest,
   takeSemanticScholarRateLimit,
+  takeSemanticScholarSlot,
 } from "../src/semantic-scholar.js";
 
 describe("normalizeRecommendationsRequest", () => {
@@ -34,6 +35,32 @@ describe("normalizeRecommendationsRequest", () => {
 
   it("validates limit the same way as the single-seed routes", () => {
     expect(normalizeRecommendationsRequest({ paper_id: "p1", limit: 50 })).toMatchObject({ error: "invalid_limit" });
+  });
+});
+
+// One key for everyone, about one request a second: calls take the next free slot (refhub.io's
+// take_semantic_scholar_slot) instead of being counted in a 60-a-minute window.
+describe("takeSemanticScholarSlot", () => {
+  const config = { semanticScholarMinIntervalMs: 1100, semanticScholarMaxSlotWaitMs: 2000 };
+
+  it("books a slot in the shared bucket: allowed, and how long to wait", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [{ allowed: true, wait_ms: 700 }], error: null });
+    expect(await takeSemanticScholarSlot({ rpc }, config)).toEqual({ allowed: true, waitMs: 700 });
+    expect(rpc).toHaveBeenCalledWith("take_semantic_scholar_slot", { p_bucket_key: "global", p_interval_ms: 1100, p_max_wait_ms: 2000 });
+  });
+
+  it("a queue longer than the wait limit is refused, with the wait", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [{ allowed: false, wait_ms: 3400 }], error: null });
+    expect(await takeSemanticScholarSlot({ rpc }, config)).toEqual({ allowed: false, waitMs: 3400 });
+  });
+
+  it("null (use the old limiter) before the database has the function, or for an odd answer", async () => {
+    expect(await takeSemanticScholarSlot({ rpc: vi.fn().mockResolvedValue({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }) }, config)).toBeNull();
+    expect(await takeSemanticScholarSlot({ rpc: vi.fn().mockResolvedValue({ data: null, error: null }) }, config)).toBeNull();
+  });
+
+  it("another database error is thrown", async () => {
+    await expect(takeSemanticScholarSlot({ rpc: vi.fn().mockResolvedValue({ data: null, error: { code: "57014", message: "timeout" } }) }, config)).rejects.toMatchObject({ code: "57014" });
   });
 });
 
@@ -226,3 +253,4 @@ describe("semantic-scholar upstream errors", () => {
     ).resolves.toBeNull();
   });
 });
+

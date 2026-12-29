@@ -22,6 +22,10 @@ project uses [Semantic Versioning](https://semver.org/). History prior to
   - **Provider bookkeeping always on the service role:** a user-scoped client passed to the Semantic Scholar or OpenAlex fetchers is swapped for the service role (the limiters' and users' keys' tables are the service role's), the trap the expand route first fell into.
   - **Queries as the user, without clock trouble:** a signed-in request now queries with the user's own Supabase token (already checked by Supabase Auth) instead of a token minted by the API. A token minted for an API key is dated 30 s back, its expiry still two minutes from minting, so a database clock a moment behind the API's no longer refuses it as "issued at future" (seen once locally: a 503 `vault_lookup_failed`).
   - **Docs:** `docs/API_USAGE.md` "Expand a vault"; README route list; route snapshot.
+## [3.25.1] - 2026-12-29
+
+### Changed
+- **DOI lookups come with an abstract far more often** (`POST /semantic-scholar/doi-metadata`). CrossRef answers first and has an abstract only when the publisher deposited one: 6 of 20 DOIs across fields, against 16 at OpenAlex and 17 at any provider. A CrossRef or DataCite record without an abstract now gets the abstract alone from OpenAlex, then Semantic Scholar; its other fields stay CrossRef's. `meta.abstract_provider` says where the abstract came from. A failed fill leaves the record as it was. Single-work OpenAlex lookups cost no budget. Every DOI lookup benefits: the web app's inbox and add by DOI, enrichment, the CLI and MCP.
 
 ## [3.25.0] - 2026-12-28
 

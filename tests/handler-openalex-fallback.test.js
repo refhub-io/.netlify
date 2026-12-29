@@ -239,8 +239,53 @@ describe("doi-metadata route: OpenAlex primary, Semantic Scholar fallback", () =
       issue: "7553", pages: "436-444", doi: "10.1038/nature14539", url: "https://doi.org/10.1038/nature14539", type: "article",
     });
     expect(fetchFromCrossRef).toHaveBeenCalledWith("10.1038/nature14539");
+  });
+
+  // CrossRef has an abstract only when the publisher deposited one (6 of 20 DOIs across fields),
+  // OpenAlex has 16 of 20: the abstract alone is filled from OpenAlex, then Semantic Scholar.
+  const crossRefRecord = (abstract) => ({
+    title: "CrossRef Paper", authors: ["Ada"], year: 2015, journal: "Nature", volume: "1", issue: "2", pages: "3-4",
+    url: "https://doi.org/10.1/x", abstract, type: "article",
+  });
+
+  it("fills a missing abstract from OpenAlex; everything else stays CrossRef's", async () => {
+    vi.mocked(fetchFromCrossRef).mockResolvedValue(crossRefRecord(null));
+    vi.mocked(fetchOpenAlexDoiMetadata).mockResolvedValue({ title: "OpenAlex title", abstract: "From OpenAlex.", journal: "Other" });
+    const res = await handler(makeEvent("/api/v1/semantic-scholar/doi-metadata", { doi: "10.1/fill-oa" }));
+    const body = JSON.parse(res.body);
+    expect(body.data).toMatchObject({ title: "CrossRef Paper", journal: "Nature", abstract: "From OpenAlex." });
+    expect(body.meta).toMatchObject({ provider: "crossref", abstract_provider: "openalex" });
+    expect(fetchSemanticScholarDoiMetadata).not.toHaveBeenCalled();
+  });
+
+  it("then from Semantic Scholar, when OpenAlex has none either", async () => {
+    vi.mocked(fetchFromCrossRef).mockResolvedValue(crossRefRecord(null));
+    vi.mocked(fetchOpenAlexDoiMetadata).mockResolvedValue({ title: "OpenAlex title" });
+    vi.mocked(fetchSemanticScholarDoiMetadata).mockResolvedValue({ title: "S2", abstract: "From Semantic Scholar." });
+    const body = JSON.parse((await handler(makeEvent("/api/v1/semantic-scholar/doi-metadata", { doi: "10.1/fill-s2" }))).body);
+    expect(body.data.abstract).toBe("From Semantic Scholar.");
+    expect(body.meta.abstract_provider).toBe("semantic_scholar");
+  });
+
+  it("asks nobody else when CrossRef has the abstract", async () => {
+    vi.mocked(fetchFromCrossRef).mockResolvedValue(crossRefRecord("From CrossRef."));
+    const body = JSON.parse((await handler(makeEvent("/api/v1/semantic-scholar/doi-metadata", { doi: "10.1/has-abstract" }))).body);
+    expect(body.data.abstract).toBe("From CrossRef.");
+    expect(body.meta.abstract_provider).toBe("crossref");
     expect(fetchOpenAlexDoiMetadata).not.toHaveBeenCalled();
     expect(fetchSemanticScholarDoiMetadata).not.toHaveBeenCalled();
+  });
+
+  it("a failed fill still answers with CrossRef's record, without an abstract", async () => {
+    vi.mocked(fetchFromCrossRef).mockResolvedValue(crossRefRecord(null));
+    vi.mocked(fetchOpenAlexDoiMetadata).mockRejectedValue(Object.assign(new Error("down"), { status: 503 }));
+    vi.mocked(fetchSemanticScholarDoiMetadata).mockRejectedValue(Object.assign(new Error("slow down"), { status: 429, code: "semantic_scholar_rate_limited" }));
+    const res = await handler(makeEvent("/api/v1/semantic-scholar/doi-metadata", { doi: "10.1/fill-fails" }));
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.data).toMatchObject({ title: "CrossRef Paper" });
+    expect(body.data.abstract).toBeUndefined();
+    expect(body.meta.abstract_provider).toBeNull();
   });
 
   it("asks DataCite when CrossRef hasn't the DOI (arXiv), before any keyed provider", async () => {

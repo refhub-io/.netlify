@@ -823,12 +823,32 @@ async function handleSemanticScholarDoiMetadataRoute(context, event, principal, 
       });
 
       try {
+        // CrossRef and DataCite have an abstract only when the publisher deposited one (6 of 20 DOIs
+        // across fields); OpenAlex had 16 of 20. A record without one gets the abstract alone from
+        // OpenAlex, then Semantic Scholar; a failed fill leaves the record as it was.
+        /** @param {import('../types.js').ProviderDoiMetadata} record @param {"crossref" | "datacite"} provider */
+        const withAbstract = async (record, provider) => {
+          if (record.abstract) return { value: record, provider, abstractProvider: provider };
+          if (openAlexAvailable(providers)) {
+            try {
+              const oa = await openAlexPrimary(providers, (apiKey) => fetchOpenAlexDoiMetadata({ apiKey, doi, signal: AbortSignal.timeout(config.openalexTimeoutMs) }))();
+              if (oa?.abstract) return { value: { ...record, abstract: oa.abstract }, provider, abstractProvider: "openalex" };
+            } catch { /* the record stands without an abstract */ }
+          }
+          if (config.semanticScholarApiKey || providers.keys.semantic_scholar?.key) {
+            try {
+              const s2 = await fetchFromSemanticScholar();
+              if (s2?.abstract) return { value: { ...record, abstract: s2.abstract }, provider, abstractProvider: "semantic_scholar" };
+            } catch { /* the record stands without an abstract */ }
+          }
+          return { value: record, provider, abstractProvider: null };
+        };
         return await getCachedSemanticScholarResponse(cacheKey, async () => {
           const crossRef = await fetchFromCrossRef(doi);
-          if (crossRef) return { value: crossRefToDoiMetadata(crossRef, doi), provider: "crossref" };
+          if (crossRef) return withAbstract(crossRefToDoiMetadata(crossRef, doi), "crossref");
           // arXiv, Zenodo and other repositories register their DOIs with DataCite, which CrossRef doesn't know.
           const dataCite = await fetchFromDataCite(doi);
-          if (dataCite) return { value: crossRefToDoiMetadata(dataCite, doi), provider: "datacite" };
+          if (dataCite) return withAbstract(crossRefToDoiMetadata(dataCite, doi), "datacite");
           if (!config.semanticScholarApiKey && !config.openalexApiKey && !providers.keys.openalex?.key && !providers.keys.semantic_scholar?.key) {
             // No other provider is set up on this server: CrossRef's answer is the answer.
             return { value: null, provider: "crossref" };
@@ -859,6 +879,8 @@ async function handleSemanticScholarDoiMetadataRoute(context, event, principal, 
     })();
 
   const { value: metadata, provider } = outcome;
+  // Where the abstract came from, when it isn't the provider's own (a CrossRef record filled from OpenAlex).
+  const abstractProvider = "abstractProvider" in outcome ? outcome.abstractProvider : (metadata?.abstract ? provider : null);
 
   if (metadata?.statusCode) {
     return metadata;
@@ -870,6 +892,7 @@ async function handleSemanticScholarDoiMetadataRoute(context, event, principal, 
       request_id: context.requestId,
       doi,
       provider,
+      abstract_provider: abstractProvider,
     },
   });
 }

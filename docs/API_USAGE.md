@@ -457,7 +457,7 @@ curl -s \
 Supported API-key routes:
 
 - `POST /api/v1/semantic-scholar/lookup` with `{ "doi": "..." }` or `{ "title": "..." }`
-- `POST /api/v1/semantic-scholar/doi-metadata` with `{ "doi": "..." }` (a `doi.org` or `doi:` prefix is fine): `{ title, authors, year, journal, volume, issue, pages, doi, url, abstract, type }`, empty fields left out, or `null` when no provider has the DOI. CrossRef first, then OpenAlex and Semantic Scholar; `meta.provider` says which answered.
+- `POST /api/v1/semantic-scholar/doi-metadata` with `{ "doi": "..." }` (a `doi.org` or `doi:` prefix is fine): `{ title, authors, year, journal, volume, issue, pages, doi, url, abstract, type }`, empty fields left out, or `null` when no provider has the DOI. CrossRef first, then OpenAlex and Semantic Scholar; `meta.provider` says which answered. A CrossRef or DataCite record without an abstract gets the abstract alone from OpenAlex, then Semantic Scholar; `meta.abstract_provider` says where it came from (`null` when nobody has one).
 - `POST /api/v1/semantic-scholar/search` with `{ "query": "...", "limit": 1..25 }`
 - `POST /api/v1/semantic-scholar/recommendations` with `{ "paper_id": "...", "limit": 1..25 }`
 - `POST /api/v1/semantic-scholar/related` alias for recommendations

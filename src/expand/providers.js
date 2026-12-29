@@ -2,13 +2,12 @@
 // budget and rate limits as the other outside lookups: a user's own key first, else the shared one
 // (OpenAlex: the shared daily budget; Semantic Scholar: the shared per-minute limit).
 import { fetchOpenAlexCitingWorks, fetchOpenAlexSearch, fetchOpenAlexWorksByDois, fetchOpenAlexWorksByIds, OPENALEX_LIST_COST_USD, OPENALEX_SEARCH_COST_USD } from "../openalex.js";
-import { fetchSemanticScholarEmbeddings, fetchSemanticScholarRecommendations } from "../semantic-scholar.js";
+import { fetchSemanticScholarEmbeddings } from "../semantic-scholar.js";
 import { openAlexAvailable, openAlexPrimary, semanticScholarFetcher, takeOpenAlexBudgetUnlessOwn } from "../routes/semantic-scholar.js";
 
 const coded = (/** @type {string} */ code, /** @type {string} */ message, /** @type {number} */ status) => Object.assign(new Error(message), { code, status });
 
 /** Recommendations per seed chunk (Semantic Scholar returns up to 500). */
-const RECOMMENDATIONS_PER_CHUNK = 100;
 /** Topic search results for an empty vault's first round. */
 const TOPIC_RESULTS = 50;
 
@@ -55,8 +54,7 @@ export function buildExpandDeps(providers, { startedAt = Date.now() } = {}) {
   return {
     worksByDois: (dois) => openAlex(OPENALEX_LIST_COST_USD, (apiKey) => fetchOpenAlexWorksByDois({ apiKey, dois, signal: openAlexTimeout() })),
     worksByIds: (ids) => openAlex(OPENALEX_LIST_COST_USD, (apiKey) => fetchOpenAlexWorksByIds({ apiKey, ids, signal: openAlexTimeout() })),
-    citing: (ids, limit) => openAlex(OPENALEX_LIST_COST_USD * Math.ceil(limit / 200), (apiKey) => fetchOpenAlexCitingWorks({ apiKey, ids, limit, signal: openAlexTimeout() })),
-    recommendations: (s2Ids) => retryOnceWhenRateLimited(semanticScholarFetcher(providers, (apiKey) => fetchSemanticScholarRecommendations({ apiKey, seedPaperIds: s2Ids, limit: RECOMMENDATIONS_PER_CHUNK, signal: s2Timeout() })), { startedAt }),
+    citing: (ids, limit, sort) => openAlex(OPENALEX_LIST_COST_USD * Math.ceil(limit / 200), (apiKey) => fetchOpenAlexCitingWorks({ apiKey, ids, limit, sort, signal: openAlexTimeout() })),
     embeddings: (s2Ids) => retryOnceWhenRateLimited(semanticScholarFetcher(providers, (apiKey) => fetchSemanticScholarEmbeddings({ apiKey, ids: s2Ids, signal: s2Timeout() })), { startedAt }),
     search: (topic) => openAlex(OPENALEX_SEARCH_COST_USD, (apiKey) => fetchOpenAlexSearch({ apiKey, query: topic, limit: TOPIC_RESULTS, signal: openAlexTimeout() })),
   };

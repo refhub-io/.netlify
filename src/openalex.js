@@ -314,7 +314,7 @@ export const OPENALEX_CITATIONS_COST_USD = 0.0001;
 // references (by-DOI and by-id lookups), so a round's backward and forward steps need no per-paper
 // calls. A 429 is openalex_rate_limited, so the route can say that source is rate limited.
 
-/** @typedef {{ work_id: string; doi: string | null; referenced: string[]; paper: import('./types.js').ProviderPaper }} OpenAlexBatchWork */
+/** @typedef {{ work_id: string; doi: string | null; referenced: string[]; related: string[]; paper: import('./types.js').ProviderPaper }} OpenAlexBatchWork */
 
 const OPENALEX_OR_BATCH_MAX = 50;
 const OPENALEX_MAX_PER_PAGE = 200;
@@ -327,6 +327,7 @@ function toBatchWork(work) {
     work_id: stripOpenAlexIdPrefix(work.id) ?? "",
     doi: stripDoiUrlPrefix(work.doi) || null,
     referenced: Array.isArray(work.referenced_works) ? work.referenced_works.map(stripOpenAlexIdPrefix).filter(Boolean) : [],
+    related: Array.isArray(work.related_works) ? work.related_works.map(stripOpenAlexIdPrefix).filter(Boolean) : [],
     paper: normalizePaperFromWork(work),
   };
 }
@@ -346,7 +347,7 @@ function assertBatch(values, what) {
 async function listWorks({ apiKey, filter, perPage, page = 1, sort, withReferences, signal }) {
   const url = withApiKey(new URL(`${OPENALEX_BASE_URL}/works`), apiKey);
   url.searchParams.set("filter", filter);
-  url.searchParams.set("select", [...OPENALEX_HYDRATE_FIELDS, ...(withReferences ? ["referenced_works"] : [])].join(","));
+  url.searchParams.set("select", [...OPENALEX_HYDRATE_FIELDS, ...(withReferences ? ["referenced_works", "related_works"] : [])].join(","));
   url.searchParams.set("per-page", String(perPage));
   if (page > 1) url.searchParams.set("page", String(page));
   if (sort) url.searchParams.set("sort", sort);
@@ -384,20 +385,20 @@ export async function fetchOpenAlexWorksByIds({ apiKey, ids, signal }) {
 }
 
 /**
- * Works citing any of up to 50 works, most cited first, up to `limit` (200 a page).
- * @param {{ apiKey?: string | null; ids: string[]; limit: number; signal?: AbortSignal }} options
+ * Works citing any of up to 50 works, most cited first (or as `sort` says), up to `limit` (200 a page).
+ * @param {{ apiKey?: string | null; ids: string[]; limit: number; sort?: string; signal?: AbortSignal }} options
  * @returns {Promise<OpenAlexBatchWork[]>}
  */
-export async function fetchOpenAlexCitingWorks({ apiKey, ids, limit, signal }) {
+export async function fetchOpenAlexCitingWorks({ apiKey, ids, limit, sort = "cited_by_count:desc", signal }) {
   assertBatch(ids, "ids");
   if (!ids.length || limit <= 0) return [];
   /** @type {OpenAlexBatchWork[]} */
   const citing = [];
+  const size = Math.min(OPENALEX_MAX_PER_PAGE, limit);
   for (let page = 1; citing.length < limit; page++) {
-    const perPage = Math.min(OPENALEX_MAX_PER_PAGE, limit - (page - 1) * OPENALEX_MAX_PER_PAGE);
-    const works = await listWorks({ apiKey, filter: `cites:${ids.join("|")}`, perPage: OPENALEX_MAX_PER_PAGE, page, sort: "cited_by_count:desc", withReferences: true, signal });
-    citing.push(...works.slice(0, perPage).map(toBatchWork));
-    if (works.length < OPENALEX_MAX_PER_PAGE) break;
+    const works = await listWorks({ apiKey, filter: `cites:${ids.join("|")}`, perPage: size, page, sort, withReferences: true, signal });
+    citing.push(...works.map(toBatchWork));
+    if (works.length < size) break;
   }
   return citing.slice(0, limit);
 }

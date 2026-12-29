@@ -9,7 +9,7 @@ vi.mock("../src/openalex.js", async (importOriginal) => ({
   fetchOpenAlexWorksByDois: vi.fn(), fetchOpenAlexWorksByIds: vi.fn(), fetchOpenAlexCitingWorks: vi.fn(), fetchOpenAlexSearch: vi.fn(), takeOpenAlexBudget: vi.fn(),
 }));
 vi.mock("../src/semantic-scholar.js", async (importOriginal) => ({
-  ...(await importOriginal()), fetchSemanticScholarRecommendations: vi.fn(), fetchSemanticScholarEmbeddings: vi.fn(), takeSemanticScholarRateLimit: vi.fn(),
+  ...(await importOriginal()), fetchSemanticScholarEmbeddings: vi.fn(), takeSemanticScholarRateLimit: vi.fn(),
 }));
 
 const { authenticateApiKey, authenticateManagementUser } = await import("../src/auth.js");
@@ -110,22 +110,22 @@ describe("POST /vaults/:vaultId/expand", () => {
   // The rate limit, budget and provider keys live in tables only the service role reads; the route
   // itself queries as the user. Found by the first live run (RLS refused the rate-limit row).
   it("provider bookkeeping runs on the service role, the vault reads as the user", async () => {
-    vi.mocked(s2.fetchSemanticScholarRecommendations).mockResolvedValue([]);
-    const { status } = await call({ source: "similar" });
+    vi.mocked(s2.fetchSemanticScholarEmbeddings).mockResolvedValue(new Map());
+    const { status } = await call({ source: "similarity", papers: [{ doi: "10.1/x" }] });
     expect(status).toBe(200);
     expect(vi.mocked(s2.takeSemanticScholarRateLimit).mock.calls.every(([client]) => client === ADMIN)).toBe(true);
     expect(s2.takeSemanticScholarRateLimit).toHaveBeenCalled();
   });
 
-  // Live: the round's sources share Semantic Scholar's one-a-second key; one 429 lost "similar".
-  it("similar survives one Semantic Scholar 429 (retried once, after about a second)", async () => {
+  // Semantic Scholar's key allows one request a second: one 429 on the similarity call is retried.
+  it("similarity survives one Semantic Scholar 429 (retried once, after about a second)", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
-    vi.mocked(s2.fetchSemanticScholarRecommendations)
+    vi.mocked(s2.fetchSemanticScholarEmbeddings)
       .mockRejectedValueOnce(Object.assign(new Error("slow down"), { status: 429, code: "semantic_scholar_rate_limited" }))
-      .mockResolvedValue([]);
-    const { status } = await call({ source: "similar" });
+      .mockResolvedValue(new Map());
+    const { status } = await call({ source: "similarity", papers: [{ doi: "10.1/x" }] });
     expect(status).toBe(200);
-    expect(s2.fetchSemanticScholarRecommendations).toHaveBeenCalledTimes(2);
+    expect(s2.fetchSemanticScholarEmbeddings).toHaveBeenCalledTimes(2);
     vi.mocked(Math.random).mockRestore();
   }, 5000);
 

@@ -14,7 +14,6 @@ function deps(overrides = {}) {
     worksByDois: vi.fn(async (dois) => dois.map((d) => work(Number(d.split("/")[1]), []))),
     worksByIds: vi.fn(async (ids) => ids.map((id) => work(Number(id.slice(1))))),
     citing: vi.fn(async () => []),
-    recommendations: vi.fn(async () => []),
     embeddings: vi.fn(async () => new Map()),
     search: vi.fn(async () => []),
     ...overrides,
@@ -47,15 +46,22 @@ describe("expandSource", () => {
     expect(candidates[0].links).toEqual([{ seed_id: "s1", how: "cites" }, { seed_id: "s2", how: "cites" }]);
   });
 
-  it("similar runs in chunks of 20 seeds", async () => {
-    const seeds = Array.from({ length: 45 }, (_, i) => seed(i + 1));
-    const d = deps({ recommendations: vi.fn(async (ids) => [paper(Number(ids[0].split("/")[1]) + 1000)]) });
-    const { candidates, meta } = await expandSource({ deps: d, source: "similar", seeds, vaultPapers: [] });
-    expect(d.recommendations.mock.calls.map(([ids]) => ids.length)).toEqual([20, 20, 5]);
-    expect(d.recommendations.mock.calls[0][0][0]).toBe("DOI:10.1/1");
-    expect(candidates[0].links.every((l) => l.how === "similar")).toBe(true);
-    expect(meta.provider).toBe("semantic_scholar");
+  // Live comparison (5 papers): OpenAlex related works were on topic, Semantic Scholar's
+  // recommendations looser and almost all from this year, with no overlap; and they used the
+  // Semantic Scholar rate limit. So "similar" is OpenAlex's related works.
+  it("similar is OpenAlex's related works, the ones most seeds share first; no Semantic Scholar", async () => {
+    const d = deps({
+      worksByDois: vi.fn(async () => [{ ...work(1), related: ["W8", "W9"] }, { ...work(2), related: ["W9"] }]),
+      worksByIds: vi.fn(async (ids) => ids.map((id) => work(Number(id.slice(1))))),
+    });
+    const { candidates, meta } = await expandSource({ deps: d, source: "similar", seeds: [seed(1), seed(2)], vaultPapers: [] });
+    expect(d.recommendations).toBeUndefined();
+    expect(candidates[0].paper.ids.openalex).toBe("W9");
+    expect(candidates[0].links).toEqual([{ seed_id: "s1", how: "similar" }, { seed_id: "s2", how: "similar" }]);
+    expect(candidates.map((c) => c.paper.ids.openalex)).toEqual(["W9", "W8"]);
+    expect(meta).toMatchObject({ provider: "openalex", seeds_used: 2 });
   });
+
 
   it("batches openalex calls at 50", async () => {
     const d = deps({ worksByDois: vi.fn(async () => [work(1, Array.from({ length: 120 }, (_, i) => 500 + i))]) });
@@ -94,11 +100,16 @@ describe("expandSource", () => {
     expect(candidates.every((c) => !("similarity" in c))).toBe(true);
   });
 
-  it("citing asks for its 200 most cited papers: one OpenAlex page", async () => {
+  // Most cited alone favours old papers; the newest follow-ups come too (OpenAlex, in parallel).
+  it("citing asks for its 150 most cited and its 50 newest papers, together, merged", async () => {
     expect(CITING_FETCH_CAP).toBe(200);
-    const d = deps();
-    await expandSource({ deps: d, source: "citing", seeds: [seed(1)], vaultPapers: [] });
-    expect(d.citing.mock.calls[0][1]).toBe(200);
+    const d = deps({
+      worksByDois: vi.fn(async () => [work(1)]),
+      citing: vi.fn(async (_ids, _limit, sort) => (sort === "publication_date:desc" ? [work(31, [1]), work(30, [1])] : [work(30, [1])])),
+    });
+    const { candidates } = await expandSource({ deps: d, source: "citing", seeds: [seed(1)], vaultPapers: [] });
+    expect(d.citing.mock.calls.map((c) => [c[1], c[2]])).toEqual([[150, "cited_by_count:desc"], [50, "publication_date:desc"]]);
+    expect(candidates.map((c) => c.paper.ids.openalex).sort()).toEqual(["W30", "W31"]);
   });
 
 

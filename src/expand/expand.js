@@ -1,14 +1,14 @@
 // Cascading citation expansion, one source per call (POST /vaults/:vaultId/expand). From up to 50
 // seed papers: `references` (what the seeds cite, the ones most seeds share first), `citing` (what
-// cites the seeds, most cited first) or `similar` (Semantic Scholar's recommendations); or, for an
+// cites the seeds: the most cited and the newest) or `similar` (OpenAlex's related works); or, for an
 // empty vault, a `topic` search. Each candidate says which seed(s) led to it and how, whether it's
-// already in the vault, and how close its embedding is to the seeds'.
+// already in the vault. Similarity to the seeds is its own call (scoreSimilarity), the round's last.
 // Provider calls come in as `deps`, built by the route with the keys, budget and rate limits.
-import { CANDIDATE_RETURN_CAP, CITING_FETCH_CAP, MAX_EXPAND_SEEDS, OPENALEX_OR_BATCH, REFERENCE_DETAIL_CAP, S2_REC_SEED_BATCH } from "./limits.js";
+import { CANDIDATE_RETURN_CAP, CITING_FETCH_CAP, CITING_NEWEST, MAX_EXPAND_SEEDS, OPENALEX_OR_BATCH, REFERENCE_DETAIL_CAP } from "./limits.js";
 import { normalizeDoi, sameTitle, titleKey } from "./match.js";
 
 /** @typedef {{ id: string; doi: string | null; title: string | null; year?: number | null }} SeedPaper */
-/** @typedef {{ work_id: string; doi: string | null; referenced: string[]; paper: import('../types.js').ProviderPaper }} BatchWork */
+/** @typedef {{ work_id: string; doi: string | null; referenced: string[]; related?: string[]; paper: import('../types.js').ProviderPaper }} BatchWork */
 /** @typedef {{ seed_id: string; how: "cites" | "cited_by" | "similar" }} Link */
 /**
  * @typedef {{ paper: { title: string | null; authors: string[]; year: number | null; venue: string | null; doi: string | null; abstract: string | null; ids: { openalex?: string; s2?: string }; citation_count: number | null };
@@ -18,8 +18,7 @@ import { normalizeDoi, sameTitle, titleKey } from "./match.js";
  * @typedef {{
  *   worksByDois: (dois: string[]) => Promise<BatchWork[]>;
  *   worksByIds: (ids: string[]) => Promise<BatchWork[]>;
- *   citing: (ids: string[], limit: number) => Promise<BatchWork[]>;
- *   recommendations: (s2Ids: string[]) => Promise<import('../types.js').ProviderPaper[]>;
+ *   citing: (ids: string[], limit: number, sort: string) => Promise<BatchWork[]>;
  *   embeddings: (s2Ids: string[]) => Promise<Map<string, number[]>>;
  *   search: (topic: string) => Promise<import('../types.js').ProviderPaper[]>;
  * }} ExpandDeps
@@ -84,12 +83,11 @@ export async function expandSource({ deps, source, seeds = null, topic = null, v
   let seedsUsed = 0;
   /** @type {string[]} */
   let unresolved = [];
-  /** @type {"openalex" | "semantic_scholar"} */
-  let provider = source === "similar" ? "semantic_scholar" : "openalex";
+  /** @type {"openalex"} */
+  const provider = "openalex";
   const usedSeeds = (seeds ?? []).slice(0, MAX_EXPAND_SEEDS);
 
   if (topic) {
-    provider = "openalex";
     for (const p of await deps.search(topic)) add(toPaper(p, "openalex"), []);
   } else if (source === "references") {
     const r = await resolveWorks(deps, usedSeeds);
@@ -107,20 +105,26 @@ export async function expandSource({ deps, source, seeds = null, topic = null, v
     const r = await resolveWorks(deps, usedSeeds);
     seedsUsed = r.resolved.length; unresolved = r.unresolved;
     const seedOf = new Map(r.resolved.map(({ seedId, work }) => [work.work_id, seedId]));
-    const batches = chunks([...seedOf.keys()], OPENALEX_OR_BATCH);
-    for (const batch of batches) {
-      for (const w of await deps.citing(batch, Math.ceil(CITING_FETCH_CAP / batches.length))) {
-        const links = w.referenced.filter((ref) => seedOf.has(ref)).map((ref) => ({ seed_id: /** @type {string} */ (seedOf.get(ref)), how: /** @type {const} */ ("cites") }));
-        add(toPaper(w.paper, "openalex"), links);
-      }
+    // The most cited and the newest, together: most cited alone favours older papers.
+    const lists = await Promise.all(chunks([...seedOf.keys()], OPENALEX_OR_BATCH).flatMap((batch) => [
+      deps.citing(batch, CITING_FETCH_CAP - CITING_NEWEST, "cited_by_count:desc"),
+      deps.citing(batch, CITING_NEWEST, "publication_date:desc"),
+    ]));
+    for (const w of lists.flat()) {
+      const links = w.referenced.filter((ref) => seedOf.has(ref)).map((ref) => ({ seed_id: /** @type {string} */ (seedOf.get(ref)), how: /** @type {const} */ ("cites") }));
+      add(toPaper(w.paper, "openalex"), links);
     }
   } else {
-    const withDoi = usedSeeds.filter((s) => normalizeDoi(s.doi));
-    unresolved = usedSeeds.filter((s) => !normalizeDoi(s.doi)).map((s) => s.id);
-    seedsUsed = withDoi.length;
-    for (const batch of chunks(withDoi, S2_REC_SEED_BATCH)) {
-      const recs = await deps.recommendations(batch.map((s) => `DOI:${normalizeDoi(s.doi)}`));
-      for (const p of recs) add(toPaper(p, "s2"), batch.map((s) => ({ seed_id: s.id, how: /** @type {const} */ ("similar") })));
+    // OpenAlex's related works for each seed, the ones most seeds share first (as references).
+    const r = await resolveWorks(deps, usedSeeds);
+    seedsUsed = r.resolved.length; unresolved = r.unresolved;
+    /** @type {Map<string, string[]>} */
+    const relatedTo = new Map();
+    for (const { seedId, work } of r.resolved) for (const id of work.related ?? []) relatedTo.set(id, [...(relatedTo.get(id) ?? []), seedId]);
+    const ids = [...relatedTo.keys()].sort((a, b) => (relatedTo.get(b)?.length ?? 0) - (relatedTo.get(a)?.length ?? 0)).slice(0, REFERENCE_DETAIL_CAP);
+    const batches = await Promise.all(chunks(ids, OPENALEX_OR_BATCH).map((batch) => deps.worksByIds(batch)));
+    for (const works of batches) {
+      for (const w of works) add(toPaper(w.paper, "openalex"), (relatedTo.get(w.work_id) ?? []).map((seed_id) => ({ seed_id, how: /** @type {const} */ ("similar") })));
     }
   }
 

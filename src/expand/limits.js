@@ -6,12 +6,12 @@
 export const MAX_EXPAND_SEEDS = 50;
 /** Values in one OpenAlex OR filter (`a|b|…`): the docs say 50 in one place and 100 in another. */
 export const OPENALEX_OR_BATCH = 50;
-/** Seeds in one Semantic Scholar recommendations call (the API's MAX_RECOMMENDATION_SEED_IDS). */
-export const S2_REC_SEED_BATCH = 20;
 /** References whose details are fetched, the ones most seeds share first. */
 export const REFERENCE_DETAIL_CAP = 200;
 /** Citing works fetched, most cited first: one OpenAlex page, to stay well inside 10 s. */
 export const CITING_FETCH_CAP = 200;
+/** Of those, the newest (the rest are the most cited): recent follow-ups, not only classics. */
+export const CITING_NEWEST = 50;
 /** Candidates one answer returns. */
 export const CANDIDATE_RETURN_CAP = 200;
 /** Papers one similarity call scores: with up to 50 seeds, inside Semantic Scholar's 500-id batch. */

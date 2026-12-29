@@ -563,7 +563,7 @@ describe("takeOpenAlexBudget", () => {
 });
 
 describe("batched works (cascading expansion)", () => {
-  const work = (n, refs = []) => ({ id: `https://openalex.org/W${n}`, doi: `https://doi.org/10.1/${n}`, title: `Work ${n}`, publication_year: 2020, cited_by_count: n, referenced_works: refs.map((r) => `https://openalex.org/W${r}`), authorships: [] });
+  const work = (n, refs = [], related = []) => ({ id: `https://openalex.org/W${n}`, doi: `https://doi.org/10.1/${n}`, title: `Work ${n}`, publication_year: 2020, cited_by_count: n, referenced_works: refs.map((r) => `https://openalex.org/W${r}`), related_works: related.map((r) => `https://openalex.org/W${r}`), authorships: [] });
   const page = (results) => new Response(JSON.stringify({ results, meta: { count: results.length } }), { status: 200 });
   const lastUrl = () => new URL(vi.mocked(fetch).mock.calls.at(-1)[0]);
   beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
@@ -596,6 +596,21 @@ describe("batched works (cascading expansion)", () => {
     expect(new URL(vi.mocked(fetch).mock.calls[1][0]).searchParams.get("page")).toBe("2");
     expect(citing).toHaveLength(201);
     expect(citing[0].referenced).toEqual(["W1"]);
+  });
+
+  // "similar" in cascading expansion is OpenAlex's related works (not Semantic Scholar's recommendations).
+  it("by DOI: each work's related works too", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([work(1, [7], [5, 6])]));
+    const [w] = await fetchOpenAlexWorksByDois({ apiKey: "k", dois: ["10.1/1"] });
+    expect(lastUrl().searchParams.get("select")).toMatch(/related_works/);
+    expect(w.related).toEqual(["W5", "W6"]);
+  });
+
+  it("citing takes a sort: the newest as well as the most cited", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([work(400, [2])]));
+    await fetchOpenAlexCitingWorks({ apiKey: "k", ids: ["W2"], limit: 50, sort: "publication_date:desc" });
+    expect(lastUrl().searchParams.get("sort")).toBe("publication_date:desc");
+    expect(lastUrl().searchParams.get("per-page")).toBe("50");
   });
 
   it("refuses more than 50 values, and a 429 is openalex_rate_limited", async () => {

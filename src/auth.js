@@ -168,6 +168,8 @@ export async function authenticateManagementUser(event) {
       authType: /** @type {const} */ ("management_user"),
       userId: data.user.id,
       email: data.user.email || null,
+      // The user's own token, to query as them (getUserSupabase): never logged or sent back.
+      accessToken,
     },
   };
 }
